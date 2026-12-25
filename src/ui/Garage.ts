@@ -1,6 +1,6 @@
-import { CARS, CAR_IDS, MAPS, MAP_IDS, type CarId, type MapId, type Tuning } from '../config/tuning';
-import { currentUpgrades, upgradeCost } from '../game/Upgrades';
-import type { SaveData, UpgradeId } from '../save/SaveStore';
+import { DEFAULT_TUNING, cloneTuning, CARS, CAR_IDS, MAPS, MAP_IDS, type CarId, type MapId, type Tuning } from '../config/tuning';
+import { applyLoadout, currentUpgrades, upgradeCost } from '../game/Upgrades';
+import type { SaveData, UpgradeId, UpgradeLevels } from '../save/SaveStore';
 import { el } from './dom';
 
 interface Info { id: UpgradeId; name: string; text: string; icon: string }
@@ -35,8 +35,18 @@ export interface GarageHooks {
   chooseCar(id: CarId): boolean;
   chooseMap(id: MapId): boolean;
   drive(): void;
-  /** Address of the picture for a car or map. */
-  picture(id: CarId | MapId): string;
+  /** Address of a picture. */
+  picture(name: string): string;
+}
+
+const STATS = ['Pull', 'Top speed', 'Grip', 'Fuel range'] as const;
+
+/** How a car compares, 0 to 1, worked out from the values it really drives with. */
+export function statsOf(car: CarId, levels: UpgradeLevels): number[] {
+  const t = applyLoadout(DEFAULT_TUNING, levels, cloneTuning(), car);
+  const mass = t.chassis.mass + 2 * t.wheels.mass;
+  const raw = [t.engine.torque / t.wheels.radius / mass / 15, t.engine.topSpeed / 27, t.tyres.grip / 2.3, t.fuel.capacity / t.fuel.gasDrain / 130];
+  return raw.map((v) => Math.min(1, v));
 }
 
 /** The shop: upgrades for the current car, and cars and maps to unlock. */
@@ -47,23 +57,46 @@ export class Garage {
   private readonly tabs = new Map<Tab, { button: HTMLButtonElement; page: HTMLElement }>();
   private readonly picks: Array<{ card: HTMLElement; button: HTMLButtonElement; name: string; price: number; owned: () => boolean; chosen: () => boolean; note?: () => string; line: HTMLElement; text: string }> = [];
   private readonly heading: HTMLElement;
+  private readonly blurb: HTMLElement;
+  private readonly car: HTMLImageElement;
+  private readonly where: HTMLElement;
+  private readonly stats: HTMLElement[] = [];
   private pictured = false;
 
   constructor(parent: Element, private readonly save: SaveData, private readonly cfg: Tuning['upgrades'], private readonly hooks: GarageHooks) {
-    this.root = el('div', 'screen garage', '', parent);
+    this.root = el('div', 'garage', '', parent);
     this.root.hidden = true;
+    const top = el('header', '', '', this.root);
+    const logo = el('h1', 'logo', 'Piss Poor Driving', top);
+    logo.setAttribute('aria-label', 'Piss Poor Driving');
+    this.coins = el('div', 'price purse', '', top);
+
+    const bay = el('div', 'bay', '', this.root);
+    this.car = el('img', '', '', bay);
+    this.car.alt = '';
+    this.car.draggable = false;
+    const plate = el('div', 'nameplate', '', bay);
+    this.heading = el('h2', '', '', plate);
+    this.blurb = el('p', '', '', plate);
+    const stats = el('dl', 'stats', '', bay);
+    for (const name of STATS) {
+      const row = el('div', '', '', stats);
+      el('dt', '', name, row);
+      this.stats.push(el('i', '', '', el('dd', '', '', row)));
+    }
+
     const card = el('div', 'card', '', this.root);
-    const top = el('header', '', '', card);
-    this.heading = el('h2', '', 'Garage', top);
-    const tabs = el('nav', 'tabs', '', top);
-    this.coins = el('div', 'price', '', top);
+    const tabs = el('nav', 'tabs', '', card);
     const grid = this.tab('upgrades', 'Upgrades', tabs, card);
     for (const info of INFO) this.upgradeRow(info, grid);
     const cars = this.tab('cars', 'Cars', tabs, card), maps = this.tab('maps', 'Maps', tabs, card);
     for (const id of CAR_IDS) this.pick(cars, `car-${id}`, CAR_INFO[id], CARS[id].price, () => !!save.cars[id], () => save.car === id, () => hooks.chooseCar(id));
     for (const id of MAP_IDS) this.pick(maps, `map-${id}`, MAP_INFO[id], MAPS[id].price, () => save.maps[id] !== undefined, () => save.map === id, () => hooks.chooseMap(id),
       () => (save.maps[id] ? `Best ${save.maps[id]} m` : ''));
-    const drive = el('button', 'big primary', 'Drive', el('div', 'buttons', '', card));
+
+    const foot = el('footer', '', '', card);
+    this.where = el('p', '', '', foot);
+    const drive = el('button', 'big primary', 'Drive', foot);
     drive.type = 'button';
     drive.addEventListener('click', () => hooks.drive());
     this.show('upgrades');
@@ -117,7 +150,7 @@ export class Garage {
       this.pictured = true;
       [...CAR_IDS, ...MAP_IDS].forEach((id, i) => {
         const img = el('img');
-        img.src = this.hooks.picture(id);
+        img.src = this.hooks.picture(`card-${id}`);
         img.alt = '';
         img.draggable = false;
         this.picks[i]!.card.prepend(img);
@@ -129,7 +162,12 @@ export class Garage {
 
   private refresh(): void {
     this.coins.textContent = this.save.coins.toLocaleString('en');
-    this.heading.textContent = CAR_INFO[this.save.car][0];
+    [this.heading.textContent, this.blurb.textContent] = CAR_INFO[this.save.car];
+    const picture = this.hooks.picture(`big-${this.save.car}`);
+    if (this.car.getAttribute('src') !== picture) this.car.src = picture;
+    const best = this.save.maps[this.save.map];
+    this.where.textContent = MAP_INFO[this.save.map][0] + (best ? `, best ${best} m` : '');
+    statsOf(this.save.car, currentUpgrades(this.save)).forEach((v, i) => { this.stats[i]!.style.transform = `scaleX(${v.toFixed(3)})`; });
     for (const [id, { pips, buy }] of this.rows) {
       const level = currentUpgrades(this.save)[id];
       const cost = upgradeCost(this.cfg, level);

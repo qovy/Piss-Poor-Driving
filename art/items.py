@@ -2,7 +2,7 @@
 import json, sys
 from nature import *
 HERE = os.path.dirname(os.path.abspath(__file__)); ICONS = os.path.join(HERE, '..', 'public', 'icons')
-def load(n): return Image.open(os.path.join(OUT, n + '.webp')).convert('RGBA')
+def load(n, folder=OUT): return Image.open(os.path.join(folder, n + '.webp')).convert('RGBA')
 
 def fuel():
     """A dented jerrycan."""
@@ -23,12 +23,43 @@ def pedals():
         solid('pad', ribs, (-w / 2, -.08, -.57), (w / 2, .08, .57), rubber(), .007); solid('frame', cut(box((0, .02, 0), (w / 2 + .055, .07, .615), .07), box((0, 0, 0), (w / 2 + .005, .3, .565), .06)), (-w / 2 - .07, -.07, -.63), (w / 2 + .07, .1, .63), chrome(), .008)
         text(word, .4, (0, -.075, -.01), plain('ink', '#e9e4d6', .5, 0, .35), .012, w * .84); shoot('pedal-' + key, w + .2, 1.36, density=200, pitch=.02, samples=128)
 
+def garage():
+    """The workshop behind the shop screens: an empty bay on the left for the car."""
+    reset(sun=0, sky=.16, warm=False); w, h = 16.0, 8.0
+    floor = Mat('floor', '#6d6a66', .45); n = floor.noise(.6, 9, .65); stain = floor.ramp(floor.noise(.35, 6, .6), (.5, 0.0), (.62, .75)); floor.set(Base_Color=floor.mix(stain, floor.ramp(n, (.3, '#4b4947'), (.7, '#7d7a75')), '#1d1b1a'), Roughness=floor.math('MULTIPLY_ADD', n, .5, .12)); floor.bump(n, .15, .02)
+    mesh('floor', [(-14, -12, 0), (14, -12, 0), (14, 4, 0), (-14, 4, 0)], [(0, 1, 2, 3)], floor.m)
+    X = np.linspace(-12, 12, 1600); y = 4 + .05 * np.abs(((X * 3.2) % 2) - 1); v = np.concatenate([np.stack([X, y, np.full_like(X, z)], -1) for z in (0, 8.5)]); i = np.arange(len(X) - 1); k = len(X)
+    mesh('wall', v, np.stack([i, i + 1, i + 1 + k, i + k], -1), paint('wall', '#4d5a58', .75, .75, 1.6, .5))
+    solid('peg', box((3.6, 3.86, 3.7), (3.3, .05, 1.35), .02), (.2, 3.7, 2.2), (7, 4, 5.2), wood('#8a6a45') if 'wood' in globals() else plain('peg', '#7d6244', .8, 0, .4), .04)
+    st = steel('#9a9da0'); hang = []
+    for j, x in enumerate(np.arange(.8, 6.6, .52)): L = .95 - .05 * j; hang += [rod((x, 3.74, 4.6), (x, 3.74, 4.6 - L), .035), cut(disc((x, 3.74, 4.65), .12, .03, .01), box((x, 3.74, 4.78), (.045, .1, .1), .004)), ring((x, 3.74, 4.55 - L), .085, .03)]
+    solid('spanners', join(*hang), (.5, 3.6, 2.9), (6.8, 3.85, 4.9), st, .014)
+    solid('bench', join(box((3.6, 3.2, 1.75), (3.5, .75, .07), .02), *[box((x, 2.6, .85), (.07, .07, .86), .01) for x in (.25, 3.6, 6.95)], box((3.6, 3.2, .5), (3.4, .7, .04), .01)), (0, 2.3, 0), (7.3, 4, 1.9), wood_('#6a4a2e'), .025)
+    solid('box', join(box((1.2, 3.1, 2.06), (.55, .3, .24), .04), path([(.95, 3.1, 2.3), (.95, 3.1, 2.42), (1.45, 3.1, 2.42), (1.45, 3.1, 2.3)], .025)), (.5, 2.7, 1.8), (1.9, 3.5, 2.5), paint('red', '#8f1d14', .45, .3, 1.9), .012)
+    solid('cans', join(*[disc((x, 3.2, 1.82 + q), .17, q, .02, axis=2) for x, q in ((2.4, .24), (2.85, .18), (5.6, .27))]), (2, 2.9, 1.8), (6, 3.5, 2.5), paint('can', '#c98b1d', .5, .3, 1.8, .4), .012)
+    t = rubber(); tyres = [ring((x, 3.0, z), .5, .19, axis=2, squash=1.0) for x, z in ((-7.2, .22), (-7.16, .62), (-7.24, 1.02), (-6.05, .22))]; solid('tyres', join(*tyres), (-8, 2.2, 0), (-5.2, 3.8, 1.3), t, .025)
+    solid('lift', join(box((-3.4, 1.4, .07), (3.1, .1, .07), .02), box((-3.4, -1.4, .07), (3.1, .1, .07), .02)), (-6.7, -1.7, 0), (-.1, 1.7, .2), paint('yellow', '#c8921a', .6, .7, .3), .02)
+    def lamp(x, y, z, e, size, c=(1, .82, .6)): l = bpy.data.lights.new('lamp', 'AREA'); l.energy = e; l.size = size; l.color = c; o = bpy.data.objects.new('lamp', l); o.location = (x, y, z); bpy.context.scene.collection.objects.link(o)
+    lamp(-3.4, -.5, 7.4, 1150, 2.4); lamp(3.8, 1.2, 6.8, 520, 1.6); lamp(-9, -5, 6, 160, 4, (.55, .72, 1))
+    shoot('garage', w, h, (0, 0, 2.3), 100, pitch=.2, samples=160, quality=80)
+def wood_(c): return plain('wood', c, .8, 0, .5, 6)
+def logo():
+    """The name on a road sign that has had a hard life."""
+    reset(sun=3.8); W, H = 3.0, .98; face = paint('face', '#1d5a3a', .42, .45, -.62)
+    r = lambda k: lambda x, z: length(np.maximum(np.abs(x) - W + .2 + k, 0), np.maximum(np.abs(z) - H + .2 + k, 0)) + np.minimum(np.maximum(np.abs(x) - W + .2 + k, np.abs(z) - H + .2 + k), 0) - .2
+    holes = [disc(p, .055, 1, .001) for p in ((-2.45, 0, -.5), (2.42, 0, -.28))]
+    solid('plate', bumpy(cut(lambda x, y, z: np.maximum(r(0)(x, z), np.abs(y) - .03), *holes), .6, .012, 5), (-3.1, -.12, -1.1), (3.1, .12, 1.1), face, .014)
+    ink = plain('ink', '#ece8dc', .4, 0, .3, 6); solid('edge', lambda x, y, z: np.maximum(np.abs(r(.1)(x, z)) - .028, np.abs(y + .05) - .02), (-3.1, -.09, -1.1), (3.1, 0, 1.1), ink, .012)
+    text('PISS POOR', .92, (0, -.075, .42), ink, .012, 4.9); text('DRIVING', .92, (0, -.075, -.42), ink, .012, 4.1)
+    solid('bolts', join(*[ball((x, -.06, z), .05) for x in (-1.9, 1.9) for z in (-.76, .76)]), (-2, -.15, -.9), (2, 0, .9), chrome(), .008)
+    solid('duck', move(melt(.05, ball((0, 0, 0), (.3, .19, .19)), ball((.2, 0, .27), .155), rod((-.24, 0, .06), (-.38, 0, .17), .06, .02)), (2.35, -.06, 1.13)), (1.8, -.4, .9), (2.9, .3, 1.7), Mat('duck', '#f0b000', .25, 0, Coat_Weight=.8).m, .01); solid('beak', ball((2.73, -.06, 1.38), (.09, .07, .03)), (2.6, -.2, 1.3), (2.9, .1, 1.46), Mat('beak', '#d8560c', .3).m, .007); solid('eye', ball((2.62, -.19, 1.45), .025), (2.55, -.25, 1.4), (2.7, -.1, 1.5), Mat('eye', '#080808', .05).m, .004)
+    shoot('logo', 6.4, 2.75, (0, 0, .28), 110, pitch=.06, samples=128)
 SPOTS = {  # wheel x and y, wheel radius, seat x and y: the same numbers as src/config/tuning.ts
     'banger': (-.98, 1.02, -.52, -.2, .12, True), 'trolley': (-.74, .76, -.5, -.2, .1, False), 'bathtub': (-1.08, 1.1, -.62, -.25, .04, False), 'icecream': (-1.02, 1.04, -.5, -.05, .7, True)}
-def assembled(car, size=6.0, face='head'):
+def assembled(car, size=6.0, face='head', scale=100, folder=OUT):
     """The whole car with its driver, chassis in the middle."""
-    r, f, wy, sx, sy, under = SPOTS[car]; b = Image.new('RGBA', (int(size * 100),) * 2)
-    def put(n, x, y): i = load(n); b.alpha_composite(i, (round(size * 50 + x * 100 - i.width / 2), round(size * 50 - y * 100 - i.height / 2)))
+    r, f, wy, sx, sy, under = SPOTS[car]; b = Image.new('RGBA', (int(size * scale),) * 2)
+    def put(n, x, y): i = load(n, folder); b.alpha_composite(i, (round((size / 2 + x) * scale - i.width / 2), round((size / 2 - y) * scale - i.height / 2)))
     put(car + '-back', 0, 0); put('torso', sx, sy + .26); put(face, sx, sy + .82); put('helmet', sx, sy + .82); wheels = [(car + '-rear', r, wy), (car + '-front', f, wy)]
     if under: [put(*w) for w in wheels]
     put(car + '-body', 0, 0)
@@ -38,6 +69,11 @@ def cards():
     for c in SPOTS:
         a = assembled(c); a = a.crop(a.getbbox()); k = min(340 / a.width, 190 / a.height); a = a.resize((round(a.width * k), round(a.height * k)), Image.LANCZOS); b = Image.new('RGBA', (360, 200)); b.alpha_composite(a, ((360 - a.width) // 2, 198 - a.height)); b.save(os.path.join(OUT, f'card-{c}.webp'), quality=84, method=6)
     for t in ('country', 'snow', 'moon'): scene(t, 720, 400).resize((360, 200), Image.LANCZOS).convert('RGB').save(os.path.join(OUT, f'card-{t}.webp'), quality=82, method=6)
+def bigs():
+    """Each car, driver aboard, large and to the same scale, for the garage. Uses the parts made with BIG=1."""
+    k = 230
+    for c in SPOTS:
+        a = assembled(c, scale=k, folder=BIG_OUT); l, t, r, f = a.getbbox(); w, h = round(3.9 * k), round(3.2 * k); b = Image.new('RGBA', (w, h)); b.paste(a.crop((l, t, r, f)), ((w - r + l) // 2, h - f + t)); b.save(os.path.join(OUT, f'big-{c}.webp'), quality=84, method=6)
 def scene(t, W, H, ground=.76, zoom=.6, shift=300):
     """A still of a map, stacked the way the game does it."""
     s = load(t + '-sky'); k = max(W / s.width, H / s.height); s = s.resize((round(s.width * k), round(s.height * k)), Image.LANCZOS); b = Image.new('RGBA', (W, H)); b.paste(s, ((W - s.width) // 2, 0))
@@ -62,4 +98,4 @@ def index():
         out[n] = e
     json.dump(out, open(os.path.join(HERE, '..', 'src', 'render', 'pictures.json'), 'w'), indent=0); print('indexed', len(out), 'pictures', sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, 'KB')
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['fuel', 'coin', 'pedals', 'cards', 'icons', 'index']: globals()[n]()
+    for n in sys.argv[1:] or ['fuel', 'coin', 'pedals', 'garage', 'logo', 'cards', 'bigs', 'icons', 'index']: globals()[n]()

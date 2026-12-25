@@ -27,6 +27,8 @@ const browser = await chromium.launch();
 const errors = [];
 const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const ready = (p) => p.waitForFunction(() => window.ppd?.sim, null, { timeout: 30000 });
+/** Leaves the garage, which the game opens in. */
+const drive = async (p) => { await ready(p); await p.click('.garage footer .primary'); await p.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible); };
 try {
   const ctx = await browser.newContext(phone);
   const page = await ctx.newPage();
@@ -49,6 +51,8 @@ try {
   server.closeAllConnections();
   await page.reload();
   await ready(page);
+  await drive(page);
+  check('lettering works offline', await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.status === 'loaded'); }));
   await page.evaluate(() => { window.ppd.controls.touch.gas = true; });
   await page.waitForFunction(() => window.ppd.sim.distance > 10, null, { timeout: 30000 });
   await page.screenshot({ path: `${SHOTS}offline.png` });
@@ -69,12 +73,13 @@ try {
   await page.evaluate(() => { window.ppd.controls.touch.gas = false; window.ppd.restart(false); });
   await page.waitForFunction(() => document.body.dataset.build === 'two', null, { timeout: 20000 });
   await ready(page);
-  check('the next run is the new version', true);
+  check('the next run is the new version, straight on the road', !await page.locator('.garage').isVisible());
   check('only our old cache is removed', (await page.evaluate(() => caches.keys())).sort().join() === 'piss-poor-driving-newversion12,someone-elses-cache');
   await ctx.setOffline(true);
   await page.reload();
   await ready(page);
   check('the new version works offline too', await page.evaluate(() => document.body.dataset.build) === 'two');
+  await drive(page);
   await ctx.setOffline(false);
 
   await page.setViewportSize({ width: 390, height: 844 });

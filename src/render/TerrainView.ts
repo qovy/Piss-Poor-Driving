@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { hash } from '../terrain/noise';
 import type { Chunk, ChunkListener } from '../terrain/ChunkManager';
+import { APRON } from '../terrain/hazards';
+import type { Point, TerrainGenerator } from '../terrain/TerrainGenerator';
 import { drawPlain } from './effects';
 import { widthOf } from './pictures';
 import { THEMES, type ThemeId } from './themes';
@@ -16,6 +18,7 @@ const VERGE = -0.44;
 const DEEPEST = 60;
 const PROP_GAP = 5.5;
 const MILESTONE_EVERY = 100;
+const WARN_AHEAD = 6;
 
 /**
  * The road and its roadside. Each chunk is a few strips of cached texture
@@ -23,25 +26,55 @@ const MILESTONE_EVERY = 100;
  */
 export class TerrainView implements ChunkListener {
   private readonly parts = new Map<number, Phaser.GameObjects.GameObject[]>();
-  constructor(private readonly scene: Phaser.Scene, private readonly theme: ThemeId, private readonly seed: number, private readonly best: number) {
+  constructor(private readonly scene: Phaser.Scene, private readonly theme: ThemeId, private readonly seed: number, private readonly best: number, private readonly terrain: TerrainGenerator) {
     drawPlain(scene, `${theme}-deep`, THEMES[theme].deep);
   }
 
   chunkAdded(c: Chunk): void {
     const parts: Phaser.GameObjects.GameObject[] = [
-      this.strip(c, `${this.theme}-ground`, GROUND_TOP, GROUND_BOTTOM, 5),
-      this.strip(c, `${this.theme}-bank`, BANK_TOP, BANK_BOTTOM, 19),
-      this.strip(c, `${this.theme}-deep`, BANK_BOTTOM - 0.05, DEEPEST, 19),
+      ...this.ground(c),
+      this.strip(c.points, `${this.theme}-bank`, BANK_TOP, BANK_BOTTOM, 19),
+      this.strip(c.points, `${this.theme}-deep`, BANK_BOTTOM - 0.05, DEEPEST, 19),
     ];
     this.roadside(c, parts);
     this.parts.set(c.index, parts);
   }
 
+  /** Road, except inside ravines, where there is only the ground under the bridge. */
+  private ground(c: Chunk): Phaser.GameObjects.Rope[] {
+    const first = c.points[0]!.x, last = c.points.at(-1)!.x, ropes: Phaser.GameObjects.Rope[] = [];
+    const add = (from: number, to: number, art: string) => {
+      const points = c.points.filter((p) => p.x > from - 0.01 && p.x < to + 0.01);
+      if (points.length < 2) return;
+      const rope = this.strip(points, `${this.theme}-${art}`, GROUND_TOP, GROUND_BOTTOM, 5);
+      // Show just this part of the picture, so both kinds of ground line up.
+      points.forEach((p, i) => { rope.uv[i * 4] = rope.uv[i * 4 + 2] = (p.x - first) / (last - first); });
+      ropes.push(rope);
+    };
+    let x = first;
+    for (const h of this.terrain.hazards.between(first, last)) {
+      if (h.kind !== 'bridge') continue;
+      const a = Math.max(first, h.from + APRON), b = Math.min(last, h.to - APRON);
+      if (b <= a) continue;
+      add(x, a, 'ground'); add(a, b, 'gully'); x = b;
+      // The far wall of the ravine, in the shade.
+      const { terrain } = this, from = h.from + APRON, to = h.to - APRON, y0 = terrain.heightAt(from), y1 = terrain.heightAt(to);
+      const rim = (at: number) => ({ x: at, y: y0 + ((y1 - y0) * (at - from)) / (to - from) });
+      const wall = this.strip(Array.from({ length: 9 }, (_, i) => rim(a + ((b - a) * i) / 8)), `${this.theme}-gully`, VERGE, GROUND_BOTTOM, 4);
+      // Bare soil only: skip the lit top of the picture.
+      for (let i = 1; i < wall.uv.length; i += 4) wall.uv[i] = 0.18;
+      wall.setColors(0x7a7480);
+      ropes.push(wall);
+    }
+    add(x, last, 'ground');
+    return ropes;
+  }
+
   /** Bends a texture so its top and bottom edges follow the road. */
-  private strip(c: Chunk, key: string, from: number, to: number, depth: number): Phaser.GameObjects.Rope {
-    const rope = this.scene.add.rope(0, 0, key, undefined, c.points.map(() => ({ x: 0, y: 0 }))).setDepth(depth);
+  private strip(points: readonly Point[], key: string, from: number, to: number, depth: number): Phaser.GameObjects.Rope {
+    const rope = this.scene.add.rope(0, 0, key, undefined, points.map(() => ({ x: 0, y: 0 }))).setDepth(depth);
     const v = rope.vertices;
-    c.points.forEach((p, i) => {
+    points.forEach((p, i) => {
       v[i * 4] = v[i * 4 + 2] = px(p.x);
       v[i * 4 + 1] = px(-p.y + from);
       v[i * 4 + 3] = px(-p.y + to);
@@ -68,11 +101,20 @@ export class TerrainView implements ChunkListener {
       return img;
     };
 
+    // Every hazard gets fair warning.
+    const busy: Array<[number, number]> = [];
+    for (const h of this.terrain.hazards.between(first.x - 2, last.x + WARN_AHEAD + 2)) {
+      const sign = h.from - WARN_AHEAD;
+      busy.push([sign - 2, sign + 2]);
+      if (h.kind === 'bridge' || h.kind === 'seesaw') busy.push([h.from, h.to]);
+      if (sign >= first.x && sign < last.x) stand(`warn-${h.kind}`, sign, 0.8, 2.6);
+    }
+
     const list = THEMES[this.theme].props;
     const offset = Math.floor((hash(this.seed, 41, 0) * 0.5 + 0.5) * list.length);
     for (let i = Math.ceil(first.x / PROP_GAP); i * PROP_GAP < last.x; i++) {
       const x = i * PROP_GAP + hash(this.seed, 40, i) * PROP_GAP * 0.35;
-      if (x < first.x || x >= last.x || Math.abs(x) < 3) continue;
+      if (x < first.x || x >= last.x || Math.abs(x) < 3 || busy.some(([a, b]) => x > a && x < b)) continue;
       // 5 shares no factor with any list length, so every prop appears before one repeats.
       const key = list[(((i * 5 + offset) % list.length) + list.length) % list.length]!;
       const img = stand(key, x, widthOf(key), key.startsWith('sign') ? 2.5 : 2);

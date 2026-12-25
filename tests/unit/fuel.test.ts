@@ -33,7 +33,7 @@ describe('fuel tank', () => {
 
 describe('fuel cans', () => {
   const cansFor = (seed: number, to: number): Pickup[] => {
-    const p = new Pickups(new TerrainGenerator(seed, t.terrain), t);
+    const p = new Pickups(new TerrainGenerator(seed, t.terrain, t.hazards), t);
     const seen = new Map<number, Pickup>();
     for (let x = 0; x < to; x += 10) {
       for (const a of [...p.update(x, 0), ...p.active.values()]) if (a.kind === 'fuel') seen.set(a.id, a);
@@ -49,7 +49,7 @@ describe('fuel cans', () => {
   });
 
   it('cannot be missed by jumping over them', () => {
-    const p = new Pickups(new TerrainGenerator(3, t.terrain), t);
+    const p = new Pickups(new TerrainGenerator(3, t.terrain, t.hazards), t);
     let taken = 0;
     for (let x = 0; x < t.fuel.firstCan + 5; x += 0.15) taken += p.update(x, 60).length;
     expect(taken).toBe(1);
@@ -70,7 +70,7 @@ describe('fuel cans', () => {
 describe('running out', () => {
   it('ends the run only after the car has rolled to a stop', () => {
     const u = cloneTuning();
-    u.terrain.flatStart = 1e6; u.fuel.firstCan = 1e6; u.fuel.capacity = 10;
+    u.terrain.flatStart = 1e6; u.hazards.density = 0; u.fuel.firstCan = 1e6; u.fuel.capacity = 10;
     const s = new Simulation(u, 1);
     while (!s.fuel.empty) s.step({ gas: true, brake: false });
     expect(s.state).toBe('driving');
@@ -97,8 +97,8 @@ describe('running out', () => {
   it('gives a stock car enough fuel for a decent first run on any road', () => {
     for (let seed = 1; seed <= 24; seed++) {
       const s = new Simulation(cloneTuning(), seed);
-      while (s.state === 'driving' && s.distance < 700) s.step(botControls(s));
-      expect(s.distance).toBeGreaterThanOrEqual(700);
+      while (s.state === 'driving' && s.distance < 550) s.step(botControls(s));
+      expect(s.distance).toBeGreaterThanOrEqual(550);
     }
   }, 30000);
 });

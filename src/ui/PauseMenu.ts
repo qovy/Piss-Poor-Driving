@@ -1,0 +1,30 @@
+import { el } from './dom';
+
+export interface PauseHooks { resume(): void; restart(): void; garage(): void }
+
+export class PauseMenu {
+  private readonly root: HTMLElement;
+  private readonly first: HTMLButtonElement;
+
+  constructor(parent: Element, hooks: PauseHooks) {
+    this.root = el('div', 'screen pause', '', parent);
+    this.root.hidden = true;
+    const card = el('div', 'board', '', this.root);
+    el('h2', '', 'Parked', card);
+    el('p', '', 'Nothing can go wrong while you are here.', card);
+    const buttons = el('div', 'buttons', '', card);
+    const add = (text: string, kind: string, run: () => void) => {
+      const b = el('button', `big ${kind}`, text, buttons);
+      b.type = 'button';
+      b.addEventListener('click', run);
+      return b;
+    };
+    this.first = add('Keep driving', 'primary', hooks.resume);
+    add('Start over', '', hooks.restart);
+    add('Garage', '', hooks.garage);
+  }
+
+  get visible(): boolean { return !this.root.hidden; }
+  show(): void { this.root.hidden = false; this.first.focus({ preventScroll: true }); }
+  hide(): void { this.root.hidden = true; }
+}

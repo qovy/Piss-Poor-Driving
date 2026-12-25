@@ -11,6 +11,7 @@ export interface Theme {
   dust: number;
   props: readonly string[];
   foreground: readonly string[];
+  hazards: { plank: string; rail: string; log: string; logChip: string; crate: string; crateChip: string; rock: string };
 }
 
 const near = (id: string, tops: readonly [number, number, number, number], heights: readonly [number, number, number, number]): Layer[] =>
@@ -23,17 +24,20 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     deep: '#18160c', dust: 0xa38c6e,
     props: ['tree-orange', 'bush', 'fence', 'tree-red', 'hay', 'pole', 'tree-gold', 'scarecrow', 'bush', 'fence', 'caravan', 'cone', 'sign-slow', 'sign-hill', 'sign-brakes', 'sign-help', 'sign-hope', 'sign-duck'],
     foreground: ['fg-grass', 'fg-rock', 'fg-grass', 'fg-mushrooms', 'fg-tyre', 'fg-grass'],
+    hazards: { plank: 'plank', rail: 'rail', log: 'log', logChip: 'chip', crate: 'crate', crateChip: 'chip', rock: 'rock-road' },
   },
   snow: {
     layers: [clouds, ...near('snow', [0.16, 0.34, 0.42, 0.53], [0.52, 0.42, 0.46, 0.4])],
     deep: '#7689a5', dust: 0xf2f6fb,
     props: ['pine', 'pine-2', 'snowman', 'fence-snow', 'pine', 'ski-lift', 'igloo', 'pine-2', 'cone', 'sign-ice', 'sign-cold', 'sign-grit', 'sign-hill', 'sign-duck'],
     foreground: ['fg-drift', 'fg-snowrock', 'fg-drift', 'fg-ski'],
+    hazards: { plank: 'plank', rail: 'rail', log: 'snowball', logChip: 'chip-snow', crate: 'crate', crateChip: 'chip', rock: 'rock-snow' },
   },
   moon: {
     layers: near('moon', [0.32, 0.4, 0.47, 0.6], [0.36, 0.4, 0.44, 0.4]),
     deep: '#222222', dust: 0x9a978f,
     props: ['crater-rock', 'rover', 'moon-rock', 'moon-flag', 'lander', 'crater-rock', 'cone', 'sign-gravity', 'sign-air', 'sign-help-moon', 'sign-duck'],
     foreground: ['fg-moonrock', 'fg-moonrock', 'fg-moontyre', 'fg-moonrock'],
+    hazards: { plank: 'plank-steel', rail: 'rail-steel', log: 'canister', logChip: 'chip-moon', crate: 'crate-moon', crateChip: 'chip-moon', rock: 'rock-moon' },
   },
 };

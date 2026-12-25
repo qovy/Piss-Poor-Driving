@@ -2,6 +2,7 @@
 
 A goofy hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
 
+- Nine kinds of trouble on every road: rope bridges, seesaws, rolling logs, crates, rocks, ditches, ramps, steps and rows of mini hills. Each has a warning sign. Holding the gas down does not end well
 - Four cars and three maps to unlock with coins, each with its own handling
 - Engine, suspension, tyre and fuel tank upgrades for every car
 - Coins for flips and air time, and a floppy driver who regrets everything
@@ -14,8 +15,9 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 | Gas (nose up in the air) | Right arrow or D | Right pedal |
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
 | New run | R, or Enter after a crash | Go again button |
+| Pause | Escape or P | Pause button |
 
-Add `?debug` to the address for live physics sliders.
+Add `?debug` to the address for live physics sliders, or `?play` to skip the garage.
 
 ## Run it locally
 
@@ -45,6 +47,7 @@ art/.venv/bin/python art/make.py cars:banger     # one thing
 | Package | Use | Licence |
 |---|---|---|
 | Phaser 3 (includes eventemitter3) | Rendering | MIT |
+| Barlow Condensed (`@fontsource/barlow-condensed`) | Lettering | OFL-1.1, in `public/font-licence.txt` |
 | Planck.js (with stage-js) | Physics | MIT |
 | Vite, Vitest | Build and tests (not shipped) | MIT |
 | TypeScript | Type checking (not shipped) | Apache-2.0 |

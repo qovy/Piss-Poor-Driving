@@ -1,6 +1,7 @@
 /** Stops page scroll, pinch zoom, double-tap zoom and long-press menus. */
 export function blockGestures(): void {
-  const inPanel = (e: Event) => e.target instanceof Element && e.target.closest('.debug') !== null;
+  /** Panels that scroll with a finger. */
+  const inPanel = (e: Event) => e.target instanceof Element && e.target.closest('.debug, .upgrades, .picks') !== null;
   const stop = (e: Event) => { if (e.cancelable && !inPanel(e)) e.preventDefault(); };
   document.addEventListener('touchmove', stop, { passive: false });
   document.addEventListener('dblclick', stop);

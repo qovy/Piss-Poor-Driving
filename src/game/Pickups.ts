@@ -67,6 +67,6 @@ export class Pickups {
 
   private add(kind: Pickup['kind'], x: number, height: number, value: number): void {
     const id = this.nextId++;
-    this.active.set(id, { id, kind, x, y: this.terrain.heightAt(x) + height, value });
+    this.active.set(id, { id, kind, x, y: this.terrain.surfaceAt(x) + height, value });
   }
 }

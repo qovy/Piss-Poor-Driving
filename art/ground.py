@@ -17,7 +17,8 @@ def every(f, xs):
         for o in (-LONG, 0, LONG):
             if -2 < x + o < LONG + 2: f(x + o)
 
-def road(name):
+def road(name, gully=False):
+    """gully = the same soil with no road on top, for the ravines under bridges."""
     t = THEMES[name]; reset(**t['scene']); rng = np.random.default_rng(11); snow, moon = name == 'snow', name == 'moon'
     # Surface: a gently worn height map.
     nx, ny = 2400, 380; h = bands(nx, ny, 5, 3, 4) * .008 + bands(nx, ny, 6, 60, 4, .7) * (.006 if not moon else .012)
@@ -38,6 +39,8 @@ def road(name):
         dash = m.math('MULTIPLY', m.math('LESS_THAN', m.math('ABSOLUTE', m.math('SUBTRACT', y, .72)), .085), m.math('LESS_THAN', m.math('FRACT', m.math('MULTIPLY', m.math('ADD', m.axis(0), 48.0), 1 / 3)), .5)); far = m.math('LESS_THAN', m.math('ABSOLUTE', m.math('SUBTRACT', y, 2.12)), .06); near = m.math('LESS_THAN', m.math('ABSOLUTE', m.math('SUBTRACT', y, -1.15)), .05)
         wear = m.ramp(n4(5, 8, .75), (.4, 1.0), (.6, 0.15)); tar = m.mix(m.math('MULTIPLY', m.math('MAXIMUM', dash, m.math('MAXIMUM', far, near)), wear), tar, '#d9d2bd')
         m.set(Base_Color=tar, Roughness=.82); m.bump(m.math('SUBTRACT', grit, m.math('MULTIPLY', crack, 2.0)), .55, .012)
+    if gully:
+        h = h + bands(nx, ny, 31, 9, 4) * .05; m.m = snow_mat() if snow else stone('#6f6d66' if moon else '#5f4a33')
     land('road', h, LONG, BACK - FRONT, m.m, FRONT)
     # The cut face: strata, stones and grit, as a height map standing upright.
     nx, nz = 2400, 640; H = 6.2; Z = -np.arange(nz) * H / nz; wob = bands(nx, 64, 9, 2, 5)[:, :1]; e = bands(nx, nz, 10, 5, 7, .62) * .075 + bands(nx, nz, 12, 90, 3, .8) * .012
@@ -50,7 +53,7 @@ def road(name):
     s = Mat('soil', '#5a3d28', .95); n4 = looped(s, LONG); depth = s.math('ADD', s.math('MULTIPLY', s.axis(2), -1 / 6.0), s.math('MULTIPLY_ADD', n4(.35, 5), .22, -.11)); c = t['soil']; col = s.ramp(depth, (.0, c[0]), (.12, c[1]), (.34, c[2]), (.6, c[3]), (.86, c[4]))
     fine = n4(14, 8, .75); col = s.mix(s.math('MULTIPLY', s.ramp(fine, (.35, 1.0), (.55, 0.0)), .65), col, '#120d0a'); out = s.node('MapRange', Value=y_out(s), From_Min=FRONT + .04, From_Max=FRONT - .07, To_Min=0.0, To_Max=1.0)
     col = s.mix(s.math('MULTIPLY', out, .28), col, s.mix(n4(3, 3), '#6b655c' if not moon else '#5e5d59', '#a89c8a' if not moon else '#8d8b86'))
-    tarmac = s.math('GREATER_THAN', s.axis(2), s.math('MULTIPLY_ADD', n4(3, 5), .05, -.2)); col = s.mix(tarmac, col, {'country': '#29282a', 'snow': '#b9cbdc', 'moon': '#7d7b75'}[name]); s.set(Base_Color=col); s.bump(fine, .8, .03)
+    tarmac = s.math('GREATER_THAN', s.axis(2), s.math('MULTIPLY_ADD', n4(3, 5), .05, -.2)); col = s.mix(tarmac, col, {'country': '#29282a' if not gully else '#5a3d28', 'snow': '#b9cbdc', 'moon': '#7d7b75'}[name]); s.set(Base_Color=col); s.bump(fine, .8, .03)
     mesh('cut', v, np.stack([i[:-1, 1:], i[1:, 1:], i[1:, :-1], i[:-1, :-1]], -1).reshape(-1, 4), s.m, smooth=True)
     # Roots, and what earlier drivers left behind.
     if name == 'country':
@@ -77,6 +80,8 @@ def road(name):
         def grow(nm, pts, seed, *a, **k):
             for o in (-LONG, 0, LONG): blades(nm, pts + [o, 0, 0], np.random.default_rng(seed), *a, **k)
         grow('hang', np.stack([x, np.full(len(x), FRONT - .05) - rng.uniform(0, .05, len(x)), rng.normal(-.21, .03, len(x))], -1), 1, .3, .014, g, lean=.3, bend=1.1, up=(0, -.5, -.55))
+        if gully:
+            q = fill * 2; grow('floor', np.stack([rng.uniform(0, LONG, q), rng.uniform(FRONT, BACK, q), np.full(q, -.02)], -1), 9, .2, .015, g, lean=.6)
         n = fill * 2; x = rng.uniform(0, LONG, n); y = BACK + rng.uniform(0, 1.2, n) ** 1.3; clump = bands(nx, 8, 15, 10, 4)[(x / LONG * nx).astype(int) % nx, 0]; grow('verge', np.stack([x, y, np.full(n, -.02)], -1), 2, .26, .016, g, lean=.45)
         x2 = x[clump > .45]; grow('tufts', np.stack([x2, np.full(len(x2), BACK + .1) + rng.uniform(0, .3, len(x2)), np.zeros(len(x2))], -1), 3, .42, .016, g, lean=.4)
         land('back', bands(600, 60, 3, 6, 4) * .02, LONG, 2.2, stone('#5a4a30'), BACK - .05)
@@ -91,7 +96,7 @@ def road(name):
                 l = rng.uniform(.08, .45) * rng.uniform(.4, 1); r = .012 + l * .05
                 for o in (-LONG, 0, LONG): segs += [((x + o, FRONT - .1, -.1), (x + o, FRONT - .1, -.1 - l * .6), r, r * .55), ((x + o, FRONT - .1, -.1 - l * .6), (x + o, FRONT - .1, -.1 - l), r * .55, .001)]
             tubes('icicles', segs, I)
-    hgt = TOP + DEEP; shoot(f'{name}-ground', LONG, hgt, (LONG / 2, 0, (TOP - hgt / 2) / math.cos(PITCH)), DENS, samples=64, quality=84)
+    hgt = TOP + DEEP; shoot(f'{name}-gully' if gully else f'{name}-ground', LONG, hgt, (LONG / 2, 0, (TOP - hgt / 2) / math.cos(PITCH)), DENS, samples=64, quality=84)
 def y_out(m): return m.axis(1)
 
 iron = lambda: plain('iron', '#5a3a26', .8, .6, .5)
@@ -131,4 +136,4 @@ def bank(name):
 
 if __name__ == '__main__':
     for n in sys.argv[1:] or [f'{t}-{k}' for t in THEMES for k in ('ground', 'bank')]:
-        t, k = n.split('-'); (road if k == 'ground' else bank)(t)
+        t, k = n.split('-'); bank(t) if k == 'bank' else road(t, k == 'gully')

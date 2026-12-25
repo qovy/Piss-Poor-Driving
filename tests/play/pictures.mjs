@@ -12,7 +12,7 @@ const check = (name, ok) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', 
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.route('**/art/country-sky.webp', (r) => r.abort());
-await page.goto(`http://localhost:4184${server.config.base}?debug&seed=3`);
+await page.goto(`http://localhost:4184${server.config.base}?debug&play&seed=3`);
 await page.waitForSelector('.loading button:not([hidden])');
 check('a missing picture shows a message, not a broken game', await page.locator('.loading').isVisible());
 await page.screenshot({ path: `${SHOTS}load-failed.png` });

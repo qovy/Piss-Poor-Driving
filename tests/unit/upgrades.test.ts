@@ -62,7 +62,7 @@ describe('upgrade effects', () => {
   it('a maxed engine really is faster and tyres really stop sooner', () => {
     const run = (over: Partial<UpgradeLevels>) => {
       const t = tuned(over);
-      t.terrain.flatStart = 1e6;
+      t.terrain.flatStart = 1e6; t.hazards.density = 0;
       const s = new Simulation(t, 1);
       for (let i = 0; i < 120 * 6; i++) s.step({ gas: true, brake: false });
       const speed = s.car.velocity.x, from = s.car.position.x;

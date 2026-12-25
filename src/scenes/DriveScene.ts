@@ -8,6 +8,7 @@ import { CarView } from '../render/CarView';
 import { Dust } from '../render/Dust';
 import { FollowCamera } from '../render/FollowCamera';
 import { ForegroundView } from '../render/ForegroundView';
+import { HazardView } from '../render/HazardView';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
 import { SaveStore, browserStorage } from '../save/SaveStore';
@@ -20,6 +21,7 @@ import { GameOver } from '../ui/GameOver';
 import { Garage } from '../ui/Garage';
 import { Hud } from '../ui/Hud';
 import { el } from '../ui/dom';
+import { PauseMenu } from '../ui/PauseMenu';
 import { Loading } from '../ui/Loading';
 import { RotateNotice } from '../ui/RotateNotice';
 import { updateReady } from '../pwa/updates';
@@ -27,6 +29,13 @@ import { Pedals } from '../ui/Pedals';
 
 /** The tuning panel is for development and playtest builds: add ?debug to the address. */
 const SHOW_TUNING = import.meta.env.DEV || import.meta.env.VITE_PLAYTEST === '1' || new URLSearchParams(location.search).has('debug');
+
+const RESUME = 'piss-poor-driving.resume';
+/** Reloading for an update mid-game must land back on the road, not in the garage. */
+function leaveResume(): void { try { sessionStorage.setItem(RESUME, '1'); } catch { /* Storage is blocked: the garage it is. */ } }
+function takeResume(): boolean {
+  try { const on = sessionStorage.getItem(RESUME) !== null; sessionStorage.removeItem(RESUME); return on; } catch { return false; }
+}
 
 /** Connects input, simulation, drawing and UI for a run. Holds no rules itself. */
 export class DriveScene extends Phaser.Scene {
@@ -37,14 +46,18 @@ export class DriveScene extends Phaser.Scene {
   private backdrop!: BackdropScene;
   private pickupView!: PickupView;
   private terrainView!: TerrainView;
+  private hazardView!: HazardView;
   private follow!: FollowCamera;
   private controls!: InputControls;
   private pedals!: Pedals;
   private hud!: Hud;
   private rotate!: RotateNotice;
   private loading!: Loading;
+  private pause!: PauseMenu;
   /** False while a map's pictures load; nothing moves until then. */
   private ready = false;
+  /** Set when a run was asked for, so the garage closes once the road is ready. */
+  private leaving = false;
   private readonly save = new SaveStore(browserStorage(), TUNING.upgrades.maxLevel);
   /** Base tuning plus bought upgrades. This is what the car actually uses. */
   private readonly tuned = cloneTuning();
@@ -60,8 +73,10 @@ export class DriveScene extends Phaser.Scene {
     this.backdrop = this.scene.get('backdrop') as BackdropScene;
     const ui = document.getElementById('ui')!;
     ui.style.setProperty('--coin', `url("${pictureUrl('coin')}")`);
+    ui.style.setProperty('--garage', `url("${pictureUrl('garage')}")`);
+    ui.style.setProperty('--logo', `url("${pictureUrl('logo')}")`);
     this.controls = new InputControls(window);
-    this.hud = new Hud(ui);
+    this.hud = new Hud(ui, () => this.setPaused(true));
     this.pedals = new Pedals(ui, this.controls);
     this.over = new GameOver(ui, () => this.restart(false));
     const { data } = this.save;
@@ -72,13 +87,16 @@ export class DriveScene extends Phaser.Scene {
       chooseCar: (id) => keep(chooseCar(data, id)),
       chooseMap: (id) => keep(chooseMap(data, id)),
       drive: () => this.restart(false),
-      picture: (id) => pictureUrl(`card-${id}`),
+      picture: pictureUrl,
     });
-    const visit = el('button', 'big', 'Garage', this.over.buttons);
-    visit.type = 'button';
-    visit.addEventListener('click', () => { this.over.hide(); this.garage.open(); });
+    const visit = () => { this.retire(); this.over.hide(); this.pause.hide(); this.hud.show(false); this.pedals.show(false); this.garage.open(); };
+    const button = el('button', 'big', 'Garage', this.over.buttons);
+    button.type = 'button';
+    button.addEventListener('click', visit);
+    this.pause = new PauseMenu(ui, { resume: () => this.setPaused(false), restart: () => this.restart(false), garage: visit });
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (e.code === 'Escape' || e.code === 'KeyP') { this.setPaused(!this.pause.visible); return; }
       const confirm = (this.over.visible || this.garage.visible) && !(e.target instanceof HTMLButtonElement) && (e.code === 'Enter' || e.code === 'Space');
       if (e.code === 'KeyR' || confirm) { e.preventDefault(); this.restart(false); }
     });
@@ -92,6 +110,21 @@ export class DriveScene extends Phaser.Scene {
     this.loading = new Loading(ui);
     this.rotate = new RotateNotice(ui);
     this.start(this.firstSeed());
+    // The game opens in the garage. ?play goes straight to the road.
+    if (!new URLSearchParams(location.search).has('play') && !takeResume()) visit();
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.ready && this.sim.fuel.started) this.setPaused(true); });
+  }
+
+  private setPaused(on: boolean): void {
+    if (!on) this.pause.hide();
+    else if (this.ready && this.sim.state === 'driving' && !this.garage.visible) this.pause.show();
+  }
+
+  /** Leaving a run early still counts the distance. */
+  private retire(): void {
+    if (!this.ready || this.garage.visible) return;
+    this.save.recordDistance(this.sim.distance);
+    this.save.write();
   }
 
   /** ?seed=123 in the address replays a particular road. */
@@ -120,10 +153,11 @@ export class DriveScene extends Phaser.Scene {
     this.equip();
     this.sim = new Simulation(this.tuned, seed);
     const theme = this.save.data.map;
-    const groundAt = (x: number) => this.sim.terrain.heightAt(x);
+    const groundAt = (x: number) => this.sim.terrain.surfaceAt(x);
     this.backdrop.setTheme(theme);
     dropOtherMaps(this.textures, theme);
-    this.terrainView = new TerrainView(this, theme, seed, this.save.best);
+    this.terrainView = new TerrainView(this, theme, seed, this.save.best, this.sim.terrain);
+    this.hazardView = new HazardView(this, this.sim.hazards, theme, this.tuned.world.gravity);
     this.sim.chunks.listen(this.terrainView);
     this.carView = new CarView(this, this.sim.car, this.tuned, this.save.data.car, groundAt);
     this.dust = new Dust(this, this.sim.car, this.tuned.wheels.radius, THEMES[theme].dust);
@@ -134,36 +168,42 @@ export class DriveScene extends Phaser.Scene {
     this.hud.clearBonuses();
     this.crashedFor = 0;
     this.over.hide();
-    this.garage.hide();
+    this.pause.hide();
+    if (this.leaving) this.garage.hide();
+    this.leaving = false;
     this.ready = true;
   }
 
   restart(sameRoad: boolean): void {
     if (!this.ready) return;
+    this.retire();
+    this.leaving = true;
     // Between runs is the one moment a new version can load unnoticed.
-    if (updateReady()) { this.save.write(); location.reload(); return; }
-    const seed = sameRoad ? this.sim.seed : randomSeed();
+    if (updateReady()) { this.save.write(); leaveResume(); location.reload(); return; }
+    const seed = sameRoad || !this.sim.fuel.started ? this.sim.seed : randomSeed();
     this.carView.destroy();
     this.terrainView.destroy();
     this.pickupView.destroy();
+    this.hazardView.destroy();
     this.dust.destroy();
     this.foreground.destroy();
     this.start(seed);
   }
 
   override update(_time: number, delta: number): void {
-    if (!this.ready || this.rotate.showing) return;
-    if (updateReady() && !this.sim.fuel.started && !this.garage.visible) { location.reload(); return; }
+    if (!this.ready || this.rotate.showing || this.pause.visible || this.garage.visible) return;
+    if (updateReady() && !this.sim.fuel.started && !this.garage.visible) { leaveResume(); location.reload(); return; }
     const dt = delta / 1000;
     const { sim } = this;
     const alpha = sim.advance(dt, this.controls);
     this.carView.update(alpha);
+    this.hazardView.update(alpha);
     const watched = sim.state === 'crashed' ? sim.car.driver.torso : sim.car.chassis;
     const p = watched.pose(alpha, this.chassisPose);
     this.follow.update(dt, {
       x: p.x, y: p.y, topSpeed: this.tuned.engine.topSpeed,
       speedX: sim.state === 'driving' ? sim.car.velocity.x : 0,
-      groundAt: (x) => sim.terrain.heightAt(x),
+      groundAt: (x) => sim.terrain.surfaceAt(x),
     });
     this.dust.update(dt, sim.state === 'driving' && (this.controls.gas || this.controls.brake));
     const cam = this.cameras.main;
@@ -186,7 +226,7 @@ export class DriveScene extends Phaser.Scene {
       const wait = sim.state === 'crashed' ? TUNING.ragdoll.showTime : 0;
       if (this.crashedFor > wait && !this.over.visible && !this.garage.visible) {
         this.over.show({
-          cause: sim.state, distance: Math.floor(sim.distance), best: this.save.best,
+          cause: sim.state, culprit: sim.culprit, distance: Math.floor(sim.distance), best: this.save.best,
           record: this.save.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins,
         });
       }

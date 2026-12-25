@@ -1,12 +1,13 @@
 import { Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
 import type { Tuning } from '../config/tuning';
 import { Driver } from './Driver';
-import { GROUND } from './TerrainBodies';
+import { GROUND, LOOSE } from './TerrainBodies';
 import { TrackedBody } from './TrackedBody';
 
 export interface Controls { gas: boolean; brake: boolean }
 
 const CAR_GROUP = -1;
+export const CAR = 'car';
 
 interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean }
 
@@ -20,7 +21,7 @@ export class Car {
   private throttle = 0;
 
   constructor(world: World, private readonly t: Tuning, x: number, y: number) {
-    const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: true });
+    const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: true, userData: CAR });
     body.createFixture({
       shape: new Polygon(t.chassis.outline.map(([a, b]) => new Vec2(a!, b!))),
       density: 1, filterGroupIndex: CAR_GROUP,
@@ -36,7 +37,7 @@ export class Car {
     const w = this.t.wheels;
     const chassis = this.chassis.body;
     const pos = chassis.getWorldPoint(new Vec2(x, w.y));
-    const body = world.createBody({ type: 'dynamic', position: pos, bullet: true });
+    const body = world.createBody({ type: 'dynamic', position: pos, bullet: true, userData: CAR });
     body.createFixture({
       shape: new Circle(w.radius), density: w.mass / (Math.PI * w.radius ** 2), filterGroupIndex: CAR_GROUP,
     });
@@ -146,7 +147,8 @@ export class Car {
 
 export function touchesGround(body: Body): boolean {
   for (let c = body.getContactList(); c; c = c.next ?? null) {
-    if (c.contact.isTouching() && c.other?.getUserData() === GROUND) return true;
+    const what = c.other?.getUserData();
+    if (c.contact.isTouching() && (what === GROUND || what === LOOSE)) return true;
   }
   return false;
 }

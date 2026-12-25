@@ -7,7 +7,7 @@ const server = await preview({ preview: { port: 4181, strictPort: true }, logLev
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
 const cdp = await page.context().newCDPSession(page);
-await page.goto(`http://localhost:4181${server.config.base}?debug&seed=8`);
+await page.goto(`http://localhost:4181${server.config.base}?debug&play&seed=8`);
 await page.waitForFunction(() => window.ppd?.sim);
 // Roughly a mid-range phone compared with this machine.
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

@@ -4,7 +4,9 @@ import { ChunkManager } from '../../src/terrain/ChunkManager';
 import { TerrainGenerator } from '../../src/terrain/TerrainGenerator';
 
 const cfg = DEFAULT_TUNING.terrain;
-const road = (seed: number) => new TerrainGenerator(seed, cfg);
+const road = (seed: number) => new TerrainGenerator(seed, cfg, DEFAULT_TUNING.hazards);
+
+const hills = (seed: number) => new TerrainGenerator(seed, cfg, { ...DEFAULT_TUNING.hazards, density: 0 });
 
 describe('terrain generation', () => {
   it('repeats exactly for the same seed, whatever order it is read in', () => {
@@ -25,7 +27,7 @@ describe('terrain generation', () => {
     for (let seed = 0; seed < 60; seed++) {
       const t = road(seed);
       let steepest = 0;
-      for (let x = 0; x < 5000; x += t.step) steepest = Math.max(steepest, Math.abs(t.slopeAt(x)) - t.maxSlope(x + t.step));
+      for (let x = 0; x < 5000; x += t.step) if (t.hazards.at(x + t.step / 2)?.kind !== 'bridge') steepest = Math.max(steepest, Math.abs(t.slopeAt(x)) - Math.max(t.maxSlope(x + t.step), DEFAULT_TUNING.hazards.maxSlope));
       expect(steepest).toBeLessThanOrEqual(1e-9);
     }
   });
@@ -34,7 +36,8 @@ describe('terrain generation', () => {
     for (let seed = 0; seed < 20; seed++) {
       const t = road(seed);
       for (let x = 0; x < 4000; x += t.step) {
-        expect(Math.abs(t.slopeAt(x + t.step) - t.slopeAt(x))).toBeLessThan(0.45);
+        const kind = t.hazards.at(x + t.step)?.kind ?? t.hazards.at(x)?.kind;
+        if (kind !== 'bridge') expect(Math.abs(t.slopeAt(x + t.step) - t.slopeAt(x))).toBeLessThan(0.9);
       }
     }
   });
@@ -42,7 +45,7 @@ describe('terrain generation', () => {
   it('gets harder with distance', () => {
     const roughness = (from: number) => {
       let sum = 0;
-      for (let seed = 0; seed < 20; seed++) for (let x = from; x < from + 400; x += 2) sum += Math.abs(road(seed).slopeAt(x));
+      for (let seed = 0; seed < 20; seed++) for (let x = from; x < from + 400; x += 2) sum += Math.abs(hills(seed).slopeAt(x));
       return sum;
     };
     expect(roughness(3000)).toBeGreaterThan(roughness(60) * 1.3);

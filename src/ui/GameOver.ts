@@ -1,9 +1,11 @@
 import { LinePicker } from './oneLiners';
+import type { HazardKind } from '../terrain/hazards';
 import { el } from './dom';
+import { BLAME } from './hazardNames';
 
-export interface RunResult { cause: 'crashed' | 'stopped'; distance: number; best: number; record: boolean; coins: number }
+export interface RunResult { cause: 'crashed' | 'stopped'; culprit: HazardKind | null; distance: number; best: number; record: boolean; coins: number }
 
-/** End-of-run card: one joke, the numbers, and a big restart button. */
+/** End-of-run paperwork: one joke, the numbers, and a big restart button. */
 export class GameOver {
   private readonly root: HTMLElement;
   private readonly lines = new LinePicker();
@@ -21,14 +23,17 @@ export class GameOver {
   get visible(): boolean { return !this.root.hidden; }
 
   show(r: RunResult): void {
-    const card = el('div', 'card');
-    el('h2', '', r.record ? 'New record!' : r.cause === 'crashed' ? 'Wrecked' : 'Out of fuel', card);
-    el('p', 'joke', this.lines.pick(r.record ? 'record' : r.cause), card);
-    const stats = el('dl', '', '', card);
-    const stat = (name: string, value: string) => { const d = el('div', '', '', stats); el('dt', '', name, d); el('dd', '', value, d); };
-    stat('Distance', `${r.distance} m`);
-    stat('Best', `${r.best} m`);
-    stat('Coins earned', r.coins.toLocaleString('en'));
+    const card = el('div', 'report');
+    const form = el('div', 'form', '', card);
+    el('h2', '', 'Incident report', form);
+    el('p', 'joke', this.lines.pick(r.record ? 'record' : r.cause), form);
+    const rows = el('dl', '', '', form);
+    const row = (name: string, value: string) => { const d = el('div', '', '', rows); el('dt', '', name, d); el('dd', '', value, d); };
+    row('Distance', `${r.distance} m`);
+    row('Best', `${r.best} m`);
+    row('Coins earned', r.coins.toLocaleString('en'));
+    row('Blamed on', r.cause === 'stopped' ? 'An empty tank' : r.culprit ? BLAME[r.culprit] : 'The driver');
+    el('div', r.record ? 'stamp good' : 'stamp', r.record ? 'New record' : r.cause === 'crashed' ? 'Wrecked' : 'Out of fuel', form);
     card.append(this.buttons);
     this.root.replaceChildren(card);
     this.root.hidden = false;

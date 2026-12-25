@@ -7,14 +7,16 @@ Only the finished pictures ship with the game.
 Axes: X right, Y away from the camera, Z up, in metres. The camera looks along +Y,
 tilted down by PITCH, without perspective, to match the game's side view.
 """
-import math, os
+import tempfile, math, os
 import bpy, numpy as np
 from PIL import Image
 from skimage.measure import marching_cubes
 
 PITCH = math.radians(8)
-DENSITY = 100  # Pixels per metre in the finished sprites.
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'art')
+BIG = bool(os.environ.get('BIG'))  # Large car parts for the garage picture, kept out of the game's folder.
+DENSITY = 230 if BIG else 100  # Pixels per metre in the finished sprites.
+BIG_OUT = os.path.join(tempfile.gettempdir(), 'ppd-big')
+OUT = BIG_OUT if os.environ.get('BIG') else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'art')
 QUICK = os.environ.get('QUICK') == '1'
 
 # ---------- signed distance fields: functions of open X, Y, Z grids ----------

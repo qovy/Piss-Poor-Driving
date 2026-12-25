@@ -1,4 +1,5 @@
 import type { Tuning } from '../config/tuning';
+import { APRON, HazardPlan, hazardSlope, hillShare } from './hazards';
 import { noise } from './noise';
 
 export interface Point { x: number; y: number }
@@ -13,12 +14,16 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
  */
 export class TerrainGenerator {
   private readonly cfg: Tuning['terrain'];
+  private readonly risk: Tuning['hazards'];
+  readonly hazards: HazardPlan;
   private readonly heights: number[] = [];
   /** Sample index that heights[0] stands for. */
   private readonly first: number;
 
-  constructor(readonly seed: number, cfg: Tuning['terrain']) {
+  constructor(readonly seed: number, cfg: Tuning['terrain'], risk: Tuning['hazards']) {
     this.cfg = { ...cfg };
+    this.risk = { ...risk };
+    this.hazards = new HazardPlan(seed, this.risk, cfg.sampleStep);
     this.first = Math.floor((cfg.backWallAt - 60) / cfg.sampleStep);
     // Integrate from the far left, then shift so the start line is at y = 0.
     let y = 0;
@@ -49,7 +54,12 @@ export class TerrainGenerator {
       c.hillWeight * noise(this.seed, 0, x / c.hillLength) +
       c.rollWeight * noise(this.seed, 1, x / c.rollLength) +
       lerp(c.bumpWeightStart, c.bumpWeightEnd, this.difficulty(x)) * noise(this.seed, 2, x / c.bumpLength);
-    return this.maxSlope(x) * Math.tanh(n * 1.5) * smooth((x - c.flatStart) / c.fadeIn);
+    const hills = this.maxSlope(x) * Math.tanh(n * 1.5) * smooth((x - c.flatStart) / c.fadeIn);
+    const h = this.hazards.at(x);
+    if (!h) return hills;
+    const total = hills * hillShare(h, x) + hazardSlope(h, x, this.risk);
+    const limit = h.kind === 'bridge' ? this.risk.ravineSlope : Math.max(this.risk.maxSlope, this.maxSlope(x));
+    return Math.min(limit, Math.max(-limit, total));
   }
 
   private sample(i: number): number {
@@ -71,6 +81,16 @@ export class TerrainGenerator {
     const f = x / this.cfg.sampleStep;
     const i = Math.floor(f);
     return lerp(this.sample(i), this.sample(i + 1), f - i);
+  }
+
+  /** What the car drives on: the road, or the deck of a bridge. */
+  surfaceAt(x: number): number {
+    const h = this.hazards.at(x);
+    if (h?.kind !== 'bridge') return this.heightAt(x);
+    const a = h.from + APRON, b = h.to - APRON;
+    if (x <= a || x >= b) return this.heightAt(x);
+    const t = (x - a) / (b - a);
+    return lerp(this.heightAt(a), this.heightAt(b), t) - 4 * t * (1 - t) * this.risk.bridgeSag * (b - a);
   }
 
   slopeAt(x: number): number {

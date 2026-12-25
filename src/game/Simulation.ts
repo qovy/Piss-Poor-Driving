@@ -5,8 +5,10 @@ import { HEAD } from '../physics/Driver';
 import { GROUND, TerrainBodies } from '../physics/TerrainBodies';
 import { Fuel } from './Fuel';
 import { Pickups, type Pickup } from './Pickups';
+import { Hazards } from '../physics/Hazards';
 import { Stunts, type Stunt } from './Stunts';
 import { ChunkManager } from '../terrain/ChunkManager';
+import type { HazardKind } from '../terrain/hazards';
 import { TerrainGenerator } from '../terrain/TerrainGenerator';
 
 export type RunState = 'driving' | 'crashed' | 'stopped';
@@ -23,10 +25,13 @@ export class Simulation {
   readonly terrain: TerrainGenerator;
   readonly chunks: ChunkManager;
   readonly car: Car;
+  readonly hazards: Hazards;
   readonly fuel: Fuel;
   readonly pickups: Pickups;
   state: RunState = 'driving';
   distance = 0;
+  /** The hazard that ended the run, if there was one nearby. */
+  culprit: HazardKind | null = null;
   time = 0;
   /** Coins earned this run, from pickups and stunts. */
   coins = 0;
@@ -40,9 +45,11 @@ export class Simulation {
 
   constructor(readonly tuning: Tuning, readonly seed: number) {
     this.world = new World({ gravity: new Vec2(0, -tuning.world.gravity) });
-    this.terrain = new TerrainGenerator(seed, tuning.terrain);
+    this.terrain = new TerrainGenerator(seed, tuning.terrain, tuning.hazards);
     this.chunks = new ChunkManager(this.terrain, tuning.terrain);
     this.chunks.listen(new TerrainBodies(this.world));
+    this.hazards = new Hazards(this.world, this.terrain, tuning.hazards);
+    this.chunks.listen(this.hazards);
     this.chunks.update(0);
     const w = tuning.wheels;
     this.car = new Car(this.world, tuning, 0, w.radius - w.y + 0.02);
@@ -76,6 +83,7 @@ export class Simulation {
   step(controls: Controls): void {
     const { velocityIterations, positionIterations } = this.tuning.world;
     this.car.forEachBody((b) => b.remember());
+    this.hazards.step(this.dt, this.car);
     const driving = this.state === 'driving';
     if (driving) this.fuel.drain(this.dt, controls.gas, controls.brake);
     // An empty car rocking in a valley parks itself instead of rocking forever.
@@ -112,6 +120,8 @@ export class Simulation {
 
   private end(state: RunState): void {
     this.state = state;
+    const x = this.car.position.x;
+    this.culprit = this.terrain.hazards.between(x - 9, x + 1).at(-1)?.kind ?? null;
     this.events.push({ type: 'end', state });
   }
 

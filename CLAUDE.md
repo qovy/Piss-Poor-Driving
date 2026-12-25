@@ -9,12 +9,13 @@
 - `npm run play`: plays the built game in a local headless browser and saves screenshots in `tests/play/shots/`. Look at them
 - `npm run playtest-page -- <file.html>`: one-file build for private playtesting
 
-Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` replays a road.
+Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` replays a road, `?play` skips the garage the game opens in.
 
 ## Structure
 
 - `src/config/tuning.ts`: every physics and tuning value. Never hard-code one elsewhere. The debug panel builds itself from this file
 - `src/physics/`: car, driver, terrain collision. `src/terrain/`: seeded road and chunks
+- `src/terrain/hazards.ts`: what goes wrong where. It plans hazards from the seed and shapes the road; `src/physics/Hazards.ts` builds the solid parts and `src/render/HazardView.ts` draws them. Use `terrain.surfaceAt(x)` for what the car drives on (bridge decks) and `heightAt(x)` for the ground
 - `src/game/Simulation.ts`: one run, with no Phaser or browser code, so tests can drive it
 - `art/`: Python models rendered with Blender into `public/art/*.webp`. `art/make.py` renders all or some; `QUICK=1` gives fast drafts (never commit those). See the README for setup
 - `src/render/`: drawing only, reads the simulation. `pictures.ts` loads the current map's pictures and frees the last map's; `themes.ts` lists what each map uses; `pictures.json` is written by `art/items.py index`. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
@@ -27,6 +28,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - World units are metres, Y up. Rendering converts with `px()` and flips Y
 - Physics runs at a fixed step; rendering blends between steps
 - Road slope is capped by the generator, and the fairness tests prove a stock car can drive it. Keep it that way: a crash must be the player's fault
+- Holding the gas down must fail (`floorIt.test.ts`), a careful driver must get through (`fairness*.test.ts`, driven by `tests/unit/bot.ts`), and every hazard needs a warning sign (`warn-*` pictures)
 - Only our own rendered pictures: no outside models, photos, textures or sounds
 - Pictures are 100 px per metre; cars are drawn around the chassis middle, props stand on the bottom edge
 - Never redraw art every frame. Skip hidden pixels in the backdrop

@@ -9,7 +9,7 @@ const BRAKE = { gas: false, brake: true };
 
 function flat(): Simulation {
   const t = cloneTuning();
-  t.terrain.flatStart = 1e6;
+  t.terrain.flatStart = 1e6; t.hazards.density = 0;
   return new Simulation(t, 1);
 }
 function run(sim: Simulation, seconds: number, c = NONE): void {
@@ -77,7 +77,8 @@ describe('driving', () => {
   it('leaves the ground regularly on early hills', () => {
     let air = 0, steps = 0;
     for (const seed of [1, 2, 3, 4]) {
-      const s = new Simulation(cloneTuning(), seed);
+      const t = cloneTuning(); t.hazards.density = 0;
+      const s = new Simulation(t, seed);
       while (s.state === 'driving' && s.distance < 400) { s.step(botControls(s)); steps++; if (s.car.airborne) air++; }
     }
     expect(air / steps).toBeGreaterThan(0.24);

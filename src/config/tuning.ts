@@ -108,13 +108,13 @@ export const DEFAULT_TUNING = {
   fuel: {
     capacity: 100,
     /** Tank used per second: always, and extra while on the gas. */
-    idleDrain: 1.4,
-    gasDrain: 3,
+    idleDrain: 1,
+    gasDrain: 2.1,
     /** Share of the tank one can puts back. */
     canRefill: 1,
     firstCan: 120,
     canGapStart: 135,
-    canGapEnd: 400,
+    canGapEnd: 340,
     canGapDistance: 1800,
     canJitter: 0.1,
     canHeight: 0.75,
@@ -177,7 +177,7 @@ export const DEFAULT_TUNING = {
     fadeIn: 18,
     /** Steepest slope (rise/run) at the start and far out. A hard guarantee. */
     maxSlopeStart: 0.46,
-    maxSlopeEnd: 0.85,
+    maxSlopeEnd: 0.72,
     /** Distance over which difficulty rises by about 63%. */
     difficultyDistance: 900,
     hillLength: 27,
@@ -188,6 +188,51 @@ export const DEFAULT_TUNING = {
     bumpWeightStart: 0.12,
     bumpWeightEnd: 0.55,
     backWallAt: -14,
+  },
+  hazards: {
+    /** 1 = normal. 0 = none. Higher packs them closer together. */
+    density: 1,
+    first: 34,
+    /** Plain road between hazards, at the start and far out. */
+    gapStart: 15,
+    gapEnd: 7,
+    gapJitter: 0.35,
+    /** Distance over which they get about 63% of the way to their worst. */
+    growDistance: 480,
+    /** Steepest any road hazard may make the road. Bridges have solid decks, so ravines may be steeper. */
+    maxSlope: 0.62,
+    /** Mini hills in a row. Slow down or get bucked off. */
+    whoopLength: 3.2,
+    whoopSlopeStart: 0.45,
+    whoopSlopeEnd: 0.62,
+    ditchLength: 5.2,
+    ditchSlopeStart: 0.45,
+    ditchSlopeEnd: 0.62,
+    kickerLength: 9.6,
+    kickerSlopeStart: 0.4,
+    kickerSlopeEnd: 0.6,
+    stepLength: 3.6,
+    stepSlope: 0.6,
+    plankLength: 0.8,
+    plankThickness: 0.12,
+    plankMass: 22,
+    /** How far an empty bridge hangs, as a share of its length. */
+    bridgeSag: 0.06,
+    ravineDepth: 3.4,
+    ravineSlope: 1.9,
+    seesawLength: 7.2,
+    seesawHeight: 0.8,
+    seesawMass: 70,
+    logRadius: 0.27,
+    logMass: 26,
+    crateSize: 0.7,
+    crateMass: 9,
+    /** Loose things smash when hit this hard, or after being shoved around for this long. */
+    smashSpeed: 3,
+    smashAfter: 0.4,
+    rockGap: 3.4,
+    rockHeightStart: 0.2,
+    rockHeightEnd: 0.26,
   },
   camera: {
     /** World height visible on screen when parked. Smaller = closer. */
@@ -280,12 +325,12 @@ export const MAPS = {
   /** Slippery: brake early. Hills are longer and gentler to match the grip. */
   snow: {
     price: 2000,
-    scale: { tyres: { grip: 0.56 }, chassis: { friction: 0.3 }, terrain: { maxSlopeStart: 0.85, maxSlopeEnd: 0.68, hillLength: 1.15 }, coins: { value: 1.4 } },
+    scale: { tyres: { grip: 0.56 }, chassis: { friction: 0.3 }, terrain: { maxSlopeStart: 0.85, maxSlopeEnd: 0.78, hillLength: 1.15 }, coins: { value: 1.4 } },
   },
   /** Low gravity: enormous jumps, and a long wait to regret them. */
   moon: {
     price: 7500,
-    scale: { world: { gravity: 0.42 }, engine: { topSpeed: 0.8, torque: 0.52, brakeTorque: 0.35 }, air: { groundTiltShare: 0.25 }, terrain: { hillLength: 1.3, rollLength: 1.3, bumpWeightEnd: 0.6, maxSlopeEnd: 0.88 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, coins: { value: 2 } },
+    scale: { world: { gravity: 0.42 }, engine: { topSpeed: 0.8, torque: 0.52, brakeTorque: 0.35 }, air: { groundTiltShare: 0.25 }, terrain: { hillLength: 1.3, rollLength: 1.3, bumpWeightEnd: 0.6, maxSlopeEnd: 0.95 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, coins: { value: 2 } },
   },
 } satisfies Record<string, Variant>;
 

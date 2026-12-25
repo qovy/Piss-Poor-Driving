@@ -11,12 +11,12 @@ const DT = 1 / 120;
 
 describe('coins', () => {
   const coinsFor = (seed: number, to: number): Pickup[] => {
-    const terrain = new TerrainGenerator(seed, t.terrain);
+    const terrain = new TerrainGenerator(seed, t.terrain, t.hazards);
     const p = new Pickups(terrain, t);
     const seen = new Map<number, Pickup>();
     for (let x = 0; x < to; x += 10) for (const a of [...p.update(x, -1e5), ...p.active.values()]) if (a.kind === 'coin') seen.set(a.id, a);
     for (const c of seen.values()) {
-      const above = c.y - terrain.heightAt(c.x);
+      const above = c.y - terrain.surfaceAt(c.x);
       expect(above).toBeGreaterThan(0.5);
       expect(above).toBeLessThan(3);
     }
@@ -85,7 +85,7 @@ describe('stunt bonuses', () => {
   it('counts a real physical flip, and pays nothing if it ends on the head', () => {
     const flip = (turns: number): Simulation => {
       const u = cloneTuning();
-      u.terrain.flatStart = 1e6; u.coins.firstGroup = 1e6;
+      u.terrain.flatStart = 1e6; u.hazards.density = 0; u.coins.firstGroup = 1e6;
       const s = new Simulation(u, 1);
       for (let i = 0; i < 60; i++) s.step({ gas: false, brake: false });
       const c = s.car.position.clone();

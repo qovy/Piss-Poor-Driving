@@ -71,11 +71,13 @@ async function screens(name, size) {
   await page.click('.over button:text("Garage")');
   check(`${name}: report leads back to the garage`, await page.locator('.garage').isVisible() && !await page.locator('.over').isVisible());
   const cut = await page.evaluate(() => [...document.querySelectorAll('.garage *')].filter((n) => { const b = n.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.bottom > innerHeight + 1) && !n.closest('.upgrades, .picks'); }).length);
+  const clash = await page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), f = b('.hud-fuel'), hit = (o) => f.left < o.right && o.left < f.right && f.top < o.bottom && o.top < f.bottom; return ['.odometer', '.hud-right', '.hud-distance span'].some((q) => hit(b(q))); });
+  check(`${name}: dials do not overlap`, !clash);
   check(`${name}: nothing hangs off the screen`, cut === 0);
   check(`${name}: console is clean`, errors.length === 0, errors.join(' | '));
   await page.close();
 }
-const parts = { country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone) };
+const parts = { country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }) };
 const asked = process.argv.slice(2);
 await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([, run]) => run()));
 await browser.close(); await server.close();

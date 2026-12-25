@@ -165,6 +165,22 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
   .picks .buy { min-width: 0; padding: 0 6px; }
 }
 
+/* Tall, narrow windows on a computer. Phones are asked to rotate instead. */
+@media (max-aspect-ratio: 1/1) {
+  .garage { grid-template: "top" auto "bay" minmax(0, 1fr) "card" auto / minmax(0, 1fr); gap: 10px; background-position: 14% 100%; }
+  .garage header { justify-content: space-between; }
+  .logo { width: min(56vw, 340px); }
+  .bay img { width: min(100%, 38vh); bottom: 42%; max-height: 58%; }
+  .nameplate h2 { font-size: 30px; }
+  .bay::before { bottom: 39%; width: min(94%, 35vh); }
+  .card { max-height: 54vh; }
+  .stats div { grid-template-columns: 4.6em 1fr; }
+  .hud-fuel { left: calc(14px + var(--safe-l)); top: calc(102px + var(--safe-t)); }
+  .buttons .big { padding: 0 18px; font-size: 21px; }
+  .form dt { width: 5.6em; flex: none; }
+  .stamp { bottom: auto; top: 10px; right: 12px; font-size: 22px; }
+}
+
 .tune-toggle { pointer-events: auto; position: absolute; top: calc(66px + var(--safe-t)); right: calc(14px + var(--safe-r)); min-width: 66px; height: 44px; border-radius: 9px; background: #101216b8; z-index: 3; }
 .debug {
   pointer-events: auto; position: absolute; z-index: 2; top: calc(116px + var(--safe-t)); right: calc(14px + var(--safe-r));

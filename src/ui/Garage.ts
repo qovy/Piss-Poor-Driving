@@ -1,8 +1,11 @@
 import { DEFAULT_TUNING, cloneTuning, CARS, CAR_IDS, MAPS, MAP_IDS, type CarId, type MapId, type Tuning } from '../config/tuning';
+import { BODIES, HAIRS, HATS, SHIRTS, SKINS, type Look } from '../config/looks';
+import { hatPicture } from '../render/driverLook';
+import { Portrait } from '../render/portrait';
 import { applyLoadout, currentUpgrades, upgradeCost } from '../game/Upgrades';
 import { noUpgrades, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 import { el, pop } from './dom';
-import { CAR_INFO, MAP_INFO } from './names';
+import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO } from './names';
 
 interface Info { id: UpgradeId; name: string; text: string; art: string; helps: string; gain: (t: Tuning) => number }
 
@@ -13,13 +16,15 @@ const INFO: readonly Info[] = [
   { id: 'tank', name: 'Fuel tank', text: 'Get further from help before you need it.', art: 'fuel', helps: 'range', gain: (t) => t.fuel.capacity },
 ];
 
-type Tab = 'upgrades' | 'cars' | 'maps';
+type Tab = 'upgrades' | 'cars' | 'driver' | 'maps';
 interface Pick { tile: HTMLElement; face: HTMLButtonElement; button: HTMLButtonElement; tab: Tab; id: string; name: string; price: number; owned: () => boolean; chosen: () => boolean; choose: () => boolean }
 
 export interface GarageHooks {
   buyUpgrade(id: UpgradeId): boolean;
   chooseCar(id: CarId): boolean;
   chooseMap(id: MapId): boolean;
+  /** The driver's look was changed in the save. */
+  changeLook(): void;
   drive(): void;
   /** Address of a picture. */
   picture(name: string): string;
@@ -32,7 +37,7 @@ const MAP_STATS = ['Grip', 'Gravity', 'Steepness', 'Coin pay'] as const;
 export function statsOf(car: CarId, levels: UpgradeLevels): number[] {
   const t = applyLoadout(DEFAULT_TUNING, levels, cloneTuning(), car);
   const mass = t.chassis.mass + 2 * t.wheels.mass;
-  const raw = [t.engine.torque / t.wheels.radius / mass / 15, t.engine.topSpeed / 27, t.tyres.grip / 2.3, t.fuel.capacity / t.fuel.gasDrain / 130];
+  const raw = [t.engine.torque / t.wheels.radius / mass / 17, t.engine.topSpeed / 35, t.tyres.grip / 2.75, t.fuel.capacity / t.fuel.gasDrain / 130];
   return raw.map((v) => Math.min(1, v));
 }
 
@@ -53,7 +58,8 @@ export class Garage {
   private readonly bay: HTMLElement;
   private readonly heading: HTMLElement;
   private readonly blurb: HTMLElement;
-  private readonly car: HTMLImageElement;
+  private readonly ride: Portrait;
+  private readonly swatches: Array<{ button: HTMLButtonElement; on: () => boolean }> = [];
   private readonly photo: HTMLImageElement;
   private readonly best: HTMLElement;
   private readonly where: HTMLButtonElement;
@@ -61,6 +67,8 @@ export class Garage {
   private readonly stats: Array<{ name: HTMLElement; bar: HTMLElement; more: HTMLElement }> = [];
   private readonly art: Array<[HTMLImageElement, string]> = [];
   private tabNow: Tab = 'upgrades';
+  /** What the big picture shows, so it is only redrawn for a change. */
+  private viewNow = '';
   /** A locked car or map being looked at. Driving still uses the owned one. */
   private looking: Pick | null = null;
   /** An upgrade being pointed at, to show what it would add. */
@@ -75,7 +83,7 @@ export class Garage {
     this.coins = el('div', 'price purse', '', top);
 
     this.bay = el('div', 'bay', '', this.root);
-    this.car = this.image(this.bay, 'ride');
+    this.ride = new Portrait(el('canvas', 'ride', '', this.bay), hooks.picture);
     const frame = el('div', 'postcard', '', this.bay);
     this.photo = this.image(frame);
     this.best = el('span', '', '', frame);
@@ -93,7 +101,9 @@ export class Garage {
     const tabs = el('nav', 'tabs', '', card);
     const grid = this.tab('upgrades', 'Upgrades', tabs, card);
     for (const info of INFO) this.upgradeRow(info, grid);
-    const cars = this.tab('cars', 'Cars', tabs, card), maps = this.tab('maps', 'Maps', tabs, card);
+    const cars = this.tab('cars', 'Cars', tabs, card);
+    this.wardrobe(this.tab('driver', 'Driver', tabs, card));
+    const maps = this.tab('maps', 'Maps', tabs, card);
     for (const id of CAR_IDS) this.pick(cars, { tab: 'cars', id, name: CAR_INFO[id][0], price: CARS[id].price, owned: () => !!save.cars[id], chosen: () => save.car === id, choose: () => hooks.chooseCar(id) });
     for (const id of MAP_IDS) this.pick(maps, { tab: 'maps', id, name: MAP_INFO[id][0], price: MAPS[id].price, owned: () => save.maps[id] !== undefined, chosen: () => save.map === id, choose: () => hooks.chooseMap(id) });
 
@@ -120,9 +130,49 @@ export class Garage {
     button.type = 'button';
     button.dataset.tab = id;
     button.addEventListener('click', () => this.show(id));
-    const page = el('div', id === 'upgrades' ? 'upgrades' : `picks ${id}`, '', card);
+    const page = el('div', id === 'upgrades' ? 'upgrades' : id === 'driver' ? 'looks' : `picks ${id}`, '', card);
     this.tabs.set(id, { button, page });
     return page;
+  }
+
+  /** Rows of things to change about the driver. All free. */
+  private wardrobe(page: Element): void {
+    const { look } = this.save;
+    const row = (title: string, kind = '') => {
+      const box = el('section', kind, '', page);
+      el('h3', '', title, box);
+      const set = el('div', 'choices', '', box);
+      set.setAttribute('role', 'group');
+      set.setAttribute('aria-label', title);
+      return set;
+    };
+    const choice = <K extends keyof Look>(set: Element, key: K, value: Look[K], label: string, text = '') => {
+      const button = el('button', '', text, set);
+      button.type = 'button';
+      button.dataset.look = `${key}-${value}`;
+      button.setAttribute('aria-label', label);
+      button.addEventListener('click', () => {
+        if (look[key] === value) return;
+        look[key] = value;
+        this.hooks.changeLook();
+        this.refresh();
+      });
+      this.swatches.push({ button, on: () => look[key] === value });
+      return button;
+    };
+    const who = row('Who', 'who');
+    for (const b of BODIES) choice(who, 'body', b, b === 'guy' ? 'Guy' : 'Girl', b === 'guy' ? 'Guy' : 'Girl');
+    for (const [title, key, colours] of [['Skin', 'skin', SKINS], ['Hair', 'hair', HAIRS], ['Shirt', 'shirt', SHIRTS]] as const) {
+      const set = row(title);
+      // Tints go on a slightly off-white picture, so the swatch shows them that way too.
+      colours.forEach((c, i) => { choice(set, key, i, `${title} colour ${i + 1}`).style.background = `linear-gradient(${c}, ${c}), ${key === 'skin' ? '#f0c6a8' : '#e9e5dd'}`; });
+      for (const b of set.children) (b as HTMLElement).style.backgroundBlendMode = 'multiply';
+    }
+    const hats = row('Hat', 'hats');
+    for (const h of HATS) {
+      const picture = hatPicture({ ...look, hat: h }), button = choice(hats, 'hat', h, HAT_NAMES[h], picture ? '' : 'None');
+      if (picture) this.image(button, h, `big-${picture}`);
+    }
   }
 
   private show(tab: Tab): void {
@@ -182,15 +232,25 @@ export class Garage {
 
   /** The big picture, name and bars on the left. */
   private present(): void {
-    const { save } = this, maps = this.tabNow === 'maps';
+    const { save } = this, maps = this.tabNow === 'maps', driver = this.tabNow === 'driver';
     const id = this.looking?.id ?? (maps ? save.map : save.car);
-    const [name, blurb] = maps ? MAP_INFO[id as MapId] : CAR_INFO[id as CarId];
+    const [name, blurb] = maps ? MAP_INFO[id as MapId] : driver ? DRIVER_INFO[save.look.body] : CAR_INFO[id as CarId];
     this.bay.classList.toggle('scenic', maps);
+    this.bay.classList.toggle('close', driver);
     this.bay.classList.toggle('locked', !!this.looking);
     this.heading.textContent = name;
     this.blurb.textContent = blurb;
-    const img = maps ? this.photo : this.car, src = this.hooks.picture(`${maps ? 'card' : 'big'}-${id}`);
-    if (img.getAttribute('src') !== src) { img.src = src; pop(img); }
+    if (maps) {
+      const src = this.hooks.picture(`card-${id}`);
+      if (this.photo.getAttribute('src') !== src) { this.photo.src = src; pop(this.photo); }
+    } else {
+      const view = `${id} ${JSON.stringify(save.look)} ${driver}`;
+      if (view !== this.viewNow) {
+        const moved = !this.viewNow.startsWith(`${id} `);
+        this.viewNow = view;
+        this.ride.show(id as CarId, save.look, driver).then(() => { if (moved) pop(this.ride.canvas); }, () => { this.viewNow = ''; });
+      }
+    }
     const best = save.maps[id as MapId];
     this.best.textContent = this.looking ? 'Locked' : best ? `Best ${best.toLocaleString('en')} m` : 'Never driven';
     const levels = this.looking ? noUpgrades() : currentUpgrades(save);
@@ -228,6 +288,7 @@ export class Garage {
       row.buy.disabled = cost === null || cost > save.coins;
       row.buy.setAttribute('aria-label', cost === null ? `${id} fully upgraded` : `Buy ${id} upgrade for ${cost} coins`);
     }
+    for (const { button, on } of this.swatches) button.setAttribute('aria-pressed', String(on()));
     for (const p of this.picks) {
       const owned = p.owned(), chosen = p.chosen();
       p.tile.classList.toggle('chosen', chosen);

@@ -1,3 +1,4 @@
+import { defaultLook, readLook, type Look } from '../config/looks';
 import { CAR_IDS, MAP_IDS, type CarId, type MapId } from '../config/tuning';
 
 export const UPGRADE_IDS = ['engine', 'suspension', 'tyres', 'tank'] as const;
@@ -16,13 +17,15 @@ export interface SaveData {
   cars: Partial<Record<CarId, UpgradeLevels>>;
   /** Unlocked maps and the best distance on each. */
   maps: Partial<Record<MapId, number>>;
+  /** How the driver looks. Saves from before this existed get the default. */
+  look: Look;
 }
 
 export const SAVE_KEY = 'piss-poor-driving.save';
 const LIMIT = 1e9;
 
 export function emptySave(): SaveData {
-  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 } };
+  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 }, look: defaultLook() };
 }
 
 const whole = (v: unknown, max: number): number =>
@@ -48,6 +51,7 @@ export function readSave(text: string | null, maxLevel: number): SaveData {
   for (const id of MAP_IDS) if (id in maps) save.maps[id] = whole(maps[id], LIMIT);
   save.car = CAR_IDS.find((id) => id === r.car && save.cars[id]) ?? save.car;
   save.map = MAP_IDS.find((id) => id === r.map && save.maps[id] !== undefined) ?? save.map;
+  save.look = readLook(record(r.look));
   return save;
 }
 

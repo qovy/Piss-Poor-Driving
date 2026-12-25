@@ -171,7 +171,7 @@ async function phone() {
   await page.evaluate(() => { window.ppd.save.data.coins = 9000; window.ppd.garage.open(); });
   await page.tap('[data-pick=car-bathtub] .buy');
   await page.screenshot({ path: `${SHOTS}phone-cars.png` });
-  check('cars page fits the phone', await fits());
+  check('cars page scrolls to the last car', await page.evaluate(() => { const c = document.querySelector('.picks.cars'); c.scrollTop = 1e4; const a = c.lastElementChild.getBoundingClientRect(), b = c.getBoundingClientRect(); return a.bottom <= b.bottom + 1 && c.scrollWidth <= c.clientWidth; }));
   await page.tap('[data-tab=maps]');
   await page.tap('[data-pick=map-snow] .buy');
   await page.screenshot({ path: `${SHOTS}phone-maps.png` });

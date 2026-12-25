@@ -1,0 +1,71 @@
+import type { Look } from '../config/looks';
+import { DEFAULT_TUNING, cloneTuning, type CarId } from '../config/tuning';
+import { applyLoadout } from '../game/Upgrades';
+import { noUpgrades } from '../save/SaveStore';
+import { bendArm, grip, shoulder, type Point } from './arms';
+import { CAR_LOOKS } from './cars';
+import { hatPicture, partPicture, tinted, type DriverPart } from './driverLook';
+
+/** Size in metres and density of the big-<car> pictures: chassis in the middle, wheels on the bottom edge. */
+const WIDE = 3.9, HIGH = 3.2, CAR_PPM = 230, DRIVER_PPM = 460;
+/** Width in metres shown when looking at the driver. */
+const CLOSE = 1.75;
+
+const cache = new Map<string, Promise<HTMLImageElement>>();
+function load(url: string): Promise<HTMLImageElement> {
+  let p = cache.get(url);
+  if (!p) {
+    const img = new Image();
+    img.src = url;
+    p = img.decode().then(() => img);
+    p.catch(() => cache.delete(url));
+    cache.set(url, p);
+  }
+  return p;
+}
+
+/** Draws a car with the player's driver at the wheel. Drawn once per change, never per frame. */
+export class Portrait {
+  private turn = 0;
+  constructor(readonly canvas: HTMLCanvasElement, private readonly url: (name: string) => string) {
+    canvas.width = WIDE * CAR_PPM; canvas.height = HIGH * CAR_PPM;
+  }
+
+  async show(car: CarId, look: Look, close: boolean): Promise<void> {
+    const turn = ++this.turn;
+    const get = (name: string) => load(this.url(`big-${name}`));
+    const part = async (p: DriverPart) => { const n = partPicture(p, look); return tinted(...await Promise.all([get(n), get(`${n}-mask`)]), look); };
+    const hat = hatPicture(look);
+    const [back, front, torso, head, upper, fore, cap] = await Promise.all([get(`${car}-back`), get(`${car}-front`), part('torso'), part('head'), part('upperArm'), part('foreArm'), hat ? get(hat) : null]);
+    if (turn !== this.turn) return; // Something else was picked meanwhile.
+
+    const t = applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), car), d = t.driver;
+    const pen = this.canvas.getContext('2d')!, w = this.canvas.width, h = this.canvas.height;
+    const k = close ? w / CLOSE : CAR_PPM;
+    /** The chassis middle on the canvas. */
+    const at = close ? { x: w / 2 - (d.seatX + 0.08) * k, y: h * 0.5 + (d.seatY + 0.62) * k } : { x: w / 2, y: h - (t.wheels.radius - t.wheels.y) * k };
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, w, h);
+    pen.imageSmoothingQuality = 'high';
+    const put = (img: HTMLImageElement | HTMLCanvasElement, ppm: number, p: Point, angle = 0) => {
+      pen.setTransform(k / ppm, 0, 0, k / ppm, at.x + p.x * k, at.y - p.y * k);
+      pen.rotate(-angle);
+      pen.drawImage(img, -img.width / 2, -img.height / 2);
+    };
+    const body = { x: 0, y: HIGH / 2 - (t.wheels.radius - t.wheels.y) };
+    const chest = { x: d.seatX, y: d.seatY + d.torsoLength / 2 }, face = { x: d.seatX, y: d.seatY + d.torsoLength + d.neckLength };
+    const arm = (i: number) => {
+      const s = shoulder(i, d.torsoLength), from = { x: chest.x + s.x, y: chest.y + s.y };
+      const { elbow, hand } = bendArm(from, grip(i, CAR_LOOKS[car].hands), t.ragdoll.armLength);
+      const bone = (img: HTMLCanvasElement, a: Point, b: Point) => put(img, DRIVER_PPM, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2);
+      bone(upper, from, elbow); bone(fore, elbow, hand);
+    };
+    put(back, CAR_PPM, body);
+    arm(0);
+    put(torso, DRIVER_PPM, chest); put(head, DRIVER_PPM, face);
+    if (cap) put(cap, DRIVER_PPM, face);
+    arm(1);
+    put(front, CAR_PPM, body);
+    this.canvas.dataset.shown = `${car} ${Object.values(look).join(' ')}${close ? ' close' : ''}`;
+  }
+}

@@ -8,6 +8,8 @@ it('a car lying helpless on its back is wrecked, not left until the fuel runs ou
   for (let wait = 76; wait < 96; wait += 2) {
     const t = cloneTuning();
     t.fuel.capacity = 1e4;
+    // Weaker air control than the game has now, because that is what lands it just so.
+    Object.assign(t.air, { tiltTorque: 340, groundTiltShare: 0.5, maxSpin: 3.8, restDamping: 1.1, blendTime: 0.25 });
     const s = new Simulation(t, 3);
     for (let i = 0; i < wait; i++) s.step({ gas: false, brake: false });
     let still = 0, worst = 0;

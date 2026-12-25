@@ -50,6 +50,15 @@ describe('save data', () => {
     expect(s.data.maps).toEqual({ country: 500, snow: 80 });
   });
 
+  it('remembers the driver and repairs a damaged look', () => {
+    const shop = memory(), s = new SaveStore(shop, 8);
+    Object.assign(s.data.look, { body: 'girl', skin: 5, hair: 5, shirt: 3, hat: 'cone' });
+    s.write();
+    expect(new SaveStore(shop, 8).data.look).toEqual({ body: 'girl', skin: 5, hair: 5, shirt: 3, hat: 'cone' });
+    expect(readSave('{"look":{"body":"dog","skin":99,"hair":-1,"shirt":1.5,"hat":"crown"}}', 8).look).toEqual({ ...emptySave().look, hat: 'crown' });
+    expect(readSave('{"look":7}', 8).look).toEqual(emptySave().look);
+  });
+
   it('never selects a car or map the player does not own, or that does not exist', () => {
     expect(readSave('{"car":"icecream","map":"moon"}', 8)).toEqual(emptySave());
     expect(readSave('{"car":"tank","map":"sea","cars":{"tank":{}},"maps":{"sea":3}}', 8)).toEqual(emptySave());

@@ -1,4 +1,5 @@
 import type { InputControls } from '../input/Controls';
+import type { CarId } from '../config/tuning';
 import { pictureUrl } from '../render/pictures';
 import { el } from './dom';
 
@@ -7,8 +8,8 @@ export class Pedals {
   private readonly parts: Array<{ node: HTMLElement; key: 'gas' | 'brake'; fingers: Set<number> }> = [];
 
   constructor(root: Element, private readonly input: InputControls) {
-    this.add(root, 'brake', 'WHOA', 'Brake and reverse');
-    this.add(root, 'gas', 'GO', 'Gas');
+    this.add(root, 'brake', 'Brake and reverse');
+    this.add(root, 'gas', 'Gas');
     // Releases are caught on the window so a finger can never get "stuck".
     for (const type of ['pointerup', 'pointercancel'] as const) {
       window.addEventListener(type, (e) => {
@@ -18,10 +19,9 @@ export class Pedals {
     window.addEventListener('blur', () => { for (const p of this.parts) p.fingers.clear(); this.sync(); });
   }
 
-  private add(root: Element, key: 'gas' | 'brake', label: string, spoken: string): void {
-    const node = el('button', `pedal ${key}`, label, root);
+  private add(root: Element, key: 'gas' | 'brake', spoken: string): void {
+    const node = el('button', `pedal ${key}`, '', root);
     node.type = 'button';
-    node.style.backgroundImage = `url("${pictureUrl(`pedal-${key}`)}")`;
     node.setAttribute('aria-label', spoken);
     node.tabIndex = -1;
     const part = { node, key, fingers: new Set<number>() };
@@ -31,6 +31,11 @@ export class Pedals {
       this.sync();
     });
     this.parts.push(part);
+  }
+
+  /** Every car has its own pair. */
+  fit(car: CarId): void {
+    for (const p of this.parts) p.node.style.backgroundImage = `url("${pictureUrl(`${car}-${p.key}`)}")`;
   }
 
   /** Lights a pedal up for keyboard presses too. */

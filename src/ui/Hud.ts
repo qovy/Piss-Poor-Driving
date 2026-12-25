@@ -7,7 +7,7 @@ const DRUMS = 4;
 /** Needle travel in degrees, from one end of a dial to the other. */
 const SWEEP = 250;
 /** Top of the speedometer, in km/h. */
-const TOP = 120;
+const TOP = 160;
 const at = (share: number, r: number): string => {
   const a = ((share - 0.5) * SWEEP - 90) * (Math.PI / 180);
   return `${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}`;
@@ -57,7 +57,7 @@ export class Hud {
 
     const dials = el('div', 'hud-dials', '', this.root);
     this.speed = el('div', 'dial hud-speed', '', dials);
-    this.speed.innerHTML = dial(12, 3, (s) => s > 0.8, [0, 30, 60, 90, 120].map((v) => label(v / TOP, String(v))).join('') + '<text class="kmh" x="50" y="75">0</text><text class="unit" x="50" y="83">km/h</text>');
+    this.speed.innerHTML = dial(16, 4, (s) => s > 0.8, [0, 40, 80, 120, 160].map((v) => label(v / TOP, String(v))).join('') + '<text class="kmh" x="50" y="75">0</text><text class="unit" x="50" y="83">km/h</text>');
     this.fuel = el('div', 'dial hud-fuel', '', dials);
     this.fuel.innerHTML = dial(8, 4, (s) => s < 0.3, `${label(0.04, 'E')}${label(0.96, 'F')}<path class="pump" d="M44 83v-13h8v13M42.5 83h11M46 72.5h4v3.5h-4zM52 74.5h2.5v5a1.7 1.7 0 0 0 3 0v-6l-2.5-2.5"/>`);
     this.can = el('span', 'next-can', '', this.fuel);

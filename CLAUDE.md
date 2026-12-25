@@ -35,6 +35,9 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/ui/stage.ts` turns the whole game sideways on an upright phone. In `style.css` use `cqw`/`cqh` and `@container`, never `vw`/`vh` or size `@media`, so the UI follows the game's size and not the phone's
 - Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them
 - Never redraw art every frame. Skip hidden pixels in the backdrop
+- The driver's look (`src/config/looks.ts`) is only for show. Driver pictures are pale, with a `-mask` beside each; `driverLook.ts` tints them once per change, `portrait.ts` draws the garage's big picture
+- Pedals are pictures per car (`art/pedals.py`, `<car>-gas` and `<car>-brake`)
+- No real car makers' names, badges or copied shapes
 - Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`names.ts`). Upgrades belong to a car, best distances to a map
 - A new car or map must pass the `fairness*Cars` tests
 - Do not add multiplayer or accounts yet, but do not make them hard to add

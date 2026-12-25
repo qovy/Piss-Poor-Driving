@@ -12,6 +12,7 @@ import { HazardView } from '../render/HazardView';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
 import { SaveStore, browserStorage } from '../save/SaveStore';
+import { dress } from '../render/driverLook';
 import { dropOtherMaps, loadPictures, pictureUrl, picturesFor } from '../render/pictures';
 import { THEMES } from '../render/themes';
 import type { BackdropScene } from './BackdropScene';
@@ -86,6 +87,7 @@ export class DriveScene extends Phaser.Scene {
       buyUpgrade: (id) => keep(buyUpgrade(data, id, TUNING.upgrades)),
       chooseCar: (id) => keep(chooseCar(data, id)),
       chooseMap: (id) => keep(chooseMap(data, id)),
+      changeLook: () => this.save.write(),
       drive: () => this.restart(false),
       picture: pictureUrl,
     });
@@ -139,8 +141,8 @@ export class DriveScene extends Phaser.Scene {
 
   /** Starts at once if the pictures are already here, or as soon as they are. */
   private start(seed: number): void {
-    const { car, map } = this.save.data;
-    const names = picturesFor(car, map);
+    const { car, map, look } = this.save.data;
+    const names = picturesFor(car, map, look);
     this.ready = false;
     if (names.every((n) => this.textures.exists(n))) { this.begin(seed); return; }
     this.loading.show(MAP_INFO[map][0], pictureUrl(`card-${map}`));
@@ -150,6 +152,9 @@ export class DriveScene extends Phaser.Scene {
   private begin(seed: number): void {
     this.loading.hide();
     this.equip();
+    const { car, look } = this.save.data;
+    dress(this.textures, look);
+    this.pedals.fit(car);
     this.sim = new Simulation(this.tuned, seed);
     const theme = this.save.data.map;
     const groundAt = (x: number) => this.sim.terrain.surfaceAt(x);
@@ -158,7 +163,7 @@ export class DriveScene extends Phaser.Scene {
     this.terrainView = new TerrainView(this, theme, seed, this.save.best, this.sim.terrain);
     this.hazardView = new HazardView(this, this.sim.hazards, theme, this.tuned.world.gravity);
     this.sim.chunks.listen(this.terrainView);
-    this.carView = new CarView(this, this.sim.car, this.tuned, this.save.data.car, groundAt);
+    this.carView = new CarView(this, this.sim.car, this.tuned, car, { ...look }, groundAt);
     this.dust = new Dust(this, this.sim.car, this.tuned.wheels.radius, THEMES[theme].dust);
     this.foreground = new ForegroundView(this, theme, seed, groundAt);
     this.pickupView = new PickupView(this, this.sim.pickups);

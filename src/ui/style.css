@@ -7,7 +7,8 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --ink: #14161a; --panel: #1b1e23; --raised: #272b31; --line: #ffffff1f; --text: #f0ece3; --soft: #a9a89f; --amber: #f0b32c; --red: #c8432c; --green: #14573a; --paper: #ece5d3; --white: #f4f1e8;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+::selection { background: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
   position: fixed; inset: 0; background: var(--ink); color: var(--text);
@@ -25,15 +26,15 @@ html, body {
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: none; }
 
-/* A photo-like rubber pedal. The label stays in the page for screen readers and tests. */
+/* Hangs from a hinge at the top of the picture, so it swings away when pressed. */
 .pedal {
-  pointer-events: auto; position: absolute; bottom: calc(10px + var(--safe-b));
-  height: clamp(88px, 27cqh, 136px); padding: 0; background: center bottom / contain no-repeat; color: transparent; font-size: 1px;
-  opacity: .92; filter: drop-shadow(0 6px 7px #0009); transform-origin: 50% 100%; transition: transform .06s;
+  pointer-events: auto; position: absolute; bottom: calc(8px + var(--safe-b));
+  height: clamp(106px, 31cqh, 168px); aspect-ratio: 1.6 / 1.7; padding: 0; background: center bottom / contain no-repeat;
+  opacity: .95; filter: drop-shadow(0 6px 7px #0009); transform-origin: 50% 0; transition: transform .06s;
 }
-.pedal.gas { right: calc(12px + var(--safe-r)); aspect-ratio: 1.5 / 1.36; }
-.pedal.brake { left: calc(12px + var(--safe-l)); aspect-ratio: 1.7 / 1.36; }
-.pedal.down { transform: perspective(300px) rotateX(-16deg) scale(.96); opacity: 1; filter: brightness(.8) drop-shadow(0 2px 2px #000b); }
+.pedal.gas { right: calc(6px + var(--safe-r)); }
+.pedal.brake { left: calc(6px + var(--safe-l)); }
+.pedal.down { transform: perspective(420px) rotateX(-24deg); opacity: 1; filter: brightness(.82) drop-shadow(0 2px 2px #000b); }
 
 /* Dashboard */
 .hud { position: absolute; inset: 0; transition: opacity .25s; font-variant-numeric: tabular-nums; }
@@ -122,8 +123,11 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .logo { margin: 0; width: clamp(170px, 56cqh, 400px); max-width: 68%; aspect-ratio: 704 / 302; background: var(--logo) center / contain no-repeat; font-size: 1px; color: transparent; filter: drop-shadow(0 6px 8px #0009); }
 .purse { font-size: clamp(28px, 8cqh, 42px); text-shadow: 0 1px 3px #000, 0 0 12px #000; }
 .bay { grid-area: bay; position: relative; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-.bay:not(.scenic)::before { content: ""; position: absolute; left: 50%; bottom: 25%; translate: -50% 0; width: min(94%, 66cqh, 560px); height: 7%; background: radial-gradient(closest-side, #000d 30%, #0000); }
-.ride { position: absolute; left: 50%; bottom: 27.5%; translate: -50% 0; width: min(100%, 72cqh, 610px); max-height: 76%; object-fit: contain; object-position: 50% 100%; }
+.bay:not(.scenic)::before { content: ""; position: absolute; left: 50%; bottom: 28.5%; translate: -50% 0; width: min(94%, 66cqh, 560px); height: 7%; background: radial-gradient(closest-side, #000d 30%, #0000); }
+.ride { position: absolute; left: 50%; bottom: 31%; translate: -50% 0; width: min(100%, 72cqh, 610px); max-height: 74%; object-fit: contain; object-position: 50% 100%; }
+/* Looking at the driver: the edges fade, as the car carries on out of the picture. */
+.close .ride { -webkit-mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000), linear-gradient(#000 74%, #0000 98%); mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000), linear-gradient(#000 74%, #0000 98%); -webkit-mask-composite: source-in; mask-composite: intersect; bottom: 14%; max-height: 90%; }
+.bay.close::before, .close .stats { display: none; }
 .scenic .ride, .bay:not(.scenic) .postcard { display: none; }
 .locked .ride { filter: brightness(.55) grayscale(.5) drop-shadow(0 0 1px #fff8); }
 .postcard { position: relative; flex: none; min-height: 0; align-self: center; margin: 0 0 clamp(4px, 2cqh, 14px); padding: clamp(5px, 1.4cqh, 10px); width: min(96%, 74cqh, 560px); background: #ece7da; border-radius: 2px; rotate: -1.6deg; box-shadow: 0 10px 26px #000b; }
@@ -143,7 +147,7 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .tabs button { flex: 1; min-height: clamp(44px, 12cqh, 58px); font-size: clamp(20px, 5.6cqh, 25px); font-weight: 700; background: none; color: #a5a398; }
 .tabs [aria-pressed=true] { background: #1c1f24; color: var(--white); box-shadow: inset 0 4px 0 var(--amber); }
 .tabs button:focus-visible { outline-offset: -4px; }
-.upgrades, .picks { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-x pan-y; padding: clamp(6px, 1.8cqh, 16px) clamp(10px, 1.6cqw, 20px); }
+.upgrades, .picks, .looks { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-x pan-y; padding: clamp(6px, 1.8cqh, 16px) clamp(10px, 1.6cqw, 20px); }
 .upgrades { display: grid; align-content: space-evenly; }
 .upgrades section { display: grid; grid-template-columns: clamp(58px, 15cqh, 92px) minmax(0, 1fr) auto; gap: clamp(10px, 1.4cqw, 18px); align-items: center; padding: clamp(3px, 1.4cqh, 14px) 0; }
 .upgrades section + section { border-top: 1px solid #ffffff17; }
@@ -178,6 +182,18 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .picks .buy:disabled { background: #14161ae6; color: #d3d0c4; }
 .picks .chosen .buy { min-height: 0; padding: 3px 9px 4px; right: 8px; bottom: 8px; min-width: 0; background: var(--amber); color: #1c1503; }
 .picks :not(.chosen) .buy.maxed { background: #474d56; color: var(--white); }
+.looks { display: grid; align-content: space-evenly; gap: clamp(3px, 1.2cqh, 12px); }
+.looks section { display: grid; grid-template-columns: 3em minmax(0, 1fr); align-items: center; gap: 8px; }
+.looks h3 { margin: 0; font-size: clamp(18px, 4.6cqh, 24px); font-weight: 700; line-height: 1; }
+.choices { display: flex; flex-wrap: wrap; gap: clamp(3px, .7cqw, 9px); }
+.choices button { position: relative; flex: 1 1 0; min-width: 28px; max-width: 58px; height: clamp(38px, 10.4cqh, 56px); padding: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px #ffffff30; }
+.choices [aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 5px var(--amber); }
+.who .choices button { max-width: 130px; background: #3a3f47; font-size: clamp(19px, 5cqh, 24px); font-weight: 700; }
+.who .choices [aria-pressed=true] { background: var(--amber); color: #1c1503; box-shadow: none; }
+.hats .choices button { max-width: 62px; background: #3a3f47; overflow: hidden; font-size: 16px; font-weight: 700; }
+.hats .choices [aria-pressed=true] { background: #5a5748; overflow: visible; }
+.hats img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: cover; object-position: 50% 24%; }
+.hats .helmet { object-position: 50% 0; } .hats .cone { object-fit: contain; scale: 1.7; translate: 0 34%; } .hats .duck { object-position: 50% 14%; }
 .garage footer { flex: none; display: flex; align-items: stretch; justify-content: space-between; gap: 14px; padding: clamp(6px, 2cqh, 14px) clamp(10px, 1.6cqw, 20px) clamp(9px, 2.6cqh, 18px); background: #0b0c0e; }
 .where { flex: 1; min-width: 0; display: grid; align-content: center; padding: 4px 12px; text-align: left; line-height: 1.05; border-radius: 8px; box-shadow: inset 0 0 0 1px #ffffff2e; background: linear-gradient(90deg, #0b0c0ee0, #0b0c0e50), var(--view) center 62% / cover no-repeat; text-shadow: 0 1px 3px #000; }
 .where b { font-size: clamp(18px, 5cqh, 23px); }
@@ -201,6 +217,7 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
   .garage header { justify-content: space-between; }
   .logo { width: min(56cqw, 340px); }
   .ride { width: min(100%, 38cqh); bottom: 42%; max-height: 58%; }
+  .close .ride { width: auto; height: 100%; max-height: none; bottom: 0; }
   .scenic .postcard { display: none; }
   .upgrades p { display: none; }
   .nameplate h2 { font-size: 30px; }

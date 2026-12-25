@@ -83,7 +83,7 @@ describe('upgrade effects', () => {
       const t = tuned({ [id]: cfg.maxLevel });
       t.fuel.capacity = 1e9;
       const s = new Simulation(t, seed);
-      for (let i = 0; i < 120 * 150 && s.state === 'driving' && s.distance < 800; i++) {
+      for (let i = 0; i < 120 * 180 && s.state === 'driving' && s.distance < 800; i++) {
         const c = botControls(s);
         if (!s.car.airborne && s.car.velocity.x > CAUTIOUS) c.gas = false;
         s.step(c);

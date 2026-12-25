@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
+import type { Look } from '../config/looks';
 import type { CarId, MapId } from '../config/tuning';
 import { HAZARD_KINDS } from '../terrain/hazards';
+import { picturesOf } from './driverLook';
 import index from './pictures.json';
 import { THEMES } from './themes';
 import { ART_SCALE, PPM } from './units';
@@ -24,14 +26,14 @@ export const widthOf = (name: string) => picture(name).w / (PPM * ART_SCALE);
 const inlined = (globalThis as { PPD_ART?: Record<string, string> }).PPD_ART;
 export const pictureUrl = (name: string) => inlined?.[name] ?? `${import.meta.env.BASE_URL}art/${name}.webp`;
 
-const ALWAYS = ['torso', 'head', 'head-panic', 'helmet', 'upperArm', 'foreArm', 'thigh', 'shin', 'fuel', 'coin', 'milestone', 'flag', 'seesaw', 'seesaw-foot', ...HAZARD_KINDS.map((k) => `warn-${k}`)];
+const ALWAYS = ['thigh', 'shin', 'fuel', 'coin', 'milestone', 'flag', 'seesaw', 'seesaw-foot', ...HAZARD_KINDS.map((k) => `warn-${k}`)];
 const ofMap = (id: MapId) => {
   const t = THEMES[id];
   return [`${id}-sky`, `${id}-ground`, `${id}-bank`, `${id}-gully`, ...Object.values(t.hazards), ...t.layers.map((l) => l.art), ...t.props, ...t.foreground];
 };
 
-export function picturesFor(car: CarId, map: MapId): string[] {
-  return [...new Set([...ALWAYS, ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...ofMap(map)])];
+export function picturesFor(car: CarId, map: MapId, look: Look): string[] {
+  return [...new Set([...ALWAYS, ...picturesOf(look), ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...ofMap(map)])];
 }
 
 /** Loads whatever is missing. Rejects if any picture cannot be fetched. */

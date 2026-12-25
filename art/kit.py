@@ -250,3 +250,13 @@ def shoot(name, w, h, at=(0, 0, 0), density=DENSITY, clip=None, pitch=PITCH, sam
     if post: img = post(img)
     img.save(os.path.join(folder, name + '.webp'), quality=quality, method=6, lossless=lossless); print('made', name, img.size, os.path.getsize(os.path.join(folder, name + '.webp')) // 1024, 'KB')
     return img
+
+PAINTS = {'skin': (1, 0, 0, 1), 'hair': (0, 1, 0, 1), 'cloth': (0, 0, 1, 1)}  # What the player may recolour, by the start of a material's name.
+def shoot_mask(name, w, h, density=DENSITY):
+    """Call after shoot: the same view with skin red, hair green, cloth blue and the rest black."""
+    s = bpy.context.scene
+    for m in bpy.data.materials:
+        m.node_tree.nodes.clear(); e = m.node_tree.nodes.new('ShaderNodeEmission'); o = m.node_tree.nodes.new('ShaderNodeOutputMaterial'); m.node_tree.links.new(e.outputs[0], o.inputs[0])
+        e.inputs[0].default_value = next((c for k, c in PAINTS.items() if m.name.startswith(k)), (0, 0, 0, 1))
+    s.view_settings.view_transform = 'Standard'; s.view_settings.look = 'None'; s.cycles.use_denoising = False
+    shoot(name + '-mask', w, h, density=density, samples=32, quality=80, post=lambda i: Image.alpha_composite(Image.new('RGBA', i.size, (0, 0, 0, 255)), i).convert('RGB'))

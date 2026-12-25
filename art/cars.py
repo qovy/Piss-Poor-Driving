@@ -1,4 +1,4 @@
-"""The cars. Usage: python art/cars.py [banger trolley bathtub icecream]"""
+"""The cars. Usage: python art/cars.py [banger trolley bathtub icecream roadster shark evader]"""
 import sys
 from kit import *
 
@@ -218,5 +218,90 @@ def icecream():
     layers('icecream', 4, 4.4, -.2, [(*W, .49), (*F, .49)])
     for n_ in ('rear', 'front'): wheel(f'icecream-{n_}', .42, .11, steel_rim('#c65f7c', 6, '#e6dcc4'), 1.02)
 
+def alloy(colour, n, spread=.0, caliper='#c0261c'):
+    """A big thin-spoked wheel with the brake showing through."""
+    def make(r, h):
+        a = np.arange(n) * 6.2832 / n + .3; at = lambda q, k, y: (r * k * math.cos(q), y, r * k * math.sin(q))
+        spokes = [rod(at(q + s * spread * .35, .12, -h * .6), at(q + s * spread, .95, -h * .82), .026, .017) for q in a for s in ((-1, 1) if spread else (0,))]
+        solid('rim', melt(.012, ring((0, -h * .85, 0), r * .96, .017), disc((0, -h * .62, 0), r * .2, .02, .01), *spokes), (-r - .03, -h - .04, -r - .03), (r + .03, 0, r + .03), Mat('rim', colour, .22, .9, Coat_Weight=.6).m, .0045)
+        solid('rotor', cut(disc((0, -h * .1, 0), r * .74, .012, .004), *[disc((r * k * math.cos(q + k * 4), -h * .1, r * k * math.sin(q + k * 4)), .009, 1, .002) for q in np.arange(12) * .5236 for k in (.45, .6)]), (-r, -h, -r), (r, h, r), steel('#8d9094'), .004)
+        solid('caliper', both(disc((0, -h * .15, 0), r * .82, .035, .01), box((r * .62, -h * .15, r * .3), (r * .26, .1, r * .34), .03)), (0, -h, -r * .2), (r, h, r), Mat('caliper', caliper, .3, 0, Coat_Weight=1).m, .004)
+        solid('dark', disc((0, h * .3, 0), r * .99, .01, .004), (-r, 0, -r), (r, h, r), plain('dark', '#0c0b0c', .9), .008)
+    return make
+def gloss(name, colour, metal=.25):
+    """Fresh paint. Nobody has crashed this one yet."""
+    m = Mat(name, colour, .42, metal, Coat_Weight=.45, Coat_Roughness=.1, Specular_IOR_Level=.25); low = m.ramp(m.math('ADD', m.noise(9, 7, .7), m.node('MapRange', Value=m.axis(2), From_Min=-.35, From_Max=.1, To_Min=.32, To_Max=0.0)), (.68, 0.0), (1.0, .55))
+    return m.set(Base_Color=m.mix(low, colour, '#5a4c3d')).m
+def cabin(sx, sy, hide, screen, rake=.95, y=-.12):
+    """Seat, steering wheel and a low windscreen, placed around the driver's seat."""
+    o = lambda x, z: (sx + x, y, sy + z)
+    seat = melt(.04, box((sx - .33, 0, sy + .24), (.075, .44, .33), .07), box((sx - .04, 0, sy - .1), (.33, .44, .08), .06)); solid('seat', lambda x, y_, z: seat(x, y_, z) + .007 * np.cos(z * 70) * (z > sy), (sx - .5, -.5, sy - .25), (sx + .35, .5, sy + .65), leather(hide), .008)
+    c = o(.37, .38); solid('wheel', turn(join(ring(c, .155, .015, axis=0), rod((c[0], y - .15, c[2]), (c[0], y + .15, c[2]), .01), rod(c, (c[0], y, c[2] - .15), .01)), -.45, about=c), (c[0] - .2, -.35, c[2] - .25), (c[0] + .2, .1, c[2] + .25), plain('grip', '#141314', .5), .005)
+    solid('column', rod(c, (c[0] + .3, y, c[2] - .2), .018), (c[0] - .1, y - .05, c[2] - .3), (c[0] + .4, y + .05, c[2] + .1), plain('column', '#1a191a', .5), .006)
+    x, z, l = screen; top = (x - l * math.sin(rake), z + l * math.cos(rake)); mid = ((x + top[0]) / 2, 0, (z + top[1]) / 2)
+    solid('screen', turn(box(mid, (.005, .5, l / 2), .003), -rake, about=mid), (top[0] - .1, -.52, z - .1), (x + .1, .52, top[1] + .1), glass(), .0045)
+    solid('frame', join(*[rod((x, s * .51, z), (top[0], s * .51, top[1]), .014) for s in (-1, 1)], rod((top[0], -.51, top[1]), (top[0], .51, top[1]), .012)), (top[0] - .06, -.56, z - .06), (x + .06, .56, top[1] + .06), plain('trim', '#161517', .35), .005)
+def supercar(name, outline, W, F, r, colours, zones, cuts, seat, hide, screen, rims, half=.62, wings=0, rake=.95):
+    """What the fast ones share: a low body, open top, arches, sills and pipes. Anything already modelled is drawn with it."""
+    narrow = lambda x: 1 - .16 * np.clip((x - .8) / .9, 0, 1) ** 1.8 - .06 * np.clip((-x - 1) / .6, 0, 1) ** 2
+    shape = slab(outline, half, .07, taper=narrow)
+    if wings: shape = melt(.08, shape, *[both(disc((c[0], 0, c[1] + wings), .57, half + .03, .1), box((c[0], 0, .1), (.72, .8, .42))) for c in (W, F)])
+    wells = [disc((c[0], s * .55, c[1]), r + .065, .26, .03) for c in (W, F) for s in (-1, 1)]; sx, sy = seat
+    solid('body', cut(shape, *wells, box((sx + .06, 0, sy + .42), (.46, .48, .5), .09), *cuts), (-1.85, -.75, -.5), (1.9, .75, .62), colours, .0065, zones)
+    for c in (W, F): solid('lip', both(ring((c[0], -half - .02, c[1]), r + .078, .014), box((c[0], -half, .06), (.7, .2, .5))), (c[0] - .6, -half - .08, -.4), (c[0] + .6, -half + .05, .14), plain('lip', '#141315', .4), .006)
+    solid('floor', box((0, 0, -.36), (1.25, .5, .09), .03), (-1.3, -.55, -.5), (1.3, .55, -.24), plain('under', '#141314', .8), .015)
+    solid('sill', box((.02, -half + .01, -.44), (.5, .06, .025), .012), (-.55, -.74, -.5), (.6, -.5, -.38), plain('sill', '#161517', .35), .007)
+    solid('pipe', join(*[cut(rod((-1.74, y, -.16), (-1.3, y, -.16), .045), rod((-1.8, y, -.16), (-1.6, y, -.16), .034)) for y in (-.46, -.34)]), (-1.82, -.54, -.24), (-1.25, -.26, -.08), steel('#8b7f78'), .005)
+    cabin(sx, sy, hide, screen, rake)
+    solid('mirror', melt(.01, rod((sx + .55, -.55, sy + .34), (sx + .52, -.7, sy + .42), .011), ball((sx + .5, -.71, sy + .45), (.075, .03, .035))), (sx + .35, -.8, sy + .28), (sx + .65, -.5, sy + .54), colours[0], .005)
+    layers(name, 4, 3.4, -.25, [(*W, r + .058), (*F, r + .058)])
+    for n, rim in zip(('rear', 'front'), rims): wheel(f'{name}-{n}', r, .11, rim, .98 if r < .425 else 1.0, 26, .74, .01)
+
+def roadster():
+    """All curves, all red, bought instead of a hobby."""
+    reset(); W, F = (-1.0, -.5), (1.04, -.5)
+    top = smooth_outline([(1.66, -.04), (1.5, .1), (1.05, .19), (.55, .23), (.32, .31, 1), (.26, .27, 1), (-.7, .3, 1), (-.78, .4), (-1.05, .38), (-1.45, .24), (-1.62, .06), (-1.54, -.24), (-1.48, -.34, 1), (-1.3, -.43, 1), (1.3, -.43, 1), (1.6, -.3)])
+    door = poly2(smooth_outline([(-.42, .32, 1), (.3, .32, 1), (.38, .0), (.3, -.2), (-.3, -.2), (-.42, .02)])); vent = poly2([(-.46, .16), (-.3, .1), (-.36, -.08), (-.44, -.04)])
+    cuts = [lambda x, y, z: np.maximum(np.abs(door(x, z)) - .007, .55 - np.abs(y)), lambda x, y, z: np.maximum(np.maximum(np.abs(x - .5 - .1 * z) - .006, .12 - z), -1)]
+    # Golf clubs. For meetings.
+    lean = lambda f: turn(f, -.43, about=(-1.11, 0, .54))
+    solid('bag', lean(join(cut(box((-1.11, .1, .54), (.15, .15, .29), .07), box((-1.11, .1, .86), (.12, .12, .1), .05)), box((-.95, .1, .46), (.05, .11, .13), .035))), (-1.6, -.15, .1), (-.6, .35, 1.05), plain('bag', '#1e4a35', .6), .006)
+    solid('trim', lean(join(box((-1.11, .1, .8), (.16, .16, .03), .02), box((-1.11, .1, .34), (.16, .16, .02), .015))), (-1.6, -.15, .1), (-.6, .35, 1.05), leather('#8a5228'), .006)
+    for i, (dx, dz) in enumerate(((-.16, .3), (.0, .36), (-.3, .2), (-.08, .2))): solid('club', melt(.02, rod((-1.22, .02 + i * .05, .76), (-1.24 + dx, .02 + i * .05, .82 + dz), .012), turn(ball((-1.2 + dx, .01 + i * .05, .85 + dz), (.09, .035, .045)), .3, about=(-1.2 + dx, 0, .85 + dz))), (-1.8, -.05, .7), (-1.0, .3, 1.35), plain('wood', ('#5a2a12', '#c9ccd0', '#c9ccd0', '#2a2a2c')[i], .25, .5), .004)
+    lamp(1.4, .06, .085, -.52); solid('tail', join(*[disc((-1.56, y, .06), .045, .02, .01, 0) for y in (-.5, -.38)]), (-1.64, -.58, 0), (-1.5, -.3, .13), glow('#b01810', .3), .005)
+    solid('trim', join(rod((.95, -.655, .02), (.5, -.655, .02), .009), rod((-.32, -.65, .14), (-.18, -.65, .14), .013)), (-.4, -.7, -.02), (1, -.6, .18), chrome(), .004); solid('bump', rod((1.63, -.46, -.17), (1.63, .46, -.17), .035), (1.55, -.55, -.24), (1.72, .55, -.1), chrome(), .006)
+    supercar('roadster', top, W, F, .42, [gloss('red', '#b3070c')], None, cuts, (-.3, .04), '#b07a48', (.36, .29, .42), [alloy('#d4d6da', 5, .14)] * 2, wings=.13)
+def shark():
+    """Made of corners. Has a fin."""
+    reset(); W, F = (-1.02, -.5), (1.06, -.5)
+    top = [(1.7, -.12), (1.64, -.03), (.98, .15), (.5, .25), (.36, .3), (-.68, .32), (-.8, .47), (-1.5, .4), (-1.68, .34), (-1.6, .12), (-1.54, -.32), (-1.3, -.44), (1.32, -.44), (1.68, -.33)]
+    scoop = poly2([(-.5, .24), (-.1, .06), (-.2, -.12), (-.46, -.08)]); gills = [poly2([(x, .1), (x + .045, .1), (x - .03, -.14), (x - .075, -.14)]) for x in (.26, .37, .48)]; shut = poly2([(-.06, .3), (.3, .3), (.14, -.22), (-.24, -.22)])
+    gill = lambda x, z: np.minimum(np.minimum(gills[0](x, z), gills[1](x, z)), gills[2](x, z))
+    side = lambda f, d: (lambda x, y, z: np.maximum(f(x, z), d - np.abs(y)))
+    cuts = [side(scoop, .5), side(gill, .57), lambda x, y, z: np.maximum(np.abs(z - .03 + .05 * x) - .009, .58 - np.abs(y))]
+    zones = lambda x, y, z: ((scoop(x, z) < .012) | (gill(x, z) < .006) | (z < -.36)).astype(int)
+    solid('fin', slab(smooth_outline([(-.92, .42, 1), (-1.2, .66), (-1.52, .92, 1), (-1.46, .66), (-1.5, .4, 1)]), .03, .02), (-1.6, -.05, .35), (-.85, .05, .98), gloss('yellow', '#e3a900', .1), .006)
+    # The grin.
+    solid('teeth', join(*[rod((1.5 + i * .058, -.55 + i * .014, -.12 - i * .004), (1.515 + i * .058, -.565 + i * .014, -.235), .031, .002) for i in range(4)]), (1.42, -.64, -.32), (1.76, -.4, -.08), plain('teeth', '#efeadc', .3), .003)
+    solid('eye', turn(box((1.42, -.555, .0), (.13, .03, .022), .006), .26, about=(1.42, 0, .0)), (1.25, -.62, -.1), (1.6, -.48, .1), glow('#fff6de', 1.4), .004)
+    solid('tail', box((-1.6, -.56, .27), (.05, .03, .02), .004), (-1.68, -.62, .22), (-1.5, -.5, .32), glow('#d01508', .8), .004)
+    solid('split', box((1.64, 0, -.4), (.13, .5, .014), .006), (1.45, -.56, -.46), (1.82, .56, -.34), plain('matt', '#161618', .9), .007)
+    supercar('shark', top, W, F, .42, [gloss('yellow', '#e3a900', .1), plain('carbon', '#121214', .35)], zones, cuts, (-.22, 0), '#1d1c1f', (.46, .26, .46), [alloy('#26272b', 5, .2, '#e3a900')] * 2, rake=1.08)
+def evader():
+    """A wing, some gold, and a briefcase nobody should ask about."""
+    reset(); W, F = (-1.04, -.5), (1.08, -.5)
+    top = smooth_outline([(1.72, -.1), (1.5, .04), (1.08, .15), (.6, .19), (.38, .27, 1), (-.62, .32, 1), (-.74, .5), (-1.05, .44), (-1.6, .3), (-1.7, .12), (-1.58, -.24), (-1.5, -.34, 1), (-1.3, -.44, 1), (1.32, -.44, 1), (1.66, -.3)])
+    scoop = poly2(smooth_outline([(-.5, .22), (-.16, .12), (.0, -.1), (-.3, -.14), (-.47, -.05)])); sweep = lambda x, z: np.abs(z + .06 - .17 * np.sin((x + .1) * 1.25)) - .024
+    cuts = [lambda x, y, z: np.maximum(scoop(x, z), .5 - np.abs(y)), lambda x, y, z: np.maximum(np.maximum(np.abs(x - .34 + .25 * z) - .008, .56 - np.abs(y)), np.abs(z) - .22)]
+    gold = lambda: plain('gold', '#d9992b', .2, 1, .15); carbon = plain('carbon', '#141416', .8)
+    zones = lambda x, y, z: np.where(scoop(x, z) < .014, 1, np.where((sweep(x, z) < 0) & (np.abs(y) > .4) & (x > .02), 2, np.where(z < -.37, 1, 0)))
+    wing = lambda x, z: np.maximum(np.abs(z - .98 - (x + 1.5) * -.16 - .28 * (x + 1.5) ** 2) - .02 * np.clip(1.2 - (x + 1.5) ** 2 * 9, .2, 1), np.abs(x + 1.5) - .27)
+    solid('wing', lambda x, y, z: np.maximum(wing(x, z), np.abs(y) - .66), (-1.82, -.7, .88), (-1.18, .7, 1.12), carbon, .006); solid('plate', join(*[slab([(-1.8, 1.1), (-1.22, .99), (-1.24, .9), (-1.76, .95)], .012, .008, y=s * .665) for s in (-1, 1)]), (-1.85, -.7, .8), (-1.15, .7, 1.13), gold(), .006)
+    solid('stay', join(*[slab([(-1.36, .3), (-1.22, .34), (-1.44, .98), (-1.56, .98)], .018, .01, y=s * .3) for s in (-1, 1)]), (-1.62, -.34, .26), (-1.15, .34, 1.02), gold(), .006)
+    c = (-1.0, -.02, .52); solid('case', join(box(c, (.17, .2, .05), .015), turn(box((-1.14, -.02, .68), (.02, .2, .13), .012), -.2, about=(-1.14, 0, .56))), (-1.3, -.26, .42), (-.78, .22, .86), leather('#3a2216'), .005)
+    solid('cash', join(*[turn(box((-1.04 + i * .07, -.08 + (i % 3) * .06, .585 + (i % 2) * .022), (.06, .05, .018), .003), .1 * (i - 2), about=(-1.0, 0, .58)) for i in range(5)], turn(box((-1.2, -.2, .82), (.055, .004, .026), .002), .6, about=(-1.2, 0, .82)), turn(box((-1.34, -.2, .7), (.055, .004, .026), .002), -.4, about=(-1.34, 0, .7))), (-1.45, -.26, .52), (-.72, .15, .92), plain('cash', '#4d8a4a', .7), .004)
+    lamp(1.44, .0, .045, -.53); lamp(1.33, .035, .045, -.56); solid('tail', box((-1.64, -.5, .2), (.03, .06, .014), .004), (-1.7, -.6, .16), (-1.58, -.4, .24), glow('#d01508', .8), .004); solid('split', box((1.64, 0, -.39), (.13, .5, .014), .006), (1.45, -.56, -.45), (1.82, .56, -.33), plain('matt', '#161618', .9), .007)
+    supercar('evader', top, W, F, .43, [gloss('violet', '#4a1486', .35), carbon, gold()], zones, cuts, (-.18, 0), '#e4ddcf', (.5, .24, .46), [alloy('#d9992b', 10, 0, '#4a1486')] * 2, wings=.1, rake=1.05)
+
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['banger', 'trolley', 'bathtub', 'icecream']: globals()[n]()
+    for n in sys.argv[1:] or ['banger', 'trolley', 'bathtub', 'icecream', 'roadster', 'shark', 'evader']: globals()[n]()

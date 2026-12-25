@@ -61,16 +61,16 @@ export const DEFAULT_TUNING = {
   },
   air: {
     /** Gas = nose up, brake = nose down. */
-    tiltTorque: 340,
+    tiltTorque: 460,
     /** Share of tilt the pedals keep while wheels touch: gas lifts the nose. */
-    groundTiltShare: 0.5,
-    maxSpin: 3.8,
+    groundTiltShare: 0.37,
+    maxSpin: 4.4,
     /** Extra tilt strength while fighting a spin, so bad bounces can be saved. */
     counterSpinBoost: 1.9,
     /** Slows leftover spin when no pedal is pressed. Forgiving, not magic. */
-    restDamping: 1.1,
+    restDamping: 1.7,
     /** Delay after leaving the ground before full air control. */
-    blendTime: 0.25,
+    blendTime: 0.12,
   },
   driver: {
     torsoMass: 5,
@@ -304,7 +304,7 @@ export const CARS = {
       suspension: { travel: 0.26 },
       driver: { seatX: -0.2, seatY: 0.1 },
     },
-    scale: { engine: { torque: 0.44, reverseTorque: 0.42, brakeTorque: 0.36, topSpeed: 1.06, coastTorque: 0.4 }, air: { tiltTorque: 0.6, maxSpin: 1.15 }, fuel: { gasDrain: 0.95 } },
+    scale: { engine: { torque: 0.48, reverseTorque: 0.46, brakeTorque: 0.36, topSpeed: 1.06, coastTorque: 0.4 }, air: { tiltTorque: 0.6, maxSpin: 1.15 }, fuel: { gasDrain: 0.95 } },
   },
   /** Huge soft wheels that climb anything, slowly. */
   bathtub: {
@@ -318,6 +318,17 @@ export const CARS = {
     },
     scale: { engine: { torque: 2.45, reverseTorque: 2.2, brakeTorque: 2.1, topSpeed: 0.9, coastTorque: 2 }, tyres: { grip: 1.15 }, air: { tiltTorque: 1.9 }, fuel: { gasDrain: 1.06 } },
   },
+  /** Quick and tidy, and the first car that punishes a heavy foot. */
+  roadster: {
+    price: 6500,
+    outline: [[-1.5, -0.2], [-1.3, -0.32], [1.4, -0.32], [1.64, -0.16], [1.3, 0.12], [0.5, 0.24], [-1.3, 0.26], [-1.58, 0.08]],
+    set: {
+      chassis: { mass: 112, inertia: 92, comX: 0.06, comY: -0.24 },
+      wheels: { radius: 0.42, mass: 10, rearX: -1, frontX: 1.04, y: -0.5 },
+      driver: { seatX: -0.3, seatY: 0.04 },
+    },
+    scale: { engine: { torque: 1.24, reverseTorque: 1.15, brakeTorque: 1.3, topSpeed: 1.2, coastTorque: 1.1 }, tyres: { grip: 1.12 }, air: { tiltTorque: 1.12 }, fuel: { capacity: 1.05, gasDrain: 1.1 } },
+  },
   /** Heavy, tall and quick. A big tank, and a lot to go wrong. */
   icecream: {
     price: 9000,
@@ -328,6 +339,28 @@ export const CARS = {
       driver: { seatX: -0.05, seatY: 0.7 },
     },
     scale: { engine: { torque: 1.72, reverseTorque: 1.5, brakeTorque: 1.5, topSpeed: 1.16, coastTorque: 1.5 }, air: { tiltTorque: 1.95 }, fuel: { capacity: 1.25, gasDrain: 1.05 } },
+  },
+  /** Low, sharp and very fast. Great brakes, and it needs them. */
+  shark: {
+    price: 14000,
+    outline: [[-1.55, -0.18], [-1.35, -0.3], [1.32, -0.3], [1.66, -0.12], [1.56, -0.02], [0.55, 0.24], [-1.5, 0.34], [-1.62, 0.2]],
+    set: {
+      chassis: { mass: 124, inertia: 108, comX: 0.06, comY: -0.28 },
+      wheels: { radius: 0.42, mass: 11, rearX: -1.02, frontX: 1.06, y: -0.5 },
+      driver: { seatX: -0.22, seatY: 0 },
+    },
+    scale: { engine: { torque: 1.5, reverseTorque: 1.3, brakeTorque: 1.6, topSpeed: 1.36, coastTorque: 1.2 }, tyres: { grip: 1.24 }, air: { tiltTorque: 1.35 }, fuel: { capacity: 1.12, gasDrain: 1.15 } },
+  },
+  /** The fastest thing here, mostly upwards. */
+  evader: {
+    price: 25000,
+    outline: [[-1.6, -0.16], [-1.4, -0.3], [1.32, -0.3], [1.66, -0.1], [1.45, 0.06], [0.6, 0.22], [-1.2, 0.34], [-1.66, 0.2]],
+    set: {
+      chassis: { mass: 130, inertia: 114, comX: 0.08, comY: -0.3 },
+      wheels: { radius: 0.43, mass: 11, rearX: -1.04, frontX: 1.08, y: -0.5 },
+      driver: { seatX: -0.18, seatY: 0 },
+    },
+    scale: { engine: { torque: 1.72, reverseTorque: 1.4, brakeTorque: 1.55, topSpeed: 1.5, coastTorque: 1.2 }, tyres: { grip: 1.36 }, air: { tiltTorque: 1.5 }, fuel: { capacity: 1.25, gasDrain: 1.2 } },
   },
 } satisfies Record<string, Variant & { outline?: number[][] }>;
 

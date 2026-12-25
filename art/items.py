@@ -17,12 +17,6 @@ def coin():
     f = lambda x, y, z: np.maximum(disc((0, 0, 0), r, .045, .012)(x, y, z), -np.maximum(length(x, z) - r * .84, .03 - np.abs(y)))
     reed = lambda x, y, z: f(x, y, z) + .004 * np.cos(np.arctan2(z, x) * 60) * (length(x, z) > r - .02); solid('coin', reed, (-.31, -.07, -.31), (.31, .07, .31), gold, .0035)
     a = .75; sp = cut(join(rod((-.13, -.03, 0), (.13, -.03, 0), .022), disc((.15, -.03, 0), .06, .022, .008), disc((-.15, -.03, 0), .05, .022, .008)), box((.2, -.03, .008), (.055, .1, .024), .004), disc((-.15, -.03, 0), .026, .1, .004)); solid('spanner', turn(sp, a), (-.24, -.07, -.24), (.24, 0, .24), gold, .0035); shoot('coin', .72, .72, samples=128, pitch=.02)
-def pedals():
-    for key, word, w in (('gas', 'GO', 1.3), ('brake', 'WHOA', 1.5)):
-        reset(sun=3.4); pad = box((0, 0, 0), (w / 2, .07, .56), .06); ribs = lambda x, y, z: np.maximum(pad(x, y, z), -np.maximum(np.maximum(np.abs(((z + .02) % .11) - .055) - .017, y + .052), np.maximum(np.abs(x) - w / 2 + .1, np.maximum(np.abs(z) - .46, .2 - np.abs(z)))))
-        solid('pad', ribs, (-w / 2, -.08, -.57), (w / 2, .08, .57), rubber(), .007); solid('frame', cut(box((0, .02, 0), (w / 2 + .055, .07, .615), .07), box((0, 0, 0), (w / 2 + .005, .3, .565), .06)), (-w / 2 - .07, -.07, -.63), (w / 2 + .07, .1, .63), chrome(), .008)
-        text(word, .4, (0, -.075, -.01), plain('ink', '#e9e4d6', .5, 0, .35), .012, w * .84); shoot('pedal-' + key, w + .2, 1.36, density=200, pitch=.02, samples=128)
-
 def garage():
     """The workshop behind the shop screens: an empty bay on the left for the car."""
     reset(sun=0, sky=.16, warm=False); w, h = 16.0, 8.0
@@ -71,25 +65,41 @@ def part_tyres():
     from cars import wheel, steel_rim
     k = shoot; globals()['_'] = k; wheel('part-tyres', .43, .13, steel_rim('#c8ccd0', 8, '#d9d9d4'), 1.02)
 SPOTS = {  # wheel x and y, wheel radius, seat x and y: the same numbers as src/config/tuning.ts
-    'banger': (-.98, 1.02, -.52, -.2, .12, True), 'trolley': (-.74, .76, -.5, -.2, .1, False), 'bathtub': (-1.08, 1.1, -.62, -.25, .04, False), 'icecream': (-1.02, 1.04, -.5, -.05, .7, True)}
-def assembled(car, size=6.0, face='head', scale=100, folder=OUT):
-    """The whole car with its driver, chassis in the middle."""
+    'banger': (-.98, 1.02, -.52, -.2, .12, True), 'trolley': (-.74, .76, -.5, -.2, .1, False), 'bathtub': (-1.08, 1.1, -.62, -.25, .04, False), 'icecream': (-1.02, 1.04, -.5, -.05, .7, True),
+    'roadster': (-1, 1.04, -.5, -.3, .04, True), 'shark': (-1.02, 1.06, -.5, -.22, 0, True), 'evader': (-1.04, 1.08, -.5, -.18, 0, True)}
+TINT = {'skin': (.80, .68, .60), 'hair': (.33, .20, .13), 'cloth': (.70, .13, .11)}  # Roughly the default driver of src/config/looks.ts.
+def dressed(name, folder=OUT):
+    """A driver part in its default colours. The game does the same for the player's own."""
+    a = np.array(load(name, folder)).astype(float); m = np.array(load(name + '-mask', folder))[..., :3] / 255
+    for i, k in enumerate(('skin', 'hair', 'cloth')): a[..., :3] *= 1 + m[..., i:i + 1] * (np.array(TINT[k]) - 1)
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8))
+def assembled(car, size=6.0, driver=True, scale=100, folder=OUT, girl='', hat='helmet', half=None):
+    """The whole car, chassis in the middle, with or without its driver. half picks what is behind or in front of the driver."""
     r, f, wy, sx, sy, under = SPOTS[car]; b = Image.new('RGBA', (int(size * scale),) * 2)
-    def put(n, x, y): i = load(n, folder); b.alpha_composite(i, (round((size / 2 + x) * scale - i.width / 2), round((size / 2 - y) * scale - i.height / 2)))
-    put(car + '-back', 0, 0); put('torso', sx, sy + .26); put(face, sx, sy + .82); put('helmet', sx, sy + .82); wheels = [(car + '-rear', r, wy), (car + '-front', f, wy)]
+    def put(n, x, y, i=None): i = i or load(n, folder); b.alpha_composite(i, (round((size / 2 + x) * scale - i.width / 2), round((size / 2 - y) * scale - i.height / 2)))
+    if half != 'front': put(car + '-back', 0, 0)
+    if driver: put('', sx, sy + .26, dressed(girl + 'torso')); put('', sx, sy + .82, dressed(girl + 'head')); put(hat, sx, sy + .82)
+    if half == 'back': return b
+    wheels = [(car + '-rear', r, wy), (car + '-front', f, wy)]
     if under: [put(*w) for w in wheels]
     put(car + '-body', 0, 0)
     if not under: [put(*w) for w in wheels]
     return b
 def cards():
     for c in SPOTS:
-        a = assembled(c); a = a.crop(a.getbbox()); k = min(340 / a.width, 190 / a.height); a = a.resize((round(a.width * k), round(a.height * k)), Image.LANCZOS); b = Image.new('RGBA', (360, 200)); b.alpha_composite(a, ((360 - a.width) // 2, 198 - a.height)); b.save(os.path.join(OUT, f'card-{c}.webp'), quality=84, method=6)
+        a = assembled(c, driver=False); a = a.crop(a.getbbox()); k = min(340 / a.width, 190 / a.height); a = a.resize((round(a.width * k), round(a.height * k)), Image.LANCZOS); b = Image.new('RGBA', (360, 200)); b.alpha_composite(a, ((360 - a.width) // 2, 198 - a.height)); b.save(os.path.join(OUT, f'card-{c}.webp'), quality=84, method=6)
+def postcards():
     for t in ('country', 'snow', 'moon', 'desert', 'volcano'): scene(t, 960, 540).resize((640, 360), Image.LANCZOS).convert('RGB').save(os.path.join(OUT, f'card-{t}.webp'), quality=82, method=6)
 def bigs():
-    """Each car, driver aboard, large and to the same scale, for the garage. Uses the parts made with BIG=1."""
-    k = 230
+    """Each car, large, for the garage, in two layers so the game can seat the player's driver in between.
+    3.9 x 3.2 metres, chassis in the middle, wheels on the bottom edge. Uses the parts made with BIG=1."""
+    k = 230; radius = {'banger': .43, 'trolley': .3, 'bathtub': .66, 'icecream': .42, 'roadster': .42, 'shark': .42, 'evader': .43}
     for c in SPOTS:
-        a = assembled(c, scale=k, folder=BIG_OUT); l, t, r, f = a.getbbox(); w, h = round(3.9 * k), round(3.2 * k); b = Image.new('RGBA', (w, h)); b.paste(a.crop((l, t, r, f)), ((w - r + l) // 2, h - f + t)); b.save(os.path.join(OUT, f'big-{c}.webp'), quality=84, method=6)
+        for half in ('back', 'front'):
+            a = assembled(c, scale=k, folder=BIG_OUT, driver=False, half=half); low = round((3 - SPOTS[c][2] + radius[c]) * k) + 2; l = round((3 - 1.95) * k)
+            a.crop((l, low - round(3.2 * k), l + round(3.9 * k), low)).save(os.path.join(OUT, f'big-{c}-{half}.webp'), quality=78, method=6)
+    for n in sorted(os.listdir(BIG_OUT)):  # The driver, closer still.
+        if n[:-5].split('-')[0] in ('torso', 'head', 'girl', 'hat', 'helmet', 'upperArm', 'foreArm') and 'panic' not in n: Image.open(os.path.join(BIG_OUT, n)).save(os.path.join(OUT, 'big-' + n), quality=80, method=6)
 def scene(t, W, H, ground=.76, zoom=.6, shift=300):
     """A still of a map, stacked the way the game does it."""
     s = load(t + '-sky'); k = max(W / s.width, H / s.height); s = s.resize((round(s.width * k), round(s.height * k)), Image.LANCZOS); b = Image.new('RGBA', (W, H)); b.paste(s, ((W - s.width) // 2, 0))
@@ -114,4 +124,4 @@ def index():
         out[n] = e
     json.dump(out, open(os.path.join(HERE, '..', 'src', 'render', 'pictures.json'), 'w'), indent=0); print('indexed', len(out), 'pictures', sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, 'KB')
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['fuel', 'coin', 'pedals', 'garage', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres', 'cards', 'bigs', 'icons', 'index']: globals()[n]()
+    for n in sys.argv[1:] or ['fuel', 'coin', 'garage', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres', 'cards', 'postcards', 'bigs', 'icons', 'index']: globals()[n]()

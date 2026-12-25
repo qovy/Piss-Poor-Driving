@@ -1,4 +1,5 @@
 import { CARS, CAR_IDS, MAPS, MAP_IDS, type CarId, type MapId } from '../config/tuning';
+import type { Look } from '../config/looks';
 import type { SaveData } from '../save/SaveStore';
 
 type Info = readonly [name: string, blurb: string];
@@ -8,7 +9,15 @@ export const CAR_INFO: Record<CarId, Info> = {
   trolley: ['Aisle Be Back', 'Light, twitchy, stolen from a shop.'],
   bathtub: ['Rub-a-Dub Truck', 'Climbs anything. Arrives eventually.'],
   icecream: ['The Meltdown', 'Fast, tall, heavy. What could go wrong?'],
+  roadster: ['The Midlife', 'Red, loud, and fooling absolutely nobody.'],
+  shark: ['Loan Shark', 'All corners. 84 easy payments remaining.'],
+  evader: ['Tax Evader', 'Outruns everything except the paperwork.'],
 };
+export const DRIVER_INFO: Record<Look['body'], Info> = {
+  guy: ['This Guy', 'Full licence. Partial attention.'],
+  girl: ['This Girl', 'Knows exactly where this is going. Down.'],
+};
+export const HAT_NAMES: Record<Look['hat'], string> = { helmet: 'Helmet', beanie: 'Bobble hat', cowboy: 'Cowboy hat', cone: 'Traffic cone', crown: 'Crown', duck: 'Rubber duck', none: 'No hat' };
 export const MAP_INFO: Record<MapId, Info> = {
   country: ['Back of Beyond', 'Rolling hills and unhelpful road signs.'],
   desert: ['Dead Clutch Desert', 'Big dunes, loose sand, and petrol is a rumour.'],

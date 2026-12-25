@@ -7,9 +7,17 @@
 "w": 360,
 "h": 220
 },
+"banger-brake": {
+"w": 272,
+"h": 289
+},
 "banger-front": {
 "w": 104,
 "h": 104
+},
+"banger-gas": {
+"w": 272,
+"h": 289
 },
 "banger-rear": {
 "w": 104,
@@ -27,29 +35,149 @@
 "w": 360,
 "h": 320
 },
+"bathtub-brake": {
+"w": 272,
+"h": 289
+},
 "bathtub-front": {
 "w": 150,
 "h": 150
+},
+"bathtub-gas": {
+"w": 272,
+"h": 289
 },
 "bathtub-rear": {
 "w": 150,
 "h": 150
 },
-"big-banger": {
+"big-banger-back": {
 "w": 897,
 "h": 736
 },
-"big-bathtub": {
+"big-banger-front": {
 "w": 897,
 "h": 736
 },
-"big-icecream": {
+"big-bathtub-back": {
 "w": 897,
 "h": 736
 },
-"big-trolley": {
+"big-bathtub-front": {
 "w": 897,
 "h": 736
+},
+"big-evader-back": {
+"w": 897,
+"h": 736
+},
+"big-evader-front": {
+"w": 897,
+"h": 736
+},
+"big-foreArm-mask": {
+"w": 230,
+"h": 308
+},
+"big-foreArm": {
+"w": 230,
+"h": 308
+},
+"big-girl-head-mask": {
+"w": 368,
+"h": 368
+},
+"big-girl-head": {
+"w": 368,
+"h": 368
+},
+"big-girl-torso-mask": {
+"w": 294,
+"h": 368
+},
+"big-girl-torso": {
+"w": 294,
+"h": 368
+},
+"big-hat-beanie": {
+"w": 368,
+"h": 644
+},
+"big-hat-cone": {
+"w": 368,
+"h": 644
+},
+"big-hat-cowboy": {
+"w": 368,
+"h": 644
+},
+"big-hat-crown": {
+"w": 368,
+"h": 644
+},
+"big-hat-duck": {
+"w": 368,
+"h": 644
+},
+"big-head-mask": {
+"w": 368,
+"h": 368
+},
+"big-head": {
+"w": 368,
+"h": 368
+},
+"big-helmet": {
+"w": 368,
+"h": 368
+},
+"big-icecream-back": {
+"w": 897,
+"h": 736
+},
+"big-icecream-front": {
+"w": 897,
+"h": 736
+},
+"big-roadster-back": {
+"w": 897,
+"h": 736
+},
+"big-roadster-front": {
+"w": 897,
+"h": 736
+},
+"big-shark-back": {
+"w": 897,
+"h": 736
+},
+"big-shark-front": {
+"w": 897,
+"h": 736
+},
+"big-torso-mask": {
+"w": 294,
+"h": 368
+},
+"big-torso": {
+"w": 294,
+"h": 368
+},
+"big-trolley-back": {
+"w": 897,
+"h": 736
+},
+"big-trolley-front": {
+"w": 897,
+"h": 736
+},
+"big-upperArm-mask": {
+"w": 230,
+"h": 308
+},
+"big-upperArm": {
+"w": 230,
+"h": 308
 },
 "burnt-tree": {
 "w": 540,
@@ -93,6 +221,10 @@
 "w": 640,
 "h": 360
 },
+"card-evader": {
+"w": 360,
+"h": 200
+},
 "card-icecream": {
 "w": 360,
 "h": 200
@@ -100,6 +232,14 @@
 "card-moon": {
 "w": 640,
 "h": 360
+},
+"card-roadster": {
+"w": 360,
+"h": 200
+},
+"card-shark": {
+"w": 360,
+"h": 200
 },
 "card-snow": {
 "w": 640,
@@ -255,6 +395,30 @@
 "w": 260,
 "h": 260
 },
+"evader-back": {
+"w": 400,
+"h": 340
+},
+"evader-body": {
+"w": 400,
+"h": 340
+},
+"evader-brake": {
+"w": 272,
+"h": 289
+},
+"evader-front": {
+"w": 100,
+"h": 100
+},
+"evader-gas": {
+"w": 272,
+"h": 289
+},
+"evader-rear": {
+"w": 100,
+"h": 100
+},
 "fence-snow": {
 "w": 400,
 "h": 160
@@ -319,6 +483,10 @@
 "w": 180,
 "h": 300
 },
+"foreArm-mask": {
+"w": 50,
+"h": 67
+},
 "foreArm": {
 "w": 50,
 "h": 67
@@ -335,13 +503,65 @@
 "w": 180,
 "h": 290
 },
+"girl-head-mask": {
+"w": 80,
+"h": 80
+},
+"girl-head-panic-mask": {
+"w": 80,
+"h": 80
+},
+"girl-head-panic": {
+"w": 80,
+"h": 80
+},
+"girl-head": {
+"w": 80,
+"h": 80
+},
+"girl-torso-mask": {
+"w": 64,
+"h": 80
+},
+"girl-torso": {
+"w": 64,
+"h": 80
+},
 "grill": {
 "w": 260,
 "h": 190
 },
+"hat-beanie": {
+"w": 80,
+"h": 140
+},
+"hat-cone": {
+"w": 80,
+"h": 140
+},
+"hat-cowboy": {
+"w": 80,
+"h": 140
+},
+"hat-crown": {
+"w": 80,
+"h": 140
+},
+"hat-duck": {
+"w": 80,
+"h": 140
+},
 "hay": {
 "w": 200,
 "h": 170
+},
+"head-mask": {
+"w": 80,
+"h": 80
+},
+"head-panic-mask": {
+"w": 80,
+"h": 80
 },
 "head-panic": {
 "w": 80,
@@ -363,9 +583,17 @@
 "w": 400,
 "h": 440
 },
+"icecream-brake": {
+"w": 272,
+"h": 289
+},
 "icecream-front": {
 "w": 102,
 "h": 102
+},
+"icecream-gas": {
+"w": 272,
+"h": 289
 },
 "icecream-rear": {
 "w": 102,
@@ -463,14 +691,6 @@
 "w": 102,
 "h": 102
 },
-"pedal-brake": {
-"w": 340,
-"h": 272
-},
-"pedal-gas": {
-"w": 300,
-"h": 272
-},
 "pine-2": {
 "w": 380,
 "h": 610,
@@ -504,6 +724,30 @@
 "rail": {
 "w": 96,
 "h": 110
+},
+"roadster-back": {
+"w": 400,
+"h": 340
+},
+"roadster-body": {
+"w": 400,
+"h": 340
+},
+"roadster-brake": {
+"w": 272,
+"h": 289
+},
+"roadster-front": {
+"w": 98,
+"h": 98
+},
+"roadster-gas": {
+"w": 272,
+"h": 289
+},
+"roadster-rear": {
+"w": 98,
+"h": 98
 },
 "rock-desert": {
 "w": 124,
@@ -540,6 +784,30 @@
 "seesaw": {
 "w": 740,
 "h": 60
+},
+"shark-back": {
+"w": 400,
+"h": 340
+},
+"shark-body": {
+"w": 400,
+"h": 340
+},
+"shark-brake": {
+"w": 272,
+"h": 289
+},
+"shark-front": {
+"w": 98,
+"h": 98
+},
+"shark-gas": {
+"w": 272,
+"h": 289
+},
+"shark-rear": {
+"w": 98,
+"h": 98
 },
 "shin": {
 "w": 50,
@@ -677,6 +945,10 @@
 "w": 50,
 "h": 73
 },
+"torso-mask": {
+"w": 64,
+"h": 80
+},
 "torso": {
 "w": 64,
 "h": 80
@@ -701,9 +973,17 @@
 "w": 340,
 "h": 240
 },
+"trolley-brake": {
+"w": 272,
+"h": 289
+},
 "trolley-front": {
 "w": 76,
 "h": 76
+},
+"trolley-gas": {
+"w": 272,
+"h": 289
 },
 "trolley-rear": {
 "w": 76,
@@ -716,6 +996,10 @@
 "tumbleweed": {
 "w": 150,
 "h": 140
+},
+"upperArm-mask": {
+"w": 50,
+"h": 67
 },
 "upperArm": {
 "w": 50,

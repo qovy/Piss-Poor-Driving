@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { CAR_IDS, MAP_IDS } from '../../src/config/tuning';
+import { BODIES, HATS, defaultLook } from '../../src/config/looks';
+import { hatPicture, partPicture } from '../../src/render/driverLook';
 import index from '../../src/render/pictures.json';
 import { picture, picturesFor } from '../../src/render/pictures';
 import { THEMES } from '../../src/render/themes';
@@ -23,7 +25,18 @@ test('the picture list matches the files', () => {
 });
 
 test('every car and map has all of its pictures', () => {
-  for (const car of CAR_IDS) for (const map of MAP_IDS) for (const name of [...picturesFor(car, map), `card-${car}`, `card-${map}`]) expect(() => picture(name)).not.toThrow();
+  for (const car of CAR_IDS) for (const map of MAP_IDS) for (const name of [...picturesFor(car, map, defaultLook()), `card-${car}`, `card-${map}`, `big-${car}-back`, `big-${car}-front`, `${car}-gas`, `${car}-brake`]) expect(() => picture(name)).not.toThrow();
+});
+
+test('every driver and hat has its pictures, small and large, each with a mask of the same size', () => {
+  for (const body of BODIES) for (const part of ['torso', 'head', 'head-panic', 'upperArm', 'foreArm'] as const) {
+    const name = partPicture(part, { ...defaultLook(), body });
+    for (const n of part === 'head-panic' ? [name] : [name, `big-${name}`]) expect({ n, ...picture(`${n}-mask`) }).toEqual({ n, ...picture(n) });
+  }
+  for (const hat of HATS) {
+    const n = hatPicture({ ...defaultLook(), hat });
+    if (n) expect(picture(`big-${n}`).w / picture(n).w).toBeCloseTo(4.6);
+  }
 });
 
 test('scenery is the size the backdrop expects', () => {

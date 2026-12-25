@@ -1,9 +1,12 @@
 import type Phaser from 'phaser';
+import type { Look } from '../config/looks';
 import type { CarId, Tuning } from '../config/tuning';
 import type { Car } from '../physics/Car';
 import type { LimbKind } from '../physics/Driver';
 import type { Pose, TrackedBody } from '../physics/TrackedBody';
+import { bendArm, grip, shoulder } from './arms';
 import { CAR_LOOKS, type CarLook } from './cars';
+import { hatPicture } from './driverLook';
 import { drawEffects } from './effects';
 import { ART_SCALE, px } from './units';
 
@@ -17,22 +20,23 @@ export class CarView {
   private readonly pose: Pose = { x: 0, y: 0, angle: 0 };
   private readonly arms: Arm[];
   private readonly head: Phaser.GameObjects.Image;
-  private readonly helmet: Phaser.GameObjects.Image;
+  private readonly hat: Phaser.GameObjects.Image | null;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly look: CarLook;
   private ragdoll = false;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly groundAt: (x: number) => number) {
+  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly wears: Look, private readonly groundAt: (x: number) => number) {
     const look = this.look = CAR_LOOKS[id];
     drawEffects(scene);
     const d = car.driver;
     this.shadow = this.image('shadow', 6);
     this.part(car.chassis, `${id}-back`, 8);
     this.arms = [this.arm(8.5), this.arm(10.5)];
-    this.part(d.torso, 'torso', 9);
+    this.part(d.torso, 'driver-torso', 9);
     const headScale = t.driver.headRadius / 0.24;
-    this.head = this.part(d.head, 'head', 10).setScale(headScale / ART_SCALE);
-    this.helmet = this.part(d.head, 'helmet', 10.1).setScale(headScale / ART_SCALE);
+    this.head = this.part(d.head, 'driver-head', 10).setScale(headScale / ART_SCALE);
+    const hat = hatPicture(wears);
+    this.hat = hat ? this.part(d.head, hat, 10.1).setScale(headScale / ART_SCALE) : null;
     const wheelScale = t.wheels.radius / look.wheelRadius;
     const wheelDepth = look.outerWheels ? 11.2 : 10.8;
     this.part(car.rear.tracked, `${id}-rear`, wheelDepth).setScale(wheelScale / ART_SCALE);
@@ -51,7 +55,7 @@ export class CarView {
   }
 
   private arm(depth: number): Arm {
-    return { upper: this.image('upperArm', depth), fore: this.image('foreArm', depth + 0.05) };
+    return { upper: this.image('driver-upperArm', depth), fore: this.image('driver-foreArm', depth + 0.05) };
   }
 
   update(alpha: number): void {
@@ -61,7 +65,7 @@ export class CarView {
       const p = body.pose(alpha, pose);
       art.setPosition(px(p.x), px(-p.y)).setRotation(-p.angle);
     }
-    const face = car.driver.limp || car.airTime > 0.45 ? 'head-panic' : 'head';
+    const face = car.driver.limp || car.airTime > 0.45 ? 'driver-head-panic' : 'driver-head';
     if (this.head.texture.key !== face) this.head.setTexture(face);
     if (!this.ragdoll) this.holdWheel(alpha);
 
@@ -80,26 +84,26 @@ export class CarView {
     const torso = this.car.driver.torso.pose(alpha, { x: 0, y: 0, angle: 0 });
     const chassis = this.car.chassis.pose(alpha, { x: 0, y: 0, angle: 0 });
     this.arms.forEach((arm, i) => {
-      const s = local(torso, i ? 0.02 : 0.08, this.t.driver.torsoLength / 2 - 0.09);
-      const h = local(chassis, this.look.hands.x + (i ? 0 : 0.04), this.look.hands.y);
-      const dx = h.x - s.x, dy = h.y - s.y;
-      const d = Math.min(len * 1.98, Math.max(0.05, Math.hypot(dx, dy)));
-      const aim = Math.atan2(dy, dx), bend = Math.acos(d / (2 * len));
-      const ex = s.x + Math.cos(aim - bend) * len, ey = s.y + Math.sin(aim - bend) * len;
-      place(arm.upper, s.x, s.y, ex, ey);
-      place(arm.fore, ex, ey, ex + Math.cos(aim + bend) * len, ey + Math.sin(aim + bend) * len);
+      const a = shoulder(i, this.t.driver.torsoLength), g = grip(i, this.look.hands);
+      const s = local(torso, a.x, a.y);
+      const { elbow, hand } = bendArm(s, local(chassis, g.x, g.y), len);
+      place(arm.upper, s.x, s.y, elbow.x, elbow.y);
+      place(arm.fore, elbow.x, elbow.y, hand.x, hand.y);
     });
   }
 
   private letGo(): void {
     this.ragdoll = true;
-    this.helmet.setVisible(false);
+    this.hat?.setVisible(false);
     for (const a of this.arms) { a.upper.setVisible(false); a.fore.setVisible(false); }
     const { torso, head, limbs } = this.car.driver;
     // The driver tumbles in front of the car, where everyone can enjoy it.
     for (const p of this.parts) if (p.body === torso) p.art.setDepth(13); else if (p.body === head) p.art.setDepth(14);
     const depth: Record<LimbKind, number> = { upperArm: 13.2, foreArm: 13.3, shin: 12.8, thigh: 12.9, helmet: 14.1 };
-    for (const l of limbs) this.part(l.body, l.kind, l.near ? depth[l.kind] : depth[l.kind] - 1);
+    for (const l of limbs) {
+      const art = l.kind === 'helmet' ? hatPicture(this.wears) : l.kind.endsWith('Arm') ? `driver-${l.kind}` : l.kind;
+      if (art) this.part(l.body, art, l.near ? depth[l.kind] : depth[l.kind] - 1);
+    }
   }
 
   destroy(): void {

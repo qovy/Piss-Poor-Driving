@@ -105,6 +105,22 @@ async function fuel() {
   await page.click('.over .primary');
   const s2 = await state(page);
   check('Go again button restarts at once', s2.state === 'driving' && s2.d < 2 && !(await page.locator('.over').isVisible()));
+  // Earn-and-buy, with the coins topped up to skip the grind.
+  await page.evaluate(() => { const s = window.ppd; s.save.data.coins = 500; s.sim.fuel.level = 0.01; });
+  await page.keyboard.down('KeyD');
+  await page.waitForSelector('.over:not([hidden])', { timeout: 40000 });
+  await page.keyboard.up('KeyD');
+  await page.click('.over button:text("Garage")');
+  await page.screenshot({ path: `${SHOTS}garage-before.png` });
+  await page.click('[data-upgrade=engine] .buy');
+  await page.click('[data-upgrade=engine] .buy');
+  const bought = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
+  check('buying upgrades spends coins and is saved', bought.upgrades.engine === 2 && bought.coins < 240, JSON.stringify(bought));
+  check('cannot buy what you cannot afford', await page.locator('[data-upgrade=engine] .buy').isDisabled());
+  await page.screenshot({ path: `${SHOTS}garage.png` });
+  await page.click('.garage .primary');
+  const torque = await page.evaluate(() => window.ppd.sim.tuning.engine.torque);
+  check('the next run uses the upgrade', torque > 500, `torque ${torque.toFixed(0)}`);
   check('fuel console is clean', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
@@ -136,6 +152,12 @@ async function phone() {
   p = await pressed();
   check('slide off and lift releases', !p.g);
   check('page did not scroll or zoom', await page.evaluate(() => scrollY === 0 && visualViewport.scale === 1));
+  await page.evaluate(() => { window.ppd.save.data.coins = 1234; window.ppd.garage.open(); });
+  await page.screenshot({ path: `${SHOTS}phone-garage.png` });
+  await page.tap('[data-upgrade=tank] .buy');
+  check('garage works by touch', await page.evaluate(() => window.ppd.save.data.upgrades.tank === 1));
+  check('garage fits the phone', await page.evaluate(() => { const c = document.querySelector('.garage .card'); return c.scrollHeight <= c.clientHeight + 1; }));
+  await page.tap('.garage .primary');
   const cost = await page.evaluate(() => {
     const s = window.ppd.sim; const t = performance.now();
     for (let i = 0; i < 1200; i++) s.step({ gas: false, brake: false });

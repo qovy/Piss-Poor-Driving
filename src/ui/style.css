@@ -68,6 +68,22 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .big:active, .buy:active { translate: 0 4px; box-shadow: 0 1px 0 var(--ink); }
 button:focus-visible { outline: 4px solid #1f8a8a; outline-offset: 2px; }
 
+.garage .card { width: min(780px, 100%); text-align: left; }
+.garage header { display: flex; justify-content: space-between; align-items: center; margin-bottom: clamp(6px, 2vh, 14px); }
+.price { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 900; }
+.price::before { width: 22px; height: 22px; flex: none; }
+.upgrades { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: clamp(6px, 1.8vh, 12px); margin-bottom: clamp(8px, 2.4vh, 18px); }
+.upgrades section { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 7px 10px; }
+.icon svg { display: block; width: 48px; }
+.upgrades h3 { margin: 0; font-size: 18px; font-weight: 900; line-height: 1.1; }
+.upgrades p { margin: 1px 0 5px; font-size: 13px; line-height: 1.2; font-weight: 500; color: #6b5a66; }
+.pips { display: flex; gap: 3px; }
+.pips i { flex: 1; max-width: 15px; height: 8px; border-radius: 3px; background: #ddd0bd; }
+.pips .on { background: #1f8a8a; }
+.buy { min-height: 46px; min-width: 88px; justify-content: center; padding: 0 10px; font-size: 18px; border: 3px solid var(--ink); border-radius: 12px; background: #ffd23f; box-shadow: 0 4px 0 var(--ink); }
+.buy:disabled { background: #e4dace; color: #7b6d76; box-shadow: none; cursor: default; }
+.buy.maxed::before { display: none; }
+
 .tune-toggle { pointer-events: auto; position: absolute; top: calc(58px + var(--safe-t)); right: calc(14px + var(--safe-r)); min-width: 66px; height: 44px; border-radius: 12px; background: #fff; z-index: 3; }
 .debug {
   pointer-events: auto; position: absolute; z-index: 2; top: calc(108px + var(--safe-t)); right: calc(14px + var(--safe-r));

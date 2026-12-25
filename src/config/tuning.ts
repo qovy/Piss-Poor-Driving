@@ -112,7 +112,7 @@ export const DEFAULT_TUNING = {
     canRefill: 1,
     firstCan: 120,
     canGapStart: 135,
-    canGapEnd: 330,
+    canGapEnd: 400,
     canGapDistance: 1800,
     canJitter: 0.1,
     canHeight: 0.75,
@@ -147,6 +147,20 @@ export const DEFAULT_TUNING = {
     airCoinsPerSecond: 15,
     /** Time on the wheels before a landing counts as clean. */
     landTime: 0.15,
+  },
+  upgrades: {
+    maxLevel: 8,
+    baseCost: 150,
+    costGrowth: 1.6,
+    /** Improvement per level, as a share of the stock value. */
+    engineTorque: 0.08,
+    engineTopSpeed: 0.045,
+    suspensionStiffness: 0.03,
+    suspensionDamping: 0.09,
+    suspensionBalance: 0.05,
+    tyreGrip: 0.06,
+    tyreBraking: 0.02,
+    tankCapacity: 0.15,
   },
   pickups: {
     spawnAhead: 60,

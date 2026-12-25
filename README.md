@@ -12,7 +12,7 @@ A goofy 2D hill-driving game for the browser. Bounce over endless hills, try to 
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
 | New run | R, or Enter after a crash | Go again button |
 
-The **Tune** button (or the backquote key) opens live physics sliders.
+Coins buy engine, suspension, tyre and fuel tank upgrades in the garage. Add `?debug` to the address for live physics sliders.
 
 ## Run it locally
 

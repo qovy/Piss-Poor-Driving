@@ -5,6 +5,7 @@ import { build } from 'vite';
 
 const out = process.argv[2];
 if (!out) { console.error('Give an output path.'); process.exit(1); }
+process.env.VITE_PLAYTEST = '1'; // Keeps the tuning panel in.
 const result = await build({ base: './', logLevel: 'error', build: { write: false } });
 const files = result.output;
 const js = files.find((f) => f.type === 'chunk').code.replace(/<\/script/gi, '<\\/script');

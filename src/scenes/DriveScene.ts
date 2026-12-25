@@ -9,9 +9,9 @@ import { TerrainView } from '../render/TerrainView';
 import { SaveStore, browserStorage } from '../save/SaveStore';
 import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
+import { GameOver } from '../ui/GameOver';
 import { Hud } from '../ui/Hud';
 import { Pedals } from '../ui/Pedals';
-import { el } from '../ui/dom';
 
 /** Connects input, simulation, drawing and UI for a run. Holds no rules itself. */
 export class DriveScene extends Phaser.Scene {
@@ -25,8 +25,7 @@ export class DriveScene extends Phaser.Scene {
   private hud!: Hud;
   private readonly save = new SaveStore(browserStorage(), 8);
   private bestBefore = 0;
-  private notice!: HTMLElement;
-  private noticeText!: HTMLElement;
+  private over!: GameOver;
   private crashedFor = 0;
   private readonly chassisPose = { x: 0, y: 0, angle: 0 };
 
@@ -37,11 +36,12 @@ export class DriveScene extends Phaser.Scene {
     this.controls = new InputControls(window);
     this.hud = new Hud(ui);
     this.pedals = new Pedals(ui, this.controls);
-    this.notice = el('div', 'notice', '', ui);
-    this.noticeText = el('b', '', '', this.notice);
-    el('span', '', 'Tap or press R to go again', this.notice);
-    this.notice.addEventListener('pointerdown', () => { if (this.crashedFor > 0.3) this.restart(false); });
-    window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat) this.restart(false); });
+    this.over = new GameOver(ui, () => this.restart(false));
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      const confirm = this.over.visible && (e.code === 'Enter' || e.code === 'Space');
+      if (e.code === 'KeyR' || confirm) { e.preventDefault(); this.restart(false); }
+    });
     new DebugPanel(ui, TUNING, {
       changed: () => this.sim.applyTuning(),
       restart: (same) => this.restart(same),
@@ -68,7 +68,7 @@ export class DriveScene extends Phaser.Scene {
     this.bestBefore = this.save.data.best;
     this.hud.clearBonuses();
     this.crashedFor = 0;
-    this.notice.hidden = true;
+    this.over.hide();
   }
 
   restart(sameRoad: boolean): void {
@@ -104,9 +104,12 @@ export class DriveScene extends Phaser.Scene {
 
     if (sim.state !== 'driving') {
       this.crashedFor += dt;
-      if (this.crashedFor > 1.6 && this.notice.hidden) {
-        this.noticeText.textContent = sim.state === 'crashed' ? `Crashed at ${Math.floor(sim.distance)} m` : `Out of fuel at ${Math.floor(sim.distance)} m`;
-        this.notice.hidden = false;
+      const wait = sim.state === 'crashed' ? TUNING.ragdoll.showTime : 0;
+      if (this.crashedFor > wait && !this.over.visible) {
+        this.over.show({
+          cause: sim.state, distance: Math.floor(sim.distance), best: this.save.data.best,
+          record: this.save.data.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins,
+        });
       }
     }
   }

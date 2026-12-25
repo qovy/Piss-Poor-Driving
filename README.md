@@ -10,7 +10,7 @@ A goofy 2D hill-driving game for the browser. Bounce over endless hills, try to 
 |---|---|---|
 | Gas (nose up in the air) | Right arrow or D | Right pedal |
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
-| New run after a crash | R | Tap |
+| New run | R, or Enter after a crash | Go again button |
 
 The **Tune** button (or the backquote key) opens live physics sliders.
 

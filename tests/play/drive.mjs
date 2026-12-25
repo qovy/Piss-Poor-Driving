@@ -53,15 +53,17 @@ async function desktop() {
   await page.screenshot({ path: `${SHOTS}desktop-crash.png` });
   await page.keyboard.up('ArrowRight');
   check('holding gas forever crashes', crash.state === 'crashed', `at ${crash.d.toFixed(0)} m`);
-  await page.waitForSelector('.notice:not([hidden])');
+  await page.waitForSelector('.over:not([hidden])');
   await page.screenshot({ path: `${SHOTS}desktop-notice.png` });
   check('old chunks removed', crash.bodies <= 20, `bodies=${crash.bodies}`);
   await page.waitForTimeout(100);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
   check('run is saved', saved.best === Math.floor(crash.d) && saved.coins > 0, JSON.stringify(saved));
-  await page.keyboard.press('KeyR');
+  const joke = await page.locator('.joke').innerText();
+  check('one-liner shown', joke.length > 10, joke);
+  await page.keyboard.press('Enter');
   const again = await state(page);
-  check('R restarts at once', again.state === 'driving' && again.d < 2 && again.seed !== crash.seed);
+  check('Enter restarts at once', again.state === 'driving' && again.d < 2 && again.seed !== crash.seed);
   await page.keyboard.down('KeyA');
   const back = await until(page, (s) => s.v < -1.5, 4000);
   await page.keyboard.up('KeyA');
@@ -98,8 +100,11 @@ async function fuel() {
   await page.keyboard.up('KeyD');
   const end = await until(page, (s) => s.state !== 'driving', 30000);
   check('running dry ends the run once stopped', end.state === 'stopped' && Math.abs(end.v) < 1, `${end.state} at ${end.d.toFixed(0)} m`);
-  await page.waitForSelector('.notice:not([hidden])');
+  await page.waitForSelector('.over:not([hidden])');
   await page.screenshot({ path: `${SHOTS}fuel-over.png` });
+  await page.click('.over .primary');
+  const s2 = await state(page);
+  check('Go again button restarts at once', s2.state === 'driving' && s2.d < 2 && !(await page.locator('.over').isVisible()));
   check('fuel console is clean', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }

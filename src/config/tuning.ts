@@ -100,6 +100,8 @@ export const DEFAULT_TUNING = {
     /** Slow motion right after the crash. */
     slowMotion: 0.4,
     slowTime: 0.6,
+    /** Seconds to enjoy the crash before the game over card. */
+    showTime: 1.7,
   },
   fuel: {
     capacity: 100,

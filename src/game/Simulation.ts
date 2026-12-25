@@ -39,6 +39,7 @@ export class Simulation {
   private crashTime = 0;
   private progressAt = 0;
   private stillFor = 0;
+  private strandedFor = 0;
   private events: GameEvent[] = [];
   private headHit = false;
   private spare = 0;
@@ -114,6 +115,10 @@ export class Simulation {
       this.coins += stunt.coins;
       this.events.push({ type: 'stunt', stunt });
     }
+    const { speed, time } = this.tuning.stranded;
+    const helpless = this.car.airborne && Math.cos(this.car.angle) < 0.5 && this.car.velocity.length() < speed;
+    this.strandedFor = helpless ? this.strandedFor + this.dt : 0;
+    if (this.strandedFor > time) this.headHit = true;
     const { stopSpeed, stopTime } = this.tuning.fuel;
     const still = this.fuel.empty && this.car.velocity.length() < stopSpeed;
     this.stillFor = still ? this.stillFor + this.dt : 0;

@@ -1,8 +1,7 @@
 import { defineConfig } from 'vite';
 import { offline } from './scripts/offline';
 
-// Must match the GitHub repo name exactly (GitHub Pages serves at /<repo>/).
-// PPD_BASE is only for local builds that are not served from Pages.
+// GitHub Pages serves at /<repo>/, capitals included. The deploy workflow passes the real one in PPD_BASE.
 const base = process.env.PPD_BASE ?? '/piss-poor-driving/';
 
 export default defineConfig({

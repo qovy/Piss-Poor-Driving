@@ -6,7 +6,8 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
-const BASE = '/piss-poor-driving/', PORT = 4183, SHOTS = new URL('./shots/', import.meta.url).pathname;
+/** Must be what dist/ was built with. */
+const BASE = process.env.PPD_BASE ?? '/piss-poor-driving/', PORT = 4183, SHOTS = new URL('./shots/', import.meta.url).pathname;
 const dir = mkdtempSync(join(tmpdir(), 'ppd-'));
 cpSync(new URL('../../dist', import.meta.url).pathname, dir, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };

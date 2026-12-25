@@ -105,6 +105,12 @@ export const DEFAULT_TUNING = {
     /** Seconds to enjoy the crash before the game over card. */
     showTime: 1.7,
   },
+  stranded: {
+    /** Lying on its back or side, wheels off the road and slower than this, a car is not getting up again. */
+    speed: 0.4,
+    /** Seconds of that before it counts as a wreck. */
+    time: 2,
+  },
   fuel: {
     capacity: 100,
     /** Tank used per second: always, and extra while on the gas. */

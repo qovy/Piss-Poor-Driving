@@ -21,6 +21,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/render/`: drawing only, reads the simulation. `pictures.ts` loads the current map's pictures and frees the last map's; `themes.ts` lists what each map uses; `pictures.json` is written by `art/items.py index`. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
 - `src/pwa/` and `scripts/offline.ts`: service worker. Its file list is made at build time
 - `src/scenes/DriveScene.ts`: wires the parts together; holds no rules. `BackdropScene.ts`: parallax sky, skips hidden pixels
+- `.github/workflows/deploy.yml`: builds and deploys `main` to GitHub Pages, nothing else. Ask the owner before changing it
 - `tests/unit/`: Vitest. `tests/play/`: Playwright scripts, local only
 
 ## Conventions

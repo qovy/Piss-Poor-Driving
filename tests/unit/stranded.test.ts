@@ -1,0 +1,29 @@
+import { expect, it } from 'vitest';
+import { cloneTuning } from '../../src/config/tuning';
+import { Simulation } from '../../src/game/Simulation';
+
+it('a car lying helpless on its back is wrecked, not left until the fuel runs out', () => {
+  let found = 0;
+  // This road's second seesaw throws a floored car onto its back for some starting moments.
+  for (let wait = 76; wait < 96; wait += 2) {
+    const t = cloneTuning();
+    t.fuel.capacity = 1e4;
+    const s = new Simulation(t, 3);
+    for (let i = 0; i < wait; i++) s.step({ gas: false, brake: false });
+    let still = 0, worst = 0;
+    while (s.state === 'driving' && s.time < 60) {
+      s.step({ gas: true, brake: false });
+      still = s.car.velocity.length() < 0.4 && Math.cos(s.car.angle) < 0.5 ? still + 1 / 120 : 0;
+      worst = Math.max(worst, still);
+    }
+    if (worst > 1.9) { found++; expect(s.state).toBe('crashed'); }
+    expect(worst).toBeLessThan(2.5);
+  }
+  expect(found).toBeGreaterThan(0);
+}, 30000);
+
+it('a car waiting on its wheels is never wrecked', () => {
+  const s = new Simulation(cloneTuning(), 3);
+  for (let i = 0; i < 120 * 10; i++) s.step({ gas: false, brake: false });
+  expect(s.state).toBe('driving');
+});

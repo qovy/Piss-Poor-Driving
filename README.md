@@ -31,6 +31,10 @@ npm run check
 
 `npm run play` drives the built game in a local headless browser (needs Playwright installed globally).
 
+## Deploy
+
+`.github/workflows/deploy.yml` builds the game and puts it on GitHub Pages whenever `main` changes. It does nothing until Pages is on: Settings, Pages, Source, GitHub Actions. All testing happens locally before a push.
+
 ## Pictures
 
 Everything you see is modelled in Python in `art/` and rendered to `public/art/`. No outside models, photos or textures are used. You only need this to change the look:

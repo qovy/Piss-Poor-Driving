@@ -1,4 +1,4 @@
-// The driver's wardrobe, the roof that falls off, every car with its own pedals, and holding a finger down without selecting text.
+// The driver's wardrobe, damage, every car with its own pedals, and holding a finger down without selecting text.
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
@@ -48,7 +48,9 @@ async function phone() {
     if (!i) check('nothing is written by the pedals, and the gas bobs until pressed', await page.evaluate(() => !document.querySelector('.hint') && document.querySelector('.pedal.gas').classList.contains('nudge')));
     const b = await page.evaluate(() => { const p = document.querySelector('.pedal.gas'), r = p.parentElement.getBoundingClientRect(), s = getComputedStyle(p); return { x: r.right - parseFloat(s.right) - parseFloat(s.width), y: r.bottom - parseFloat(s.bottom) - parseFloat(s.height), width: parseFloat(s.width), height: parseFloat(s.height) }; });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height * .65 }] });
-    await page.waitForTimeout(1500);
+    // Game time, not real time: a busy machine runs the game slower.
+    const until = await page.evaluate(() => window.ppd.sim.time + 1.5);
+    await page.waitForFunction((t) => window.ppd.sim.time >= t, until);
     await page.screenshot({ path: `${SHOTS}drive-${car}.png` });
     check(`${car}: drives, and holding the gas selects nothing`, await page.evaluate(() => window.ppd.sim.car.position.x > 1 && getSelection().isCollapsed));
     if (car === 'evader') {
@@ -80,7 +82,7 @@ async function other(name, viewport, touch) {
   check(`${name}: wardrobe is inside the screen`, await page.evaluate(() => [...document.querySelectorAll('.looks button, .tabs button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; })));
   await context.close();
 }
-/** Lands the Tax Evader on its roof, then puts it back on its wheels. */
+/** Knocks the Tax Evader about, then lands it on its roof. */
 async function roof() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -96,22 +98,23 @@ async function roof() {
   await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}roof-on.png` });
-  const turn = () => page.evaluate(() => { const { car } = window.ppd.sim, c = { ...car.position }; car.forEachBody(({ body }) => { const p = body.getPosition(); body.setTransform({ x: 2 * c.x - p.x, y: 2 * c.y - p.y + 1 }, body.getAngle() + Math.PI); }); });
-  await turn();
-  await page.waitForFunction(() => window.ppd.sim.car.roof === 'bent');
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: `${SHOTS}roof-under.png` });
-  check('landing on the roof is not the end', await page.evaluate(() => window.ppd.sim.state === 'driving' && !window.ppd.sim.car.lostRoof));
-  await turn();
+  // A bang on the nose: the bumper hangs, the bodywork dents, the engine smokes, and the drive goes on.
+  await page.evaluate(() => { const { car } = window.ppd.sim, at = car.chassis.body.getWorldPoint({ x: 1.7, y: -0.1 }); car.knocked(at, { x: 1, y: 0 }, 2.4, true); });
+  await page.waitForFunction(() => window.ppd.sim.car.parts.all[0].state === 'loose');
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${SHOTS}damage-loose.png` });
+  check('a hard knock loosens the bumper and dents the body', await page.evaluate(() => { const { car, state } = window.ppd.sim; return state === 'driving' && car.roof && car.bodywork.version > 0 && car.parts.engine > 0.2; }));
+  await page.waitForFunction(() => window.ppd.sim.car.parts.all[0].state === 'off');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}damage-off.png` });
+  await page.evaluate(() => { const { car } = window.ppd.sim, c = { ...car.position }; car.forEachBody(({ body }) => { const p = body.getPosition(); body.setTransform({ x: 2 * c.x - p.x, y: 2 * c.y - p.y + 1 }, body.getAngle() + Math.PI); }); });
   await page.waitForFunction(() => window.ppd.sim.car.lostRoof);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(350);
   await page.screenshot({ path: `${SHOTS}roof-off.png` });
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${SHOTS}roof-gone.png` });
-  check('back on its wheels, only the roof is lost', await page.evaluate(() => window.ppd.sim.state === 'driving' && window.ppd.sim.car.roof === 'none'));
+  check('landing on the roof is a wreck, and the roof leaves with the driver', await page.evaluate(() => window.ppd.sim.state === 'crashed' && !window.ppd.sim.car.roof && window.ppd.sim.car.parts.all.every((p) => p.state === 'off')));
   await page.keyboard.press('KeyR');
-  await page.waitForFunction(() => window.ppd.sim.car.roof === 'on');
-  check('a new run has a new roof, and no page errors', errors.length === 0, errors.join(' | '));
+  await page.waitForFunction(() => window.ppd.ready && window.ppd.sim.car.roof && window.ppd.sim.state === 'driving');
+  check('a new run has a whole car, and no page errors', errors.length === 0, errors.join(' | '));
   await page.close();
 }
 await Promise.all([phone(), roof(), other('desktop', { width: 1440, height: 900 }, false), other('upright', { width: 390, height: 844 }, true), other('narrow', { width: 700, height: 900 }, false)]);

@@ -1,4 +1,4 @@
-import { CARS, MAPS, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
+import { PARTS, CARS, MAPS, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
 import { noUpgrades, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 
 /** Price of the next level, or null when fully upgraded. */
@@ -53,6 +53,7 @@ export function applyLoadout(base: Tuning, levels: UpgradeLevels, out: Tuning, c
   const spec: Variant & { outline?: number[][]; open?: number[][] } = CARS[car];
   if (spec.outline) out.chassis.outline = spec.outline;
   if (spec.open) out.chassis.open = spec.open;
+  out.chassis.parts = PARTS[car]!;
   apply(spec.set, out, (_, v) => v);
   for (const v of [spec, MAPS[map] as Variant]) apply(v.scale, out, (now, by) => now * by);
 

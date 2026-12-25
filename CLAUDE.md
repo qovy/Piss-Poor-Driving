@@ -14,7 +14,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 ## Structure
 
 - `src/config/tuning.ts`: every physics and tuning value. Never hard-code one elsewhere. The debug panel builds itself from this file
-- `src/physics/`: car, driver, terrain collision. `src/terrain/`: seeded road and chunks
+- `src/physics/`: car, driver, damage, terrain collision. `src/terrain/`: seeded road and chunks
 - `src/terrain/hazards.ts`: what goes wrong where. It plans hazards from the seed and shapes the road; `src/physics/Hazards.ts` builds the solid parts and `src/render/HazardView.ts` draws them. Use `terrain.surfaceAt(x)` for what the car drives on (bridge decks) and `heightAt(x)` for the ground
 - `src/game/Simulation.ts`: one run, with no Phaser or browser code, so tests can drive it
 - `art/`: Python models rendered with Blender into `public/art/*.webp`. `art/make.py` renders all or some; `QUICK=1` gives fast drafts (never commit those). See the README for setup
@@ -38,7 +38,10 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - The driver's look (`src/config/looks.ts`) is only for show. Driver pictures are pale, with a `-mask` beside each; `driverLook.ts` tints them once per change, `portrait.ts` draws the garage's big picture
 - Pedals are pictures per car (`art/pedals.py`, `<car>-gas` and `<car>-brake`)
 - No words on or beside the pedals
-- The Tax Evader has a closed roof (`chassis.open` in `tuning.ts`, `Car.checkRoof`). Landing on it only bends it; back on the wheels it falls off and the driver's head counts again. Its roof is a separate picture (`<car>-roof`, `-roof-back`)
+- The Tax Evader has a closed roof (`chassis.open` in `tuning.ts`). It stays on until the run ends: landing on it is a wreck, and it comes off then (`Car.wreck`). Its roof is a separate picture (`<car>-roof`, `-roof-back`)
+- Every car sheds parts (`Parts.ts`): a knock loosens one, it hangs, it drops. They are cut out of the model by `layers(..., parts=...)` in `art/cars.py`, which also writes `src/config/parts.json`. Never edit that file by hand
+- Bodywork is soft (`Crumple.ts`): dents move both the picture (`SoftPicture.ts`) and the collision outline. Damage and smoke are for show and never slow the car
+- The dials sit in one dashboard between the pedals; `camera.dashboard` keeps the road above it
 - No real car makers' names, badges or copied shapes
 - Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`names.ts`). Upgrades belong to a car, best distances to a map
 - A new car or map must pass the `fairness*Cars` tests
@@ -56,7 +59,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Keep the published site small, with no payments, logins or data collection
 - Never create another GitHub account or try to get around a restriction. If GitHub shows a warning or blocks something, stop and tell the owner
 - Ask the owner before creating a repo, before the first push, and before changing any workflow
-- The owner approved backup pushes to the working branch once local checks pass. Pushing to `main` or deploying needs a separate OK
+- The owner approved pushing to the working branch and to `main` (which deploys) without asking, once every local check passes
 
 ## Testing (strict)
 

@@ -42,8 +42,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 /* Dashboard */
 .hud { position: absolute; inset: 0; transition: opacity .25s; font-variant-numeric: tabular-nums; }
 .hud.faded { opacity: 0; }
-.hud-distance { position: absolute; left: calc(14px + var(--safe-l)); top: calc(10px + var(--safe-t)); }
-.hud-distance span { display: block; margin: 4px 0 0 4px; font-size: 18px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 8px #000a; }
+.hud-distance { text-align: center; }
+.hud-distance span { display: block; margin-top: 3px; white-space: nowrap; font-size: 18px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 8px #000a; }
 .odometer { --h: clamp(34px, 8.4cqh, 46px); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 7px; background: #0b0c0e; border: 1px solid #000; outline: 2px solid #8d8f8c; box-shadow: 0 3px 9px #0009; font-weight: 700; font-size: calc(var(--h) * .86); }
 .odometer b { position: relative; overflow: hidden; width: calc(var(--h) * .62); height: var(--h); border-radius: 3px; background: #1a1b1e; }
 .odometer b:nth-child(4) { background: #e9e4d4; color: #17181a; }
@@ -59,8 +59,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .to-best { height: 6px; margin: 6px 2px 0; border-radius: 3px; background: #000a; box-shadow: 0 0 0 1px #ffffff38; overflow: hidden; }
 .to-best i { display: block; height: 100%; background: var(--white); transform: scaleX(0); transform-origin: 0 50%; }
 .to-best .done { background: var(--amber); }
-.hud-dials { position: absolute; left: calc(26px + var(--safe-l) + clamp(136px, 34cqh, 186px)); top: calc(5px + var(--safe-t)); display: flex; gap: 4px; }
-.dial { position: relative; width: clamp(88px, 24cqh, 136px); aspect-ratio: 1; background: var(--dial) center / contain no-repeat; border-radius: 50%; contain: layout; }
+/* One dashboard, centred between the pedals. */
+.hud-dash { --dial-size: clamp(76px, min(25cqh, 14cqw), 136px); position: absolute; left: 50%; bottom: calc(6px + var(--safe-b)); translate: -50% 0; display: flex; align-items: center; gap: clamp(6px, 1.6cqw, 16px); }
+.dial { position: relative; width: var(--dial-size); aspect-ratio: 1; background: var(--dial) center / contain no-repeat; border-radius: 50%; contain: layout; }
 .dial svg { display: block; width: 100%; overflow: visible; }
 .dial path { stroke: var(--white); stroke-width: 1.7; fill: none; }
 .dial .red { stroke: #ff5136; stroke-width: 3; }
@@ -73,7 +74,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .dial .needle path { fill: #ff5a2e; stroke: #ff5a2e; stroke-width: .6; }
 .dial circle { fill: #2b2d30; stroke: #8d8f8c; }
 .low .pump { stroke: #ffb52e; animation: warn .45s infinite alternate; }
-.next-can { position: absolute; top: 100%; left: 50%; translate: -50% 2px; white-space: nowrap; font-size: 18px; font-weight: 700; color: #ffc857; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+.next-can { position: absolute; bottom: 100%; left: 50%; translate: -50% -2px; white-space: nowrap; font-size: 18px; font-weight: 700; color: #ffc857; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
 @keyframes warn { to { stroke: #ff3a1e; } }
 .bonuses { position: absolute; top: 25%; left: 0; right: 0; display: grid; justify-items: center; gap: 2px; }
 .bonus { font-size: clamp(25px, 7cqh, 40px); font-weight: 700; line-height: 1.05; text-shadow: 0 1px 2px #000, 0 2px 12px #000c; animation: bonus 1.7s both; }
@@ -226,9 +227,6 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
   .bay:not(.scenic)::before { bottom: 39%; width: min(94%, 35cqh); }
   .card { max-height: 60cqh; }
   .stats div { grid-template-columns: 4.6em 1fr; }
-  .hud-dials { left: calc(12px + var(--safe-l)); top: calc(96px + var(--safe-t)); }
-  .hud-distance span { margin-top: 3px; }
-  .odometer { --h: 34px; }
   .buttons .big { padding: 0 18px; font-size: 21px; }
   .form dt { width: 5.6em; flex: none; }
   .stamp { bottom: auto; top: 10px; right: 12px; font-size: 22px; }
@@ -248,6 +246,17 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .debug input[type=range] { grid-column: 1 / -1; width: 100%; touch-action: pan-x pan-y; }
 .debug output { text-align: right; }
 
+/* Smaller dials and pedals, so the dashboard still fits between them. */
+@container (max-width: 780px) and (min-height: 420px) {
+  .hud-dash { --dial-size: clamp(76px, 13cqw, 100px); gap: 6px; }
+  .odometer { --h: 34px; }
+  .pedal { height: clamp(106px, min(31cqh, 22cqw), 168px); }
+}
+/* Tall and too narrow even for that: it sits just above the pedals. */
+@container (max-width: 560px) and (max-aspect-ratio: 4/5) {
+  .hud-dash { bottom: calc(14px + clamp(106px, 20cqh, 168px) + var(--safe-b)); }
+  .pedal { height: clamp(106px, 20cqh, 168px); }
+}
 @media (prefers-reduced-motion: reduce) { .pedal.nudge:not(.down), .low .pump, .board, .report, .stamp { animation: none; } }
 .loading { position: absolute; inset: 0; z-index: 8; pointer-events: auto; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: linear-gradient(#0b0c0e99, #0b0c0ecc), var(--view, none) center / cover no-repeat var(--ink); font-size: 21px; text-shadow: 0 1px 3px #000; }
 .loading h2 { margin: 0; font-size: clamp(34px, 11cqh, 64px); line-height: 1; }

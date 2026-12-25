@@ -1,18 +1,18 @@
 import { Circle, Polygon, Vec2, WheelJoint, type Body, type World } from 'planck';
 import type { Tuning } from '../config/tuning';
+import { Crumple } from './Crumple';
 import { Driver } from './Driver';
 import { GROUND, LOOSE } from './TerrainBodies';
+import { Parts, SCRAP } from './Parts';
 import { TrackedBody } from './TrackedBody';
 
 export interface Controls { gas: boolean; brake: boolean }
 
 const CAR_GROUP = -1;
 export const CAR = 'car';
-/** A roof on the road. It hurts nobody. */
-const ROOF = 'roof';
 const polygon = (points: readonly number[][]) => new Polygon(points.map(([a, b]) => new Vec2(a!, b!)));
 
-interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean }
+interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean; bottomed: boolean }
 
 /** Corners run anticlockwise, so inside is left of every edge. */
 function nearPolygon(p: Vec2, corners: readonly Vec2[], r: number): boolean {
@@ -34,12 +34,21 @@ export class Car {
   readonly driver: Driver;
   /** Seconds since both wheels last touched nothing; 0 while on the ground. */
   airTime = 0;
-  /** Whether a roof covers the driver's head, and whether it has been landed on. */
-  roof: 'none' | 'on' | 'bent' = 'none';
+  /** Whether a roof covers the driver's head. */
+  roof = false;
+  /** The roof has met the road. */
+  roofHit = false;
   /** The roof, once it has left. Its middle is where the chassis middle was. */
   lostRoof: TrackedBody | null = null;
-  /** Lying on the roof right now. */
-  onRoof = false;
+  readonly parts: Parts;
+  readonly bodywork: Crumple;
+  /** The hardest knock since whoever draws the car last set this to 0, in m/s, and where. */
+  shock = 0;
+  shockAt = new Vec2();
+  private readonly knocks: Array<{ x: number; y: number; nx: number; ny: number; speed: number }> = [];
+  private readonly lastVelocity = new Vec2();
+  /** How far the springs settle under the car's own weight. */
+  private readonly droop: number;
   private throttle = 0;
 
   constructor(private readonly world: World, private readonly t: Tuning, x: number, y: number) {
@@ -49,23 +58,29 @@ export class Car {
       density: 1, filterGroupIndex: CAR_GROUP,
     });
     this.chassis = new TrackedBody(body);
+    this.droop = Car.droop(t);
+    this.bodywork = new Crumple(t.body);
+    this.parts = new Parts(world, body, t, CAR_GROUP);
     this.rear = this.makeWheel(world, t.wheels.rearX);
     this.front = this.makeWheel(world, t.wheels.frontX);
     this.applyTuning();
     this.driver = new Driver(world, body, t, CAR_GROUP);
-    if (t.chassis.open.length) this.roof = 'on';
+    if (t.chassis.open.length) this.roof = true;
   }
+
+  /** Soft springs sink, so the wheels are hung this much lower and the car ends up where it is drawn. */
+  static droop(t: Tuning): number { return t.world.gravity / (2 * Math.PI * t.suspension.frequency) ** 2; }
 
   private makeWheel(world: World, x: number): Wheel {
     const w = this.t.wheels;
     const chassis = this.chassis.body;
-    const pos = chassis.getWorldPoint(new Vec2(x, w.y));
+    const pos = chassis.getWorldPoint(new Vec2(x, w.y - this.droop));
     const body = world.createBody({ type: 'dynamic', position: pos, bullet: true, userData: CAR });
     body.createFixture({
       shape: new Circle(w.radius), density: w.mass / (Math.PI * w.radius ** 2), filterGroupIndex: CAR_GROUP,
     });
     const joint = world.createJoint(new WheelJoint({ enableMotor: true }, chassis, body, pos, new Vec2(0, 1)))!;
-    return { tracked: new TrackedBody(body), joint, share: 0, grounded: false };
+    return { tracked: new TrackedBody(body), joint, share: 0, grounded: false, bottomed: false };
   }
 
   /** Pushes live-editable values into the physics bodies. */
@@ -122,24 +137,54 @@ export class Car {
     this.tilt(controls, enginePower);
     this.stiffenAtLimit();
     this.driver.step();
-    if (this.roof !== 'none') this.checkRoof();
+    this.suffer(dt);
   }
 
-  /** Landing on the roof only bends it. Back on the wheels, it falls off. */
-  private checkRoof(): void {
-    const r = this.t.roof, upright = Math.cos(this.angle);
-    this.onRoof = upright < r.bendsBelow && touchesGround(this.chassis.body);
-    if (this.onRoof) this.roof = 'bent';
-    else if (this.roof === 'bent' && upright > r.dropsAbove && (this.rear.grounded || this.front.grounded)) this.dropRoof();
+  /** The run is over: whatever is still attached comes off. */
+  wreck(): void {
+    if (this.roof) this.dropRoof();
+    this.parts.burst();
+  }
+
+  /** Called for every contact on the bodywork: `speed` is how hard, in m/s. Takes effect at the next step. */
+  knocked(at: { x: number; y: number }, normal: { x: number; y: number }, speed: number, road: boolean): void {
+    const p = this.chassis.body.getLocalPoint(new Vec2(at.x, at.y));
+    if (road && this.roof && p.y > this.t.roof.from) this.roofHit = true;
+    if (speed < Math.min(this.t.damage.minHit, this.t.body.dentFrom)) return;
+    const n = this.chassis.body.getLocalVector(new Vec2(normal.x, normal.y)), inwards = n.x * p.x + n.y * p.y > 0 ? -1 : 1;
+    this.knocks.push({ x: p.x, y: p.y, nx: n.x * inwards, ny: n.y * inwards, speed });
+  }
+
+  /** Hands the knocks since the last step to the parts. */
+  private suffer(dt: number): void {
+    let bent = false;
+    for (const k of this.knocks) {
+      this.parts.hit(k.x, k.y, k.speed);
+      if (this.bodywork.hit(k.x, k.y, k.nx, k.ny, k.speed)) bent = true;
+      if (k.speed > this.shock) { this.shock = k.speed; this.shockAt = this.chassis.body.getWorldPoint(new Vec2(k.x, k.y)); }
+    }
+    this.knocks.length = 0;
+    if (bent) this.reshape();
+    const v = this.velocity, a = this.chassis.body.getLocalVector(new Vec2((v.x - this.lastVelocity.x) / dt, (v.y - this.lastVelocity.y) / dt));
+    this.lastVelocity.set(v.x, v.y);
+    this.bodywork.step(dt, a.x, a.y);
+    this.parts.step(dt);
+  }
+
+  /** Gives the chassis the shape it has been beaten into. */
+  private reshape(): void {
+    const { outline, open } = this.t.chassis, body = this.chassis.body, p = { x: 0, y: 0 };
+    const corners = (this.roof || !open.length ? outline : open).map(([x, y]) => { this.bodywork.dented(x!, y!, p); return [p.x, p.y]; });
+    body.destroyFixture(body.getFixtureList()!);
+    body.createFixture({ shape: polygon(corners), density: 1, filterGroupIndex: CAR_GROUP });
+    this.applyTuning(); // A new shape resets the mass.
   }
 
   private dropRoof(): void {
     const { chassis: c, roof: r } = this.t, old = this.chassis.body;
-    this.roof = 'none';
-    old.destroyFixture(old.getFixtureList()!);
-    old.createFixture({ shape: polygon(c.open), density: 1, filterGroupIndex: CAR_GROUP });
-    this.applyTuning(); // A new shape resets the mass.
-    const body = this.world.createBody({ type: 'dynamic', position: old.getPosition(), angle: old.getAngle(), userData: ROOF });
+    this.roof = false;
+    this.reshape();
+    const body = this.world.createBody({ type: 'dynamic', position: old.getPosition(), angle: old.getAngle(), userData: SCRAP });
     // What the two outlines do not share: the cabin.
     const top = c.outline.filter(([, y]) => y! > 0.4), low = 0.25, high = Math.max(...top.map(([, y]) => y!));
     const left = Math.min(...top.map(([x]) => x!)), right = Math.max(...top.map(([x]) => x!));
@@ -199,14 +244,17 @@ export class Car {
     // Fade out near the spin limit; full strength when countering a spin.
     const room = Math.min(1, Math.max(0, 1 - (dir * body.getAngularVelocity()) / a.maxSpin) * 2);
     const against = this.airborne ? Math.min(1, Math.max(0, (-dir * body.getAngularVelocity()) / a.maxSpin)) : 0;
-    const boost = (1 + (a.counterSpinBoost - 1) * against) * (this.onRoof ? this.t.roof.rockBoost : 1);
+    const boost = (1 + (a.counterSpinBoost - 1) * against);
     body.applyTorque(dir * a.tiltTorque * blend * room * boost, true);
   }
 
   private stiffenAtLimit(): void {
     const s = this.t.suspension;
     for (const w of this.wheels) {
-      const squash = Math.max(0, w.joint.getJointTranslation()) / s.travel;
+      const squash = Math.max(0, w.joint.getJointTranslation() - this.droop) / s.travel;
+      // A landing that uses up the springs is felt by everything bolted on nearby.
+      if (squash > this.t.damage.landingFrom && !w.bottomed) this.knocks.push({ x: w === this.rear ? this.t.wheels.rearX : this.t.wheels.frontX, y: 0.2, nx: 0, ny: 0, speed: w.joint.getJointSpeed() * this.t.damage.landing });
+      w.bottomed = squash > this.t.damage.landingFrom * 0.7;
       w.joint.setSpringFrequencyHz(s.frequency * Math.sqrt(1 + s.bumpStop * squash * squash));
     }
   }

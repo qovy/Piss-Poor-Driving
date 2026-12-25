@@ -8,6 +8,7 @@ import { bendArm, grip, shoulder } from './arms';
 import { CAR_LOOKS, type CarLook } from './cars';
 import { hatPicture } from './driverLook';
 import { drawEffects } from './effects';
+import { SoftPicture, type Bendy } from './SoftPicture';
 import { ART_SCALE, px } from './units';
 
 const SHADOW_HEIGHT = 6;
@@ -16,7 +17,11 @@ interface Arm { upper: Phaser.GameObjects.Image; fore: Phaser.GameObjects.Image 
 
 /** Cached pictures of the car, driver and shadow that only move, turn and swap. */
 export class CarView {
-  private readonly parts: Array<{ body: TrackedBody; art: Phaser.GameObjects.Image }> = [];
+  private readonly parts: Array<{ body: TrackedBody; art: Bendy }> = [];
+  /** Pictures that follow the dents. */
+  private readonly soft: SoftPicture[] = [];
+  /** Bumpers and such, where they sit on the car. */
+  private readonly bits: Phaser.GameObjects.Image[];
   private readonly pose: Pose = { x: 0, y: 0, angle: 0 };
   private readonly arms: Arm[];
   private readonly head: Phaser.GameObjects.Image;
@@ -25,14 +30,14 @@ export class CarView {
   private readonly look: CarLook;
   private ragdoll = false;
   /** Both halves of the roof while it is still on the car. */
-  private roof: Array<{ body: TrackedBody; art: Phaser.GameObjects.Image }> = [];
+  private roof: Array<{ body: TrackedBody; art: Bendy }> = [];
 
   constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly wears: Look, private readonly groundAt: (x: number) => number) {
     const look = this.look = CAR_LOOKS[id];
     drawEffects(scene);
     const d = car.driver;
     this.shadow = this.image('shadow', 6);
-    this.part(car.chassis, `${id}-back`, 8);
+    this.bodywork(`${id}-back`, 8);
     this.arms = [this.arm(8.5), this.arm(10.5)];
     this.part(d.torso, 'driver-torso', 9);
     const headScale = t.driver.headRadius / 0.24;
@@ -43,16 +48,23 @@ export class CarView {
     const wheelDepth = look.outerWheels ? 11.2 : 10.8;
     this.part(car.rear.tracked, `${id}-rear`, wheelDepth).setScale(wheelScale / ART_SCALE);
     this.part(car.front.tracked, `${id}-front`, wheelDepth).setScale(wheelScale / ART_SCALE);
-    this.part(car.chassis, `${id}-body`, 11);
+    this.bodywork(`${id}-body`, 11);
+    this.bits = car.parts.all.map((p) => this.image(`${id}-part-${p.spec.name}`, 11.05));
     if (look.roof) {
       const from = this.parts.length;
-      this.part(car.chassis, `${id}-roof-back`, 8.2); this.part(car.chassis, `${id}-roof`, 10.95);
+      this.bodywork(`${id}-roof-back`, 8.2); this.bodywork(`${id}-roof`, 10.95);
       this.roof = this.parts.slice(from);
     }
   }
 
   private image(key: string, depth: number): Phaser.GameObjects.Image {
     return this.scene.add.image(0, 0, key).setScale(1 / ART_SCALE).setDepth(depth);
+  }
+
+  private bodywork(key: string, depth: number): void {
+    const s = new SoftPicture(this.scene, key, depth, this.car.bodywork);
+    this.soft.push(s);
+    this.parts.push({ body: this.car.chassis, art: s.art });
   }
 
   private part(body: TrackedBody, key: string, depth: number): Phaser.GameObjects.Image {
@@ -72,10 +84,16 @@ export class CarView {
       this.roof.forEach((p, i) => { p.body = car.lostRoof!; p.art.setDepth(11.4 + i * 0.1); });
       this.roof = [];
     }
+    for (const s of this.soft) s.update();
     for (const { body, art } of this.parts) {
       const p = body.pose(alpha, pose);
       art.setPosition(px(p.x), px(-p.y)).setRotation(-p.angle);
     }
+    this.bits.forEach((art, i) => {
+      const { tracked, spec } = car.parts.all[i]!;
+      const p = (tracked ?? car.chassis).pose(alpha, pose), at = tracked ? p : local(p, ...this.seat(spec.x, spec.y));
+      art.setPosition(px(at.x), px(-at.y)).setRotation(-p.angle);
+    });
     const face = car.driver.limp || car.airTime > 0.45 ? 'driver-head-panic' : 'driver-head';
     if (this.head.texture.key !== face) this.head.setTexture(face);
     if (!this.ragdoll) this.holdWheel(alpha);
@@ -87,6 +105,12 @@ export class CarView {
     const lift = Math.min(1, Math.max(0, (c.y - g - this.t.wheels.radius + this.t.wheels.y) / SHADOW_HEIGHT));
     this.shadow.setPosition(px(c.x), px(-g + 0.02)).setRotation(-slope)
       .setScale((this.look.shadow * (1 - lift * 0.6)) / ART_SCALE, (1 - lift * 0.4) / ART_SCALE).setAlpha(0.85 * (1 - lift) ** 1.4);
+  }
+
+  /** Where the bodywork has carried a point on the car. */
+  private seat(x: number, y: number): [number, number] {
+    const p = this.car.bodywork.wobbled(this.car.bodywork.dented(x, y, { x: 0, y: 0 }));
+    return [p.x, p.y];
   }
 
   /** Bends both arms so the hands stay on the steering wheel. */
@@ -119,6 +143,7 @@ export class CarView {
 
   destroy(): void {
     for (const p of this.parts) p.art.destroy();
+    for (const b of this.bits) b.destroy();
     for (const a of this.arms) { a.upper.destroy(); a.fore.destroy(); }
     this.shadow.destroy();
   }

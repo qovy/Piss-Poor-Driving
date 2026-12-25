@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { Look } from '../config/looks';
-import type { CarId, MapId } from '../config/tuning';
+import { PARTS, type CarId, type MapId } from '../config/tuning';
 import { HAZARD_KINDS } from '../terrain/hazards';
 import { CAR_LOOKS } from './cars';
 import { picturesOf } from './driverLook';
@@ -34,7 +34,7 @@ const ofMap = (id: MapId) => {
 };
 
 export function picturesFor(car: CarId, map: MapId, look: Look): string[] {
-  return [...new Set([...ALWAYS, ...picturesOf(look), ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...(CAR_LOOKS[car].roof ? [`${car}-roof-back`, `${car}-roof`] : []), ...ofMap(map)])];
+  return [...new Set([...ALWAYS, ...picturesOf(look), ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...(CAR_LOOKS[car].roof ? [`${car}-roof-back`, `${car}-roof`] : []), ...PARTS[car]!.map((p) => `${car}-part-${p.name}`), ...ofMap(map)])];
 }
 
 /** Loads whatever is missing. Rejects if any picture cannot be fetched. */

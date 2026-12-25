@@ -5,6 +5,7 @@ import { applyLoadout, buyUpgrade, chooseCar, chooseMap, currentUpgrades } from 
 import { Simulation } from '../game/Simulation';
 import { InputControls } from '../input/Controls';
 import { CarView } from '../render/CarView';
+import { DamageView } from '../render/DamageView';
 import { Dust } from '../render/Dust';
 import { FollowCamera } from '../render/FollowCamera';
 import { ForegroundView } from '../render/ForegroundView';
@@ -31,6 +32,9 @@ import { Pedals } from '../ui/Pedals';
 /** The tuning panel is for development and playtest builds: add ?debug to the address. */
 const SHOW_TUNING = import.meta.env.DEV || import.meta.env.VITE_PLAYTEST === '1' || new URLSearchParams(location.search).has('debug');
 
+/** People who asked for less motion get no camera shake. */
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const RESUME = 'piss-poor-driving.resume';
 /** Reloading for an update mid-game must land back on the road, not in the garage. */
 function leaveResume(): void { try { sessionStorage.setItem(RESUME, '1'); } catch { /* Storage is blocked: the garage it is. */ } }
@@ -44,6 +48,7 @@ export class DriveScene extends Phaser.Scene {
   private carView!: CarView;
   private foreground!: ForegroundView;
   private dust!: Dust;
+  private damage!: DamageView;
   private backdrop!: BackdropScene;
   private pickupView!: PickupView;
   private terrainView!: TerrainView;
@@ -165,6 +170,7 @@ export class DriveScene extends Phaser.Scene {
     this.sim.chunks.listen(this.terrainView);
     this.carView = new CarView(this, this.sim.car, this.tuned, car, { ...look }, groundAt);
     this.dust = new Dust(this, this.sim.car, this.tuned.wheels.radius, THEMES[theme].dust);
+    this.damage = new DamageView(this, this.sim.car, this.tuned);
     this.foreground = new ForegroundView(this, theme, seed, groundAt);
     this.pickupView = new PickupView(this, this.sim.pickups);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
@@ -190,6 +196,7 @@ export class DriveScene extends Phaser.Scene {
     this.pickupView.destroy();
     this.hazardView.destroy();
     this.dust.destroy();
+    this.damage.destroy();
     this.foreground.destroy();
     this.start(seed);
   }
@@ -204,11 +211,14 @@ export class DriveScene extends Phaser.Scene {
     this.hazardView.update(alpha);
     const watched = sim.state === 'crashed' ? sim.car.driver.torso : sim.car.chassis;
     const p = watched.pose(alpha, this.chassisPose);
+    if (!CALM) this.follow.jolt(sim.car.shock);
     this.follow.update(dt, {
       x: p.x, y: p.y, topSpeed: this.tuned.engine.topSpeed,
       speedX: sim.state === 'driving' ? sim.car.velocity.x : 0,
       groundAt: (x) => sim.terrain.surfaceAt(x),
     });
+    this.damage.update(dt, alpha);
+    sim.car.shock = 0;
     this.dust.update(dt, sim.state === 'driving' && (this.controls.gas || this.controls.brake));
     const cam = this.cameras.main;
     cam.preRender();
@@ -241,7 +251,6 @@ export class DriveScene extends Phaser.Scene {
     for (const e of this.sim.takeEvents()) {
       if (e.type === 'pickup') { this.save.addCoins(e.pickup.value); this.hud.picked(e.pickup.kind); }
       if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); }
-      if (e.type === 'roof') this.hud.bonus({ name: 'Convertible!', coins: 0 });
       if (e.type === 'end') { this.save.recordDistance(this.sim.distance); this.save.write(); }
     }
   }

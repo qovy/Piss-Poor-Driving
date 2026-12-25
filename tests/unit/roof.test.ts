@@ -16,69 +16,35 @@ function dropped(car: CarId, angle: number): Simulation {
   });
   return s;
 }
-/** Rocks the car by pressing whichever pedal pushes the way it is already going. */
-function run(s: Simulation, seconds: number, rock = false, until = () => false): GameEvent[] {
+function run(s: Simulation, seconds: number): GameEvent[] {
   const events: GameEvent[] = [];
-  for (let i = 0; i < seconds * 120 && s.state === 'driving' && !until(); i++) {
-    const forward = s.car.chassis.body.getAngularVelocity() >= 0;
-    s.step({ gas: rock && forward, brake: rock && !forward }); events.push(...s.takeEvents());
-  }
+  for (let i = 0; i < seconds * 120 && s.state === 'driving'; i++) { s.step({ gas: false, brake: false }); events.push(...s.takeEvents()); }
   return events;
 }
 
 describe('the roof', () => {
   it('belongs to the Tax Evader only', () => {
     expect(DEFAULT_TUNING.chassis.open).toEqual([]);
-    expect(dropped('banger', 0).car.roof).toBe('none');
-    expect(dropped('evader', 0).car.roof).toBe('on');
+    expect(dropped('banger', 0).car.roof).toBe(false);
+    expect(dropped('evader', 0).car.roof).toBe(true);
   });
 
-  it('stays on through an ordinary landing', () => {
+  it('stays on through ordinary driving', () => {
     const s = dropped('evader', 0);
     run(s, 3);
-    expect(s.car.roof).toBe('on');
-    expect(s.state).toBe('driving');
-  });
-
-  it('takes a landing that would wreck any other car', () => {
-    const open = dropped('roadster', Math.PI);
-    run(open, 1);
-    expect(open.state).toBe('crashed');
-    const s = dropped('evader', Math.PI);
-    run(s, 1);
-    expect(s.state).toBe('driving');
-    expect(s.car.roof).toBe('bent');
+    expect(s.car.roof).toBe(true);
     expect(s.car.lostRoof).toBeNull();
-  });
-
-  it('falls off once the car has rolled back onto its wheels, and the run goes on', () => {
-    const s = dropped('evader', Math.PI);
-    const events = run(s, 6, true, () => s.car.lostRoof !== null);
-    expect(events.map((e) => e.type)).toEqual(['roof']); // No flip bonus for lying down.
-    expect(s.car.roof).toBe('none');
-    run(s, 2);
     expect(s.state).toBe('driving');
-    expect(Math.cos(s.car.angle)).toBeGreaterThan(0.8);
-    expect(s.car.chassis.body.getMass()).toBeCloseTo(s.tuning.chassis.mass);
   });
 
-  it('saves the driver once: without it, the next landing upside down is the last', () => {
-    const s = dropped('evader', Math.PI);
-    run(s, 6, true, () => s.car.lostRoof !== null);
-    expect(s.car.lostRoof).not.toBeNull();
-    const c = s.car.position.clone();
-    s.car.forEachBody(({ body }) => {
-      const p = body.getPosition();
-      body.setTransform({ x: 2 * c.x - p.x, y: 2 * c.y - p.y + 1.6 }, body.getAngle() + Math.PI);
-      body.setLinearVelocity({ x: 0, y: 0 }); body.setAngularVelocity(0);
-    });
-    run(s, 2);
-    expect(s.state).toBe('crashed');
-  });
-
-  it('is not somewhere to lie forever', () => {
-    const s = dropped('evader', Math.PI);
-    run(s, 10);
-    expect(s.state).toBe('crashed');
+  it('comes off in the wreck, and landing on it is a wreck', () => {
+    for (const upsideDown of [Math.PI, Math.PI * 0.8, -Math.PI * 0.8]) {
+      const s = dropped('evader', upsideDown);
+      expect(run(s, 4).map((e) => e.type)).toEqual(['end']);
+      expect(s.state).toBe('crashed');
+      expect(s.car.roof).toBe(false);
+      expect(s.car.lostRoof).not.toBeNull();
+      expect(s.car.chassis.body.getMass()).toBeCloseTo(s.tuning.chassis.mass);
+    }
   });
 });

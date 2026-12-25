@@ -2,7 +2,7 @@ import { Vec2, World } from 'planck';
 import type { Tuning } from '../config/tuning';
 import { Car, type Controls } from '../physics/Car';
 import { HEAD } from '../physics/Driver';
-import { GROUND, TerrainBodies } from '../physics/TerrainBodies';
+import { GROUND, LOOSE, TerrainBodies } from '../physics/TerrainBodies';
 import { Fuel } from './Fuel';
 import { Pickups, type Pickup } from './Pickups';
 import { Hazards } from '../physics/Hazards';
@@ -14,7 +14,7 @@ import { TerrainGenerator } from '../terrain/TerrainGenerator';
 export type RunState = 'driving' | 'crashed' | 'stopped';
 
 /** Things the drawing and UI code may want to react to. */
-export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'roof' } | { type: 'end'; state: RunState };
+export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'end'; state: RunState };
 
 const NO_INPUT: Controls = { gas: false, brake: false };
 const PARKED: Controls = { gas: false, brake: true };
@@ -53,14 +53,23 @@ export class Simulation {
     this.chunks.listen(this.hazards);
     this.chunks.update(0);
     const w = tuning.wheels;
-    this.car = new Car(this.world, tuning, 0, w.radius - w.y + 0.02);
+    this.car = new Car(this.world, tuning, 0, w.radius - w.y + Car.droop(tuning) + 0.02);
     this.fuel = new Fuel(tuning.fuel);
     this.stunts = new Stunts(tuning.stunts);
     this.pickups = new Pickups(this.terrain, tuning);
     this.world.on('begin-contact', (c) => {
       const a = c.getFixtureA().getBody().getUserData();
       const b = c.getFixtureB().getBody().getUserData();
-      if ((a === HEAD && b === GROUND) || (b === HEAD && a === GROUND)) this.headHit ||= this.car.roof === 'none';
+      if ((a === HEAD && b === GROUND) || (b === HEAD && a === GROUND)) this.headHit ||= !this.car.roof;
+    });
+    this.world.on('post-solve', (c, impulse) => {
+      const chassis = this.car.chassis.body, a = c.getFixtureA().getBody(), b = c.getFixtureB().getBody();
+      const other = a === chassis ? b : b === chassis ? a : null;
+      const what = other?.getUserData();
+      if (what !== GROUND && what !== LOOSE) return;
+      const touch = c.getWorldManifold(null), at = touch?.points[0];
+      // A crate landing on the roof is not the road.
+      if (at) this.car.knocked(at, touch.normal, Math.max(...impulse.normalImpulses) / chassis.getMass(), what === GROUND);
     });
   }
 
@@ -85,19 +94,20 @@ export class Simulation {
     const { velocityIterations, positionIterations } = this.tuning.world;
     this.car.forEachBody((b) => b.remember());
     this.car.lostRoof?.remember();
+    this.car.parts.remember();
     this.hazards.step(this.dt, this.car);
     const driving = this.state === 'driving';
     if (driving) this.fuel.drain(this.dt, controls.gas, controls.brake);
     // An empty car rocking in a valley parks itself instead of rocking forever.
     const parked = this.fuel.empty && this.time - this.progressAt > this.tuning.fuel.giveUpTime && !this.car.airborne;
-    const roofed = this.car.roof !== 'none';
     this.car.step(this.dt, !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0);
-    if (roofed && this.car.roof === 'none') this.events.push({ type: 'roof' });
     this.world.step(this.dt, velocityIterations, positionIterations);
     this.time += this.dt;
+    this.headHit ||= this.car.roofHit;
     if (driving && !this.headHit) this.play();
     if (driving && this.headHit) {
       this.end('crashed');
+      this.car.wreck();
       this.car.driver.goLimp();
       this.crashTime = this.time;
     }
@@ -114,13 +124,12 @@ export class Simulation {
       else this.coins += pickup.value;
       this.events.push({ type: 'pickup', pickup });
     }
-    if (this.car.onRoof) this.stunts.spoil(); // Rolling about on the roof is not a stunt.
     for (const stunt of this.stunts.step(this.dt, this.car.airborne, this.car.chassis.body.getAngularVelocity())) {
       this.coins += stunt.coins;
       this.events.push({ type: 'stunt', stunt });
     }
     const { speed, time } = this.tuning.stranded;
-    const helpless = this.car.airborne && Math.cos(this.car.angle) < 0.5 && this.car.velocity.length() < speed;
+    const helpless = Math.cos(this.car.angle) < 0.5 && this.car.velocity.length() < speed;
     this.strandedFor = helpless ? this.strandedFor + this.dt : 0;
     if (this.strandedFor > time) this.headHit = true;
     const { stopSpeed, stopTime } = this.tuning.fuel;

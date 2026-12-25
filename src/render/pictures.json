@@ -19,6 +19,18 @@
 "w": 272,
 "h": 289
 },
+"banger-part-case": {
+"w": 60,
+"h": 41
+},
+"banger-part-front": {
+"w": 35,
+"h": 31
+},
+"banger-part-rear": {
+"w": 44,
+"h": 31
+},
 "banger-rear": {
 "w": 104,
 "h": 104
@@ -46,6 +58,18 @@
 "bathtub-gas": {
 "w": 272,
 "h": 289
+},
+"bathtub-part-lamp": {
+"w": 31,
+"h": 25
+},
+"bathtub-part-shower": {
+"w": 53,
+"h": 129
+},
+"bathtub-part-tap": {
+"w": 41,
+"h": 51
 },
 "bathtub-rear": {
 "w": 150,
@@ -423,6 +447,18 @@
 "w": 272,
 "h": 289
 },
+"evader-part-front": {
+"w": 49,
+"h": 61
+},
+"evader-part-rear": {
+"w": 50,
+"h": 65
+},
+"evader-part-wing": {
+"w": 43,
+"h": 61
+},
 "evader-rear": {
 "w": 88,
 "h": 88
@@ -611,6 +647,18 @@
 "w": 272,
 "h": 289
 },
+"icecream-part-cone": {
+"w": 67,
+"h": 116
+},
+"icecream-part-front": {
+"w": 33,
+"h": 31
+},
+"icecream-part-rear": {
+"w": 29,
+"h": 31
+},
 "icecream-rear": {
 "w": 102,
 "h": 102
@@ -761,6 +809,18 @@
 "w": 272,
 "h": 289
 },
+"roadster-part-bag": {
+"w": 77,
+"h": 104
+},
+"roadster-part-front": {
+"w": 49,
+"h": 61
+},
+"roadster-part-rear": {
+"w": 41,
+"h": 64
+},
 "roadster-rear": {
 "w": 98,
 "h": 98
@@ -820,6 +880,18 @@
 "shark-gas": {
 "w": 272,
 "h": 289
+},
+"shark-part-fin": {
+"w": 70,
+"h": 72
+},
+"shark-part-front": {
+"w": 56,
+"h": 62
+},
+"shark-part-spoiler": {
+"w": 37,
+"h": 34
 },
 "shark-rear": {
 "w": 98,
@@ -1000,6 +1072,18 @@
 "trolley-gas": {
 "w": 272,
 "h": 289
+},
+"trolley-part-flag": {
+"w": 60,
+"h": 108
+},
+"trolley-part-nozzle": {
+"w": 66,
+"h": 22
+},
+"trolley-part-torch": {
+"w": 43,
+"h": 20
 },
 "trolley-rear": {
 "w": 76,

@@ -4,13 +4,13 @@ import { Simulation } from '../../src/game/Simulation';
 
 it('a car lying helpless on its back is wrecked, not left until the fuel runs out', () => {
   let found = 0;
-  // This road's second seesaw throws a floored car onto its back for some starting moments.
-  for (let wait = 76; wait < 96; wait += 2) {
+  // Roads and starting moments that throw a floored car onto its back, side or tail.
+  for (const [seed, wait] of [[3, 60], [24, 96], [94, 60], [120, 72], [122, 84]] as const) {
     const t = cloneTuning();
     t.fuel.capacity = 1e4;
     // Weaker air control than the game has now, because that is what lands it just so.
     Object.assign(t.air, { tiltTorque: 340, groundTiltShare: 0.5, maxSpin: 3.8, restDamping: 1.1, blendTime: 0.25 });
-    const s = new Simulation(t, 3);
+    const s = new Simulation(t, seed);
     for (let i = 0; i < wait; i++) s.step({ gas: false, brake: false });
     let still = 0, worst = 0;
     while (s.state === 'driving' && s.time < 60) {

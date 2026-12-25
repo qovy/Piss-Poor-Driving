@@ -1,5 +1,5 @@
 """The cars. Usage: python art/cars.py [banger trolley bathtub icecream roadster shark evader]"""
-import sys
+import fcntl, json, sys
 from kit import *
 
 SIDE = -0.62  # The near side of the car, where its wheels are.
@@ -28,17 +28,51 @@ def steel_rim(colour, holes=8, cap='#c9ccd0'):
         solid('dark', disc((0, h * 0.3, 0), r * 0.99, 0.01, 0.004), (-r, 0, -r), (r, h, r), plain('dark', '#0c0b0c', 0.9), 0.008)
     return make
 
-def layers(name, w, h, split, arches=()):
+HERE = os.path.dirname(os.path.abspath(__file__)); PARTS = os.path.join(HERE, '..', 'src', 'config', 'parts.json')
+def split_off(part, names, region):
+    """Moves faces of the named objects (None = all of them) inside a region of x, y, z into objects of their own."""
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith(('part-', 'bare', 'top-'))]:
+        if names and o.name.split('.')[0] not in names: continue
+        if not region: o.name = f'part-{part}-{o.name}'; continue
+        me = o.data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3)
+        k = len(me.polygons[0].vertices); f = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', f); f = f.reshape(-1, k); m = np.empty(len(f), np.int32); me.polygons.foreach_get('material_index', m)
+        inside = region(*v[f].mean(1).T)
+        if not inside.any(): continue
+        mats = list(me.materials); was = o.name; bpy.data.objects.remove(o)
+        for name, keep in ((f'part-{part}-{was}', inside), (was, ~inside)):
+            if keep.any(): used, g = np.unique(f[keep], return_inverse=True); mesh(name, v[used], g.reshape(-1, k), mats, smooth=True, pick=m[keep])
+def bare(x0, x1, z0, z1, half=.33):
+    """What is behind a bumper: a beam, a radiator, regret."""
+    m, l, d = (x0 + x1) / 2, abs(x1 - x0) / 2, 1 if x1 > x0 else -1; q = (z0 + z1) / 2; t = (z1 - z0) / 2; lo, hi = min(x0, x1) - .04, max(x0, x1) + .04
+    solid('bare', box((m - d * l * .3, 0, q), (l * .7, half, t), .02), (lo, -half - .02, z0 - .02), (hi, half + .02, z1 + .02), matt('#111112'), .008)
+    solid('bare', join(rod((m + d * l * .4, -half - .02, q), (m + d * l * .4, half + .02, q), min(.04, t * .4)), *[rod((m - d * l, s_ * half * .8, q), (m + d * l * .4, s_ * half * .8, q), .028) for s_ in (-1, 1)]), (lo, -half - .12, z0 - .06), (hi, half + .12, z1 + .06), steel('#6f6a63'), .007)
+    solid('bare', join(*[box((m - d * l * .3, -half - .012, z), (l * .62, .008, .006), .002) for z in np.arange(z0 + .03, z1 - .01, .028)]), (lo, -half - .04, z0), (hi, -half + .02, z1), steel('#4b4a48'), .004)
+def layers(name, w, h, split, arches=(), parts={}):
     """Splits a car at the driver's seat, so the driver can sit between the two pictures.
     Arches (x, z, radius) are cleared in the front picture, so the wheels show through."""
-    def clear(img):
+    def clear(img, x0=0, z0=0):
         a = np.array(img).astype(float); H, W = a.shape[:2]
-        x = (np.arange(W) + .5 - W / 2) / DENSITY; z = (H / 2 - np.arange(H) - .5) / DENSITY
+        x = x0 + (np.arange(W) + .5 - W / 2) / DENSITY; z = z0 + (H / 2 - np.arange(H) - .5) / DENSITY
+        a[..., 3][a[..., 3] < 10] = 0  # Specks.
         for cx, cz, r in arches:
             d = np.hypot(x[None] - cx, z[:, None] - cz); a[..., 3] *= np.clip((d - r) * DENSITY + .5, 0, 1)
         return Image.fromarray(a.astype(np.uint8))
+    for part, picks in parts.items():
+        for names, region in picks: split_off(part, names, region)
+    drawn = [o for o in bpy.data.objects if o.type in ('MESH', 'FONT', 'CURVE') and not o.name.startswith('top-')]; of = lambda o, part: o.name.startswith(f'part-{part}-')
+    for o in drawn: o.hide_render = o.name.startswith('part-')
     shoot(f'{name}-back', w, h, (0, SIDE, 0), clip=(split, 60))
     shoot(f'{name}-body', w, h, (0, SIDE, 0), clip=(-59, split), post=clear)
+    # Each part alone, minus whatever the car hides of it, so it fits back on exactly.
+    where = {}
+    for part in parts:
+        v = np.concatenate([np.array([o.matrix_world @ q.co for q in o.data.vertices]) for o in drawn if of(o, part)]); up = v[:, 2] * math.cos(PITCH) + (v[:, 1] - SIDE) * math.sin(PITCH)
+        x, y = [round(float(a.min() + a.max()) / 2, 2) for a in (v[:, 0], up)]; pw, ph = [round(float(a.max() - a.min()) + .05, 2) for a in (v[:, 0], up)]
+        for o in drawn: o.hide_render = o.name.startswith('part-') and not of(o, part); o.is_holdout = not of(o, part)
+        shoot(f'{name}-part-{part}', pw, ph, (x, SIDE, y / math.cos(PITCH)), post=lambda i: clear(i, x, y)); where[part] = [x, y, pw, ph]
+    for o in drawn: o.is_holdout = False
+    with open(PARTS, 'r+') as f:  # Several cars may be rendering at once.
+        fcntl.flock(f, fcntl.LOCK_EX); known = json.load(f); known[name] = where; f.seek(0); f.truncate(); json.dump(dict(sorted(known.items())), f, indent=1); f.write('\n')
 
 def lamp(x, z, r, y=SIDE + 0.02, colour='#fff2cf', aim=(0.12, 0)):
     solid('lampring', ring((x, y, z), r, 0.016), (x - r - .03, y - .05, z - r - .03), (x + r + .03, y + .05, z + r + .03), chrome(), 0.004)
@@ -106,7 +140,7 @@ def banger():
     solid('trim', join(rod((-.52, -.612, .24), (-1.38, -.585, .24), .01), rod((.32, -.612, .24), (1.1, -.6, .235), .01), *[rod((.44 + i * .07, -.612, .12), (.44 + i * .07, -.612, .19), .011) for i in range(4)]), (-1.45, -.64, .08), (1.2, -.55, .27), chrome(), .005)
     solid('grille', join(*[rod((1.5 - .012 * i, -.36, .07 - i * .055), (1.5 - .012 * i + .03, .36, .07 - i * .055), .013) for i in range(4)]), (1.4, -.4, -.14), (1.62, .4, .12), chrome(), .005)
     solid('fog', ball((1.5, -.64, -.06), (.05, .05, .055)), (1.43, -.71, -.13), (1.57, -.57, .01), glow('#ffd36a', .8), .004)
-    layers('banger', 3.8, 2.4, -.25, [(*W, .492), (*F, .492)])
+    layers('banger', 3.8, 2.4, -.25, [(*W, .492), (*F, .492)], {'front': [({'bump', 'fog'}, None)], 'rear': [({'bump2'}, None)], 'case': [({'case', 'straps'}, None)]})
     wheel('banger-rear', .43, .1, steel_rim('#a3281d', 8), 1.04)
     wheel('banger-front', .43, .1, steel_rim('#d5cdbb', 10), 1.04, wall=('#b9b09c', .75, .07))
 
@@ -152,7 +186,7 @@ def trolley():
     solid('torch', join(rod((.95, -.42, .56), (1.14, -.42, .56), .042), rod((1.14, -.42, .56), (1.23, -.42, .56), .045, .07)), (.88, -.52, .46), (1.28, -.32, .66), plain('torch', '#17305c', .35), .005); solid('beam', disc((1.235, -.42, .56), .06, .008, .003, 0), (1.21, -.5, .48), (1.26, -.34, .64), glow('#fff2c0', 2), .004)
     solid('tape', join(*[ring((x, -.42, .545), .05, .012, axis=0) for x in (.99, 1.07)]), (.94, -.5, .46), (1.12, -.34, .62), plain('tape', '#9da0a2', .4, .35), .004)
     c = (.28, -.12, .44); solid('steer', join(turn(join(ring(c, .14, .016, axis=0), rod((c[0], c[1] - .14, c[2]), (c[0], c[1] + .14, c[2]), .011)), -.45, about=c), rod(c, (.5, -.12, .2), .018)), (.05, -.32, .15), (.55, .08, .66), plain('grip', '#1a1a1c', .4), .005)
-    layers('trolley', 3.4, 3.0, -.2)
+    layers('trolley', 3.4, 3.0, -.2, (), {'torch': [({'torch', 'beam', 'tape'}, None)], 'flag': [({'pole', 'flag'}, None)], 'nozzle': [({'nozzle'}, None)]})
     def castor(r, h):
         solid('hub', cut(disc((0, 0, 0), r, h * .7, .01), *[disc((r * .6 * math.cos(a), 0, r * .6 * math.sin(a)), r * .2, 1, .004) for a in np.arange(5) * 1.2566]), (-r, -h, -r), (r, h, r), paint('yellow', '#c9571a', .2, .4, -.2), .004)
         solid('nut', ball((0, -h * .75, 0), (.035, .02, .035)), (-.05, -h * 1.2, -.05), (.05, 0, .05), chrome(), .003)
@@ -196,7 +230,7 @@ def bathtub():
     solid('stack', join(*[cut(join(rod((-1.0 - k * .13, .42, -.1), (-1.0 - k * .13, .42, .86 + k * .08), .045), rod((-1.0 - k * .13, .42, .86 + k * .08), (-1.08 - k * .13, .42, .96 + k * .08), .045)), rod((-1.05 - k * .13, .42, .92 + k * .08), (-1.12 - k * .13, .42, 1.01 + k * .08), .034)) for k in range(2)]), (-1.35, .32, -.2), (-.9, .52, 1.15), chrome(), .007)
     solid('lampcase', join(cut(ball((1.42, -.3, .2), (.1, .1, .1)), box((1.55, -.3, .2), (.08, .2, .2), .01)), rod((1.36, -.3, .2), (1.26, -.3, .16), .02)), (1.2, -.42, .08), (1.55, -.18, .32), brass, .006); solid('lamp', ball((1.46, -.3, .2), (.04, .085, .085)), (1.4, -.4, .1), (1.52, -.2, .3), glow('#fff2cf', 1.4), .005)
     c = (.2, -.12, .42); solid('steer', join(turn(join(ring(c, .14, .018, axis=0), *[rod((c[0], c[1] - .19 * math.cos(q), c[2] - .19 * math.sin(q)), (c[0], c[1] + .19 * math.cos(q), c[2] + .19 * math.sin(q)), .011) for q in np.arange(4) * .7854]), -.4, about=c), rod(c, (.46, -.12, .2), .02)), (-.05, -.36, .1), (.5, .12, .7), brass, .005)
-    layers('bathtub', 3.8, 3.4, -.2)
+    layers('bathtub', 3.8, 3.4, -.2, (), {'lamp': [({'lampcase', 'lamp'}, None)], 'shower': [({'shower'}, None)], 'tap': [({'tap'}, None)]})
     def rim_(r, h):
         gold = paint('gold', '#b8862b', .3, .8, -.4, .7)
         solid('dish', cut(disc((0, 0, 0), r, h * .55, .03), disc((0, -h * .6, 0), r * .86, h * .5, .04), *[disc((r * .62 * math.cos(a), 0, r * .62 * math.sin(a)), r * .17, 1, .01) for a in np.arange(6) * 1.0472]), (-r, -h, -r), (r, h, r), gold, .007)
@@ -247,7 +281,7 @@ def icecream():
     solid('mirror', melt(.012, rod((1.06, -.62, .4), (1.12, -.74, .44), .012), box((1.13, -.77, .52), (.035, .03, .1), .02)), (1.0, -.84, .36), (1.22, -.56, .66), chrome(), .005)
     solid('menu', box((.33, -.655, .42), (.13, .012, .2), .008), (.18, -.68, .2), (.48, -.63, .64), plain('board', '#17231d', .8), .005); text('MENU', .085, (.33, -.67, .54), plain('chalk', '#e8e6dc', .9), .002); solid('chalk', join(*[rod((.25, -.668, .46 - i * .055), (.25 + w, -.668, .46 - i * .055), .007) for i, w in enumerate((.15, .11, .16, .08, .13))]), (.22, -.69, .2), (.45, -.65, .5), plain('chalk', '#e8e6dc', .9), .004)
     solid('bezel', cut(ball((1.47, -.6, .08), (.125, .06, .125)), ball((1.48, -.66, .08), (.1, .06, .1))), (1.32, -.7, -.07), (1.62, -.52, .23), chrome(), .005); solid('handle', rod((.66, -.66, .14), (.76, -.66, .14), .015), (.6, -.7, .1), (.82, -.62, .18), chrome(), .004)
-    layers('icecream', 4, 4.4, -.2, [(*W, .49), (*F, .49)])
+    layers('icecream', 4, 4.4, -.2, [(*W, .49), (*F, .49)], {'front': [({'bump'}, lambda x, y, z: x > 0)], 'rear': [({'bump'}, lambda x, y, z: x < 0)], 'cone': [({'bigcone', 'swirl', 'flake', 'cherry'}, None)]})
     for n_ in ('rear', 'front'): wheel(f'icecream-{n_}', .42, .11, steel_rim('#c65f7c', 6, '#e6dcc4'), 1.02, wall=('#e8e2d2', .76, .09))
 
 def alloy(colour, n, spread=.0, caliper='#c0261c', nuts=False):
@@ -366,10 +400,11 @@ def roadster():
     solid('roof', bumpy(melt(.03, *[rod((-.8 - i * .1, -.42, .36 + .025 * (i % 2)), (-.8 - i * .1, .42, .36 + .025 * (i % 2)), .062) for i in range(3)]), .05, .008), (-1.15, -.52, .24), (-.68, .52, .5), cloth_like('#c9b48c'), .007)
     seat_and_wheel(sx, sy, '#b07a48')
     # Golf clubs. For meetings.
-    lean = lambda f: turn(f, -.5, about=(-1.24, 0, .5)); solid('bag', lean(join(cut(box((-1.24, .1, .56), (.13, .15, .3), .07), box((-1.24, .1, .88), (.1, .12, .1), .05)), box((-1.1, .1, .5), (.05, .11, .13), .035))), (-1.75, -.15, .15), (-.8, .35, 1.05), plain('bag', '#17402c', .6), .006)
+    lean = lambda f: turn(f, .5, about=(-1.24, 0, .5)); solid('bag', lean(join(cut(box((-1.24, .1, .56), (.13, .15, .3), .07), box((-1.24, .1, .88), (.1, .12, .1), .05)), box((-1.1, .1, .5), (.05, .11, .13), .035))), (-1.75, -.15, .15), (-.8, .35, 1.05), plain('bag', '#17402c', .6), .006)
     solid('straps', lean(join(box((-1.24, .1, .83), (.14, .16, .03), .02), box((-1.24, .1, .36), (.14, .16, .02), .015))), (-1.75, -.15, .15), (-.8, .35, 1.05), leather('#8a5228'), .006)
     for i, (dx, dz) in enumerate(((-.16, .3), (.0, .34), (-.28, .2), (-.08, .2))): solid('club', melt(.02, rod((-1.38, .02 + i * .05, .76), (-1.42 + dx, .02 + i * .05, .82 + dz), .012), turn(ball((-1.38 + dx, .01 + i * .05, .85 + dz), (.09, .035, .045)), .3, about=(-1.38 + dx, 0, .85 + dz))), (-1.9, -.05, .7), (-1.15, .3, 1.35), plain('wood', ('#5a2a12', '#c9ccd0', '#c9ccd0', '#2a2a2c')[i], .25, .5), .004)
-    layers('roadster', 4, 3.4, -.25, [(*W, .47), (*F, .47)])
+    bare(1.45, 1.76, -.44, -.17); bare(-1.44, -1.66, -.44, -.16)
+    layers('roadster', 4, 3.4, -.25, [(*W, .47), (*F, .47)], {'front': [({'body', 'bars', 'lens'}, lambda x, y, z: (x > 1.42) & (z < -0.115))], 'rear': [({'body'}, lambda x, y, z: (x < -1.4) & (z < -0.1))], 'bag': [({'bag', 'straps', 'club'}, None)]})
     for n in ('rear', 'front'): wheel(f'roadster-{n}', .42, .11, alloy('#d9dbde', 5, .16), .98, 30, .74, .008)
 
 def shark():
@@ -397,7 +432,8 @@ def shark():
     a, b = (.6, .24), (.16, .5); mid = ((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2); solid('pane', turn(box(mid, (.006, .47, .255), .003), 1.037, about=mid), (.05, -.5, .18), (.7, .5, .56), tinted_glass(.35), .0045)
     solid('frame', join(*[rod((a[0], s_ * .48, a[1] - .02), (b[0], s_ * .46, b[1]), .018) for s_ in (-1, 1)], rod((b[0], -.46, b[1]), (b[0], .46, b[1]), .016)), (.08, -.52, .18), (.68, .52, .56), black, .005)
     solid('mirror', melt(.012, rod((.4, -.5, .23), (.36, -.68, .31), .012), box((.33, -.71, .33), (.08, .03, .035), .015)), (.2, -.78, .18), (.48, -.45, .4), black, .005)
-    seat_and_wheel(sx, sy, '#1d1c1f'); layers('shark', 4.1, 3.4, -.25, [(*W, .47), (*F, .47)])
+    seat_and_wheel(sx, sy, '#1d1c1f'); bare(1.46, 1.8, -.44, -.2)
+    layers('shark', 4.1, 3.4, -.25, [(*W, .47), (*F, .47)], {'front': [({'body', 'skirt'}, lambda x, y, z: (x > 1.44) & (z < -0.12))], 'spoiler': [({'spoiler'}, None)], 'fin': [({'fin'}, None)]})
     for n in ('rear', 'front'): wheel(f'shark-{n}', .42, .12, alloy('#1f2023', 5, .22, '#e3a900'), .98, 30, .76, .008)
 
 def evader():
@@ -488,7 +524,9 @@ def evader():
             else: v[::3] = final(x)
             o.data.vertices.foreach_set('co', v); o.data.update()
         elif o.type in ('FONT', 'CURVE'): o.scale.x *= K; o.location.x *= K
-    only(False); layers('evader', 4.4, 3.2, -.25, [(W[0] * K, W[1], R + .055), (F[0] * K, F[1], R + .055)])
+    bare(1.5, 1.76, -.42, -.17); bare(-1.48, -1.68, -.4, -.14)
+    only(False); layers('evader', 4.4, 3.2, -.25, [(W[0] * K, W[1], R + .055), (F[0] * K, F[1], R + .055)], {
+        'front': [({'body', 'fog', 'fogring', 'fins_', 'canard', 'split'}, lambda x, y, z: (x > 1.46) & (z < -0.12))], 'rear': [({'body', 'gills', 'split'}, lambda x, y, z: (x < -1.4) & (z < -0.085))], 'wing': [({'fins', 'foil'}, None)]})
     only(True); shoot('evader-roof-back', 4.4, 3.2, (0, SIDE, 0), clip=(-.25, 60)); shoot('evader-roof', 4.4, 3.2, (0, SIDE, 0), clip=(-59, -.25))
     for n in ('rear', 'front'): wheel(f'evader-{n}', R, .12, alloy('#0f1012', 6, .15, '#c4161c', nuts=True), .88, 30, .78, .006)
 

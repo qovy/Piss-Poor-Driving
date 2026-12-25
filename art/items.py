@@ -67,6 +67,7 @@ def part_tyres():
 SPOTS = {  # wheel x and y, wheel radius, seat x and y: the same numbers as src/config/tuning.ts
     'banger': (-.98, 1.02, -.52, -.2, .12, True), 'trolley': (-.74, .76, -.5, -.2, .1, False), 'bathtub': (-1.08, 1.1, -.62, -.25, .04, False), 'icecream': (-1.02, 1.04, -.5, -.05, .7, True),
     'roadster': (-1, 1.04, -.44, -.3, .04, True), 'shark': (-1.02, 1.06, -.44, -.22, 0, True), 'evader': (-1.17, 1.197, -.36, .24, -.42, True)}
+PARTS = json.load(open(os.path.join(HERE, '..', 'src', 'config', 'parts.json')))  # Written by cars.py.
 TINT = {'skin': (.80, .68, .60), 'hair': (.33, .20, .13), 'cloth': (.70, .13, .11)}  # Roughly the default driver of src/config/looks.ts.
 def dressed(name, folder=OUT):
     """A driver part in its default colours. The game does the same for the player's own."""
@@ -87,6 +88,7 @@ def assembled(car, size=6.0, driver=True, scale=100, folder=OUT, girl='', hat='h
     if under: [put(*w) for w in wheels]
     if roof: put(car + '-roof', 0, 0)
     put(car + '-body', 0, 0)
+    for n, (x, y, *_) in PARTS[car].items(): put(f'{car}-part-{n}', x, y)
     if not under: [put(*w) for w in wheels]
     return b
 def cards():

@@ -42,7 +42,10 @@ export class Hud {
 
   constructor(parent: Element, onPause: () => void) {
     this.root = el('div', 'hud', '', parent);
-    const left = el('div', 'hud-distance', '', this.root);
+    const dash = el('div', 'hud-dash', '', this.root);
+    this.speed = el('div', 'dial hud-speed', '', dash);
+    this.speed.innerHTML = dial(16, 4, (s) => s > 0.8, [0, 40, 80, 120, 160].map((v) => label(v / TOP, String(v))).join('') + '<text class="kmh" x="50" y="75">0</text><text class="unit" x="50" y="83">km/h</text>');
+    const left = el('div', 'hud-distance', '', dash);
     this.odometer = el('div', 'odometer', '', left);
     this.odometer.setAttribute('role', 'img');
     for (let i = 0; i < DRUMS; i++) {
@@ -53,11 +56,7 @@ export class Hud {
     el('small', '', 'm', this.odometer);
     this.progress = el('i', '', '', el('div', 'to-best', '', left));
     this.best = el('span', '', '', left);
-
-    const dials = el('div', 'hud-dials', '', this.root);
-    this.speed = el('div', 'dial hud-speed', '', dials);
-    this.speed.innerHTML = dial(16, 4, (s) => s > 0.8, [0, 40, 80, 120, 160].map((v) => label(v / TOP, String(v))).join('') + '<text class="kmh" x="50" y="75">0</text><text class="unit" x="50" y="83">km/h</text>');
-    this.fuel = el('div', 'dial hud-fuel', '', dials);
+    this.fuel = el('div', 'dial hud-fuel', '', dash);
     this.fuel.innerHTML = dial(8, 4, (s) => s < 0.3, `${label(0.04, 'E')}${label(0.96, 'F')}<path class="pump" d="M44 83v-13h8v13M42.5 83h11M46 72.5h4v3.5h-4zM52 74.5h2.5v5a1.7 1.7 0 0 0 3 0v-6l-2.5-2.5"/>`);
     this.can = el('span', 'next-can', '', this.fuel);
     this.needle = this.fuel.querySelector('.needle')!;

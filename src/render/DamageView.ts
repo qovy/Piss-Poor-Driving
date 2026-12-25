@@ -1,0 +1,64 @@
+import type Phaser from 'phaser';
+import type { Tuning } from '../config/tuning';
+import type { Car } from '../physics/Car';
+import { touchesGround } from '../physics/Car';
+import { px } from './units';
+
+/** Smoke and flames from a hurt engine, and sparks wherever metal meets road. Small, fixed pools. */
+export class DamageView {
+  private readonly smoke: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly fire: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly pose = { x: 0, y: 0, angle: 0 };
+  private wait = 0;
+  private scrape = 0;
+
+  constructor(scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning) {
+    this.smoke = scene.add.particles(0, 0, 'smoke', {
+      emitting: false, maxAliveParticles: 80, lifespan: { min: 800, max: 1700 }, rotate: { min: 0, max: 360 },
+      scale: { start: 0.25, end: 1.9 }, alpha: { start: 0.75, end: 0 }, speedX: { min: -45, max: -5 }, speedY: { min: -120, max: -55 },
+    }).setDepth(11.3);
+    this.fire = scene.add.particles(0, 0, 'flame', {
+      emitting: false, maxAliveParticles: 40, lifespan: { min: 160, max: 380 }, blendMode: 'ADD',
+      scale: { start: 0.5, end: 0.06 }, alpha: { start: 0.8, end: 0 }, speedX: { min: -55, max: 5 }, speedY: { min: -130, max: -60 },
+    }).setDepth(11.25);
+    this.sparks = scene.add.particles(0, 0, 'spark', {
+      emitting: false, maxAliveParticles: 60, lifespan: { min: 180, max: 480 }, blendMode: 'ADD', gravityY: 900,
+      scale: { start: 0.55, end: 0.1 }, alpha: { start: 1, end: 0.2 }, speedX: { min: -260, max: 90 }, speedY: { min: -260, max: -30 },
+    }).setDepth(11.6);
+  }
+
+  update(dt: number, alpha: number): void {
+    const { car, t: { damage: d } } = this, hurt = car.parts.engine;
+    this.wait -= dt;
+    // Flames ride along with the car.
+    const c = car.chassis.pose(alpha, this.pose);
+    this.fire.setPosition(px(c.x), px(-c.y));
+    if (hurt > d.smokeFrom && this.wait <= 0) {
+      const p = car.chassis.body.getWorldPoint({ x: d.engineX, y: d.engineY });
+      // Light and thin at first, then black and thick.
+      const bad = Math.min(1, (hurt - d.smokeFrom) / (d.blackFrom - d.smokeFrom)), grey = Math.round(225 - 190 * bad);
+      this.wait = 0.1 - 0.055 * bad;
+      this.smoke.setParticleTint((grey << 16) | (grey << 8) | grey);
+      const v = car.velocity;
+      this.smoke.setParticleSpeed(px(v.x * 0.45) - 25 - Math.random() * 25, -px(Math.max(0, v.y) * 0.45) - 45 - Math.random() * 50);
+      this.smoke.emitParticleAt(px(p.x + (Math.random() - 0.5) * 0.35), px(-p.y - 0.1), 1);
+      if (hurt > d.fireFrom) for (let i = 0; i < 3; i++) this.fire.emitParticleAt(px(p.x - c.x + (Math.random() - 0.5) * 0.45), px(c.y - p.y - 0.06), 1);
+    }
+    const speed = car.velocity.length();
+    this.scrape -= dt;
+    if (car.shock > d.minHit * 1.5) this.spray(car.shockAt, Math.min(14, Math.round(car.shock * 5)));
+    if (this.scrape > 0 || speed < 2.5) return;
+    this.scrape = 0.045;
+    for (const b of [car.chassis.body, ...car.parts.all.filter((p) => p.state === 'loose').map((p) => p.tracked!.body)]) {
+      if (!touchesGround(b)) continue;
+      for (let c = b.getContactList(); c; c = c.next ?? null) {
+        const at = c.contact.isTouching() ? c.contact.getWorldManifold(null)?.points[0] : null;
+        if (at) { this.spray(at, 2); break; }
+      }
+    }
+  }
+
+  private spray(at: { x: number; y: number }, count: number): void { this.sparks.emitParticleAt(px(at.x), px(-at.y), count); }
+  destroy(): void { this.smoke.destroy(); this.fire.destroy(); this.sparks.destroy(); }
+}

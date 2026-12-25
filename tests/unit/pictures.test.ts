@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { CAR_IDS, MAP_IDS } from '../../src/config/tuning';
+import { PARTS, CAR_IDS, MAP_IDS } from '../../src/config/tuning';
 import { BODIES, HATS, defaultLook } from '../../src/config/looks';
 import { hatPicture, partPicture } from '../../src/render/driverLook';
 import index from '../../src/render/pictures.json';
@@ -26,6 +26,13 @@ test('the picture list matches the files', () => {
 
 test('every car and map has all of its pictures', () => {
   for (const car of CAR_IDS) for (const map of MAP_IDS) for (const name of [...picturesFor(car, map, defaultLook()), `card-${car}`, `card-${map}`, `big-${car}-back`, `big-${car}-front`, `${car}-gas`, `${car}-brake`]) expect(() => picture(name)).not.toThrow();
+});
+
+test('everything that falls off a car has a picture of exactly its size', () => {
+  for (const car of CAR_IDS) {
+    expect(PARTS[car]!.length).toBeGreaterThanOrEqual(3);
+    for (const p of PARTS[car]!) expect({ n: p.name, ...picture(`${car}-part-${p.name}`) }).toEqual({ n: p.name, w: Math.round(p.w * 100), h: Math.round(p.h * 100) });
+  }
 });
 
 test('a car with a roof has it as separate pictures, small and large', () => {

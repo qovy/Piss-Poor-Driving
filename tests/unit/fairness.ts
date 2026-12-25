@@ -28,11 +28,12 @@ export function expectDrivable(seed: number, metres: number, cruise = Infinity, 
 }
 
 /** How far the car gets by just holding the gas. */
-export function floorIt(seed: number, car: CarId, map: MapId): number {
+export function floorIt(seed: number, car: CarId, map: MapId, after: (s: Simulation) => void = () => {}): number {
   const t = applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), car, map);
   t.fuel.capacity = 1e9;
   const s = new Simulation(t, seed);
   while (s.state === 'driving' && s.time < 120 && s.distance < 1000) s.step({ gas: true, brake: false });
+  after(s);
   return s.distance;
 }
 

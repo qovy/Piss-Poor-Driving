@@ -1,3 +1,11 @@
+import parts from './parts.json';
+
+/** Something a car can lose: its middle and size, in metres from the chassis middle. */
+export interface PartSpec { name: string; x: number; y: number; w: number; h: number }
+
+/** What each car can lose. The art writes parts.json, so the numbers always fit the pictures. */
+export const PARTS: Readonly<Record<string, readonly PartSpec[]>> = Object.fromEntries(Object.entries(parts).map(([car, list]) => [car, Object.entries(list).map(([name, [x, y, w, h]]) => ({ name, x, y, w, h }))])) as Record<string, PartSpec[]>;
+
 /**
  * Every physics and tuning value in the game lives here.
  * Units: metres, seconds, kilograms, radians. World Y points up.
@@ -33,6 +41,8 @@ export const DEFAULT_TUNING = {
     outline: [[-1.4, -0.2], [-1.2, -0.34], [1.25, -0.34], [1.5, -0.15], [1.42, 0.12], [0.75, 0.24], [-1.35, 0.26]],
     /** The same without the roof, for cars that have one to lose. Empty = nothing to lose. */
     open: [] as number[][],
+    /** What can fall off. */
+    parts: PARTS.banger!,
     mass: 105,
     /** Centre of mass, relative to the chassis middle. Lower = more stable. */
     comX: 0.04,
@@ -55,11 +65,12 @@ export const DEFAULT_TUNING = {
     grip: 1.35,
   },
   suspension: {
-    frequency: 4,
-    damping: 0.7,
+    /** Bounces per second. Low = soft and wallowy. */
+    frequency: 3.2,
+    damping: 0.57,
     /** Compression where the bump stop is fully engaged. */
-    travel: 0.36,
-    bumpStop: 4,
+    travel: 0.3,
+    bumpStop: 9,
   },
   air: {
     /** Gas = nose up, brake = nose down. */
@@ -107,22 +118,69 @@ export const DEFAULT_TUNING = {
     /** Seconds to enjoy the crash before the game over card. */
     showTime: 1.7,
   },
-  /** A closed roof takes the landing instead of the driver's head, once. */
+  /** A closed roof. It stays put until the car lands on it, which is a wreck like any other. */
   roof: {
-    /** Upright-ness (1 = on its wheels, -1 = on its roof) below which touching the ground bends the roof. */
-    bendsBelow: 0.2,
-    /** Back above this, with a wheel down, the bent roof drops off. */
-    dropsAbove: 0.6,
-    /** How much harder the pedals tilt the car while it lies there, so it can rock itself over. */
-    rockBoost: 2.4,
+    /** Touching the road higher up than this, from the chassis middle, is landing on the roof. */
+    from: 0.4,
     mass: 9,
     /** How it leaves: speed up and backwards, and spin. */
-    popUp: 3.4,
-    popBack: 2.2,
-    popSpin: 3.5,
+    popUp: 4.6,
+    popBack: 1.6,
+    popSpin: 5,
+  },
+  /** Soft bodywork: dents that stay, and a wobble that does not. Lengths in metres. */
+  body: {
+    /** A hit harder than this, in m/s, leaves a dent this deep per extra m/s, up to a limit. */
+    dentFrom: 0.35,
+    dentPerSpeed: 0.06,
+    dentMax: 0.17,
+    /** How wide a dent spreads, and how many are kept apart. */
+    dentSize: 0.42,
+    dentCount: 8,
+    /** Swings per second, how fast they die, how much a jolt sets off, and the most the body may lean or squash per metre of height. */
+    wobbleRate: 3.4,
+    wobbleDamping: 0.22,
+    wobbleGain: 0.35,
+    wobbleMax: 0.11,
+    /** Height where the bodywork is bolted down. */
+    sill: -0.3,
+  },
+  /** Knocks are measured in m/s: how much a hit changes the car's speed. */
+  damage: {
+    /** Softer than this is just driving. */
+    minHit: 0.5,
+    /** How far from the hit things still suffer, in metres. */
+    reach: 1.5,
+    /** Springs squeezed past this share of their travel pass on this share of the blow. */
+    landingFrom: 0.6,
+    landing: 0.8,
+    /** Knocks before a part hangs by its last bolt, and before that goes too. */
+    looseAfter: 0.9,
+    dropAfter: 2.6,
+    /** Seconds a part can hang before it falls off by itself. */
+    hangTime: 3.5,
+    hangAngle: 1.5,
+    boltTorque: 1.5,
+    partMass: 2.5,
+    partFriction: 0.3,
+    popUp: 1.8,
+    popOut: 0.8,
+    popSpin: 4,
+    /** Metres behind the car where lost parts stop being simulated. */
+    forget: 40,
+    engineX: 1,
+    engineY: 0.1,
+    /** Knocks the engine takes before it is as bad as it gets, and how much it minds hits elsewhere. */
+    engineLasts: 4.5,
+    engineAnywhere: 0.25,
+    /** Engine damage where the smoke starts, where it turns black, and where it burns. */
+    smokeFrom: 0.2,
+    blackFrom: 0.55,
+    fireFrom: 0.9,
+    engineWrecked: 0.7,
   },
   stranded: {
-    /** Lying on its back or side, wheels off the road and slower than this, a car is not getting up again. */
+    /** Lying on its back, side or tail and slower than this, a car is not getting up again. */
     speed: 0.4,
     /** Seconds of that before it counts as a wreck. */
     time: 2,
@@ -262,6 +320,10 @@ export const DEFAULT_TUNING = {
     rockHeightEnd: 0.26,
   },
   camera: {
+    /** How much a hard knock shakes the picture, in metres per m/s, and how fast it settles. */
+    shake: 0.022,
+    maxShake: 0.12,
+    shakeSettle: 7,
     /** World height visible on screen when parked. Smaller = closer. */
     viewHeight: 8.2,
     /** Narrow windows zoom out until at least this much road is visible. */
@@ -274,6 +336,8 @@ export const DEFAULT_TUNING = {
     roadLookPerSpeed: 0.55,
     /** Space kept between the screen edge and the road, and around the car. */
     roadMargin: 0.9,
+    /** More of the same at the bottom, as a share of the screen, where the dashboard is. */
+    dashboard: 0.13,
     carMargin: 1.9,
     /** Where the car sits: 0 = left or top, 1 = right or bottom. */
     carScreenX: 0.36,
@@ -317,7 +381,8 @@ export const CARS = {
     set: {
       chassis: { mass: 66, inertia: 46, comX: 0.02, comY: -0.2 },
       wheels: { radius: 0.3, mass: 5, rearX: -0.74, frontX: 0.76, y: -0.5 },
-      suspension: { travel: 0.26 },
+      suspension: { travel: 0.26, frequency: 4, damping: 0.7, bumpStop: 4 },
+      damage: { engineX: -0.9, engineY: 0.0 },
       driver: { seatX: -0.2, seatY: 0.1 },
     },
     scale: { engine: { torque: 0.48, reverseTorque: 0.46, brakeTorque: 0.36, topSpeed: 1.06, coastTorque: 0.4 }, air: { tiltTorque: 0.6, maxSpin: 1.15 }, fuel: { gasDrain: 0.95 } },
@@ -329,7 +394,8 @@ export const CARS = {
     set: {
       chassis: { mass: 145, inertia: 125, comX: 0.02, comY: -0.32 },
       wheels: { radius: 0.66, mass: 17, rearX: -1.08, frontX: 1.1, y: -0.62, bounce: 0.2 },
-      suspension: { travel: 0.46, frequency: 3.4 },
+      suspension: { travel: 0.46, frequency: 2.7 },
+      damage: { landingFrom: 0.28, engineX: -0.95, engineY: 0.3 },
       driver: { seatX: -0.25, seatY: 0.04 },
     },
     scale: { engine: { torque: 2.45, reverseTorque: 2.2, brakeTorque: 2.1, topSpeed: 0.9, coastTorque: 2 }, tyres: { grip: 1.15 }, air: { tiltTorque: 1.9 }, fuel: { gasDrain: 1.06 } },
@@ -341,6 +407,7 @@ export const CARS = {
     set: {
       chassis: { mass: 112, inertia: 92, comX: 0.06, comY: -0.24 },
       wheels: { radius: 0.42, mass: 10, rearX: -1, frontX: 1.04, y: -0.44 },
+      damage: { engineX: 1.15, engineY: 0.12 },
       driver: { seatX: -0.3, seatY: 0.04 },
     },
     scale: { engine: { torque: 1.24, reverseTorque: 1.15, brakeTorque: 1.3, topSpeed: 1.2, coastTorque: 1.1 }, tyres: { grip: 1.12 }, air: { tiltTorque: 1.12 }, fuel: { capacity: 1.05, gasDrain: 1.1 } },
@@ -352,6 +419,7 @@ export const CARS = {
     set: {
       chassis: { mass: 165, inertia: 150, comX: 0.05, comY: -0.24 },
       wheels: { radius: 0.42, mass: 13, rearX: -1.02, frontX: 1.04, y: -0.5 },
+      damage: { engineX: 1.25, engineY: 0.15 },
       driver: { seatX: -0.05, seatY: 0.7 },
     },
     scale: { engine: { torque: 1.72, reverseTorque: 1.5, brakeTorque: 1.5, topSpeed: 1.16, coastTorque: 1.5 }, air: { tiltTorque: 1.95 }, fuel: { capacity: 1.25, gasDrain: 1.05 } },
@@ -363,11 +431,12 @@ export const CARS = {
     set: {
       chassis: { mass: 124, inertia: 108, comX: 0.06, comY: -0.28 },
       wheels: { radius: 0.42, mass: 11, rearX: -1.02, frontX: 1.06, y: -0.44 },
+      damage: { engineX: -1.25, engineY: 0.35 },
       driver: { seatX: -0.22, seatY: 0 },
     },
     scale: { engine: { torque: 1.5, reverseTorque: 1.3, brakeTorque: 1.6, topSpeed: 1.36, coastTorque: 1.2 }, tyres: { grip: 1.24 }, air: { tiltTorque: 1.35 }, fuel: { capacity: 1.12, gasDrain: 1.15 } },
   },
-  /** A rally saloon. The fastest thing here, and the only one with a roof to land on, once. */
+  /** A rally saloon. The fastest thing here, and the only one with a roof. */
   evader: {
     price: 25000,
     outline: [[-1.71, 0.02], [-1.5, -0.08], [1.5, -0.08], [1.78, 0.05], [1.68, 0.145], [0.41, 0.67], [-0.51, 0.67], [-1.71, 0.26]],
@@ -375,6 +444,7 @@ export const CARS = {
     set: {
       chassis: { mass: 130, inertia: 130, comX: 0.06, comY: -0.24 },
       wheels: { radius: 0.36, mass: 11, rearX: -1.17, frontX: 1.197, y: -0.36 },
+      damage: { engineX: 1.2, engineY: 0.15 },
       driver: { seatX: 0.24, seatY: -0.36, neckLength: 0.24, headRadius: 0.21, neckLimit: 0.2, leanLimit: 0.15 },
     },
     scale: { engine: { torque: 1.8, reverseTorque: 1.35, brakeTorque: 1.5, topSpeed: 1.5, coastTorque: 1.2 }, tyres: { grip: 1.36 }, air: { tiltTorque: 1.75 }, fuel: { capacity: 1.25, gasDrain: 1.2 } },

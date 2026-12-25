@@ -1,0 +1,21 @@
+// Builds the whole game into one HTML file for private playtesting.
+// Usage: npm run playtest-page -- <output.html>
+import { writeFileSync } from 'node:fs';
+import { build } from 'vite';
+
+const out = process.argv[2];
+if (!out) { console.error('Give an output path.'); process.exit(1); }
+const result = await build({ base: './', logLevel: 'error', build: { write: false } });
+const files = result.output;
+const js = files.find((f) => f.type === 'chunk').code.replace(/<\/script/gi, '<\\/script');
+const css = files.filter((f) => f.fileName.endsWith('.css')).map((f) => f.source).join('\n');
+let html = files.find((f) => f.fileName === 'index.html').source;
+const search = 'A 2D hill driving game prototype. Drive a small open-top car over endless bumpy hills with gas and brake pedals or arrow keys, land on your wheels, and keep the driver off his head. Simple flat cartoon art, with a tuning panel of sliders for the physics.';
+html = html
+  .replace(/<script type="module"[^>]*src=[^>]*><\/script>/, '')
+  .replace(/<link rel="stylesheet"[^>]*>/, '')
+  .replace('</title>', () => `</title>\n    <meta name="claude:search" content="${search}">`)
+  .replace('</head>', () => `<style>${css}</style></head>`)
+  .replace('</body>', () => `<script type="module">${js}</script></body>`);
+writeFileSync(out, html);
+console.log(`${out} ${(html.length / 1e6).toFixed(2)} MB`);

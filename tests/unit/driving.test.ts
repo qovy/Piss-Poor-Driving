@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_TUNING, cloneTuning } from '../../src/config/tuning';
+import { Simulation } from '../../src/game/Simulation';
+
+const NONE = { gas: false, brake: false };
+const GAS = { gas: true, brake: false };
+const BRAKE = { gas: false, brake: true };
+
+function flat(): Simulation {
+  const t = cloneTuning();
+  t.terrain.flatStart = 1e6;
+  return new Simulation(t, 1);
+}
+function run(sim: Simulation, seconds: number, c = NONE): void {
+  for (let i = 0; i < seconds / sim.dt; i++) sim.step(c);
+}
+/** Lifts the whole car without changing its shape. */
+function lift(sim: Simulation, height: number, turn = 0): void {
+  const c = sim.car.position.clone();
+  sim.car.forEachBody((b) => {
+    const p = b.body.getPosition(), dx = p.x - c.x, dy = p.y - c.y;
+    b.body.setTransform({
+      x: c.x + dx * Math.cos(turn) - dy * Math.sin(turn),
+      y: c.y + height + dx * Math.sin(turn) + dy * Math.cos(turn),
+    }, b.body.getAngle() + turn);
+  });
+}
+
+describe('driving', () => {
+  it('sits still and level when nothing is pressed', () => {
+    const s = flat();
+    run(s, 5);
+    expect(s.state).toBe('driving');
+    expect(Math.abs(s.car.angle)).toBeLessThan(0.05);
+    expect(Math.abs(s.car.velocity.x)).toBeLessThan(0.1);
+  });
+
+  it('reaches top speed on the flat without flipping itself over', () => {
+    const s = flat();
+    run(s, 8, GAS);
+    expect(s.state).toBe('driving');
+    expect(s.car.velocity.x).toBeGreaterThan(DEFAULT_TUNING.engine.topSpeed * 0.9);
+  });
+
+  it('brakes to a stop, then reverses, without going over the nose', () => {
+    const s = flat();
+    run(s, 4, GAS);
+    run(s, 2, BRAKE);
+    expect(s.car.velocity.x).toBeLessThan(1);
+    run(s, 2, BRAKE);
+    expect(s.car.velocity.x).toBeLessThan(-2);
+    expect(s.state).toBe('driving');
+  });
+
+  it('tilts nose up with gas and nose down with brake in the air', () => {
+    for (const [c, sign] of [[GAS, 1], [BRAKE, -1]] as const) {
+      const s = flat();
+      run(s, 1);
+      lift(s, 12);
+      run(s, 0.8, c);
+      expect(s.car.airborne).toBe(true);
+      expect(s.car.angle * sign).toBeGreaterThan(0.4);
+    }
+  });
+
+  it('survives a level 5 m drop', () => {
+    const s = flat();
+    run(s, 1);
+    lift(s, 5);
+    run(s, 4);
+    expect(s.state).toBe('driving');
+  });
+
+  it('crashes when it lands on the driver', () => {
+    const s = flat();
+    run(s, 1);
+    lift(s, 4, Math.PI);
+    run(s, 3);
+    expect(s.state).toBe('crashed');
+    expect(s.car.driver.limp).toBe(true);
+  });
+
+  it('gives the same run at 30, 60 and 144 frames per second', () => {
+    const result = [30, 60, 144].map((fps) => {
+      const s = new Simulation(cloneTuning(), 3);
+      for (let i = 0; i < fps * 6; i++) s.advance(1 / fps, GAS);
+      return s.car.position.x;
+    });
+    // The last frame may hold one unfinished step, so allow about two steps.
+    expect(Math.max(...result) - Math.min(...result)).toBeLessThan(0.35);
+  });
+});

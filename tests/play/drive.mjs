@@ -1,0 +1,119 @@
+// Plays the production build in a local headless browser. Run `npm run build` first.
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { preview } from 'vite';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
+
+const SHOTS = new URL('./shots/', import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'error' });
+const url = `http://localhost:4179${server.config.base}?debug&seed=3`;
+const browser = await chromium.launch();
+let failed = 0;
+const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${info}`); };
+const state = (page) => page.evaluate(() => {
+  const s = window.ppd.sim, c = s.car;
+  return { x: c.position.x, d: s.distance, v: c.velocity.x, angle: c.angle, air: c.airTime, state: s.state, bodies: s.world.getBodyCount(), seed: s.seed };
+});
+async function until(page, fn, ms) {
+  const end = Date.now() + ms;
+  for (;;) { const s = await state(page); if (fn(s) || Date.now() > end) return s; await page.waitForTimeout(40); }
+}
+async function open(options) {
+  const ctx = await browser.newContext(options);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => {
+    // Headless driver notice caused by taking screenshots, not by the game.
+    if (m.text().includes('GPU stall due to ReadPixels')) return;
+    if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('requestfailed', (r) => errors.push(`failed ${r.url()}`));
+  await page.goto(url);
+  await page.waitForFunction(() => window.ppd?.sim);
+  return { ctx, page, errors };
+}
+
+async function desktop() {
+  const { ctx, page, errors } = await open({ viewport: { width: 1280, height: 720 } });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${SHOTS}desktop-start.png` });
+  await page.keyboard.down('ArrowRight');
+  const fast = await until(page, (s) => s.x > 45, 15000);
+  await page.screenshot({ path: `${SHOTS}desktop-drive.png` });
+  check('right arrow drives forward', fast.x > 45, `x=${fast.x.toFixed(1)}`);
+  const air = await until(page, (s) => s.air > 0.2 || s.state === 'crashed', 25000);
+  await page.screenshot({ path: `${SHOTS}desktop-air.png` });
+  check('gets airborne', air.air > 0.2, JSON.stringify(air));
+  // Holding gas over hills must eventually end in a crash.
+  const crash = await until(page, (s) => s.state === 'crashed', 45000);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${SHOTS}desktop-crash.png` });
+  await page.keyboard.up('ArrowRight');
+  check('holding gas forever crashes', crash.state === 'crashed', `at ${crash.d.toFixed(0)} m`);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${SHOTS}desktop-notice.png` });
+  check('old chunks removed', crash.bodies <= 10, `bodies=${crash.bodies}`);
+  await page.keyboard.press('KeyR');
+  const again = await state(page);
+  check('R restarts at once', again.state === 'driving' && again.d < 2 && again.seed !== crash.seed);
+  await page.keyboard.down('KeyA');
+  const back = await until(page, (s) => s.v < -1.5, 4000);
+  await page.keyboard.up('KeyA');
+  check('A reverses', back.v < -1.5, `v=${back.v.toFixed(1)}`);
+  // Debug panel changes physics live.
+  await page.click('.tune-toggle');
+  await page.click('.debug summary:text("world")');
+  const g = await page.evaluate(() => {
+    const l = [...document.querySelectorAll('.debug label')].find((n) => n.textContent.startsWith('gravity'));
+    const i = l.querySelector('input'); i.value = '5'; i.dispatchEvent(new Event('input'));
+    return window.ppd.sim.world.getGravity().y;
+  });
+  check('debug panel changes gravity live', g === -5, `g=${g}`);
+  await page.screenshot({ path: `${SHOTS}desktop-debug.png` });
+  await page.click('.debug button:text("Reset all")');
+  check('reset restores gravity', await page.evaluate(() => window.ppd.sim.world.getGravity().y) === -13);
+  check('desktop console is clean', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+async function phone() {
+  const { ctx, page, errors } = await open({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const cdp = await ctx.newCDPSession(page);
+  const mid = async (sel) => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const gas = { ...(await mid('.pedal.gas')), id: 1 }, brake = { ...(await mid('.pedal.brake')), id: 2 };
+  const pressed = () => page.evaluate(() => ({ g: window.ppd.controls.gas, b: window.ppd.controls.brake }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas] });
+  const go = await until(page, (s) => s.x > 25, 15000);
+  check('gas pedal drives', go.x > 25);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, brake] });
+  let p = await pressed();
+  await page.screenshot({ path: `${SHOTS}phone-both.png` });
+  check('both pedals at once', p.g && p.b, JSON.stringify(p));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [gas] });
+  p = await pressed();
+  check('lifting gas keeps brake', !p.g && p.b, JSON.stringify(p));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  p = await pressed();
+  check('all released', !p.g && !p.b);
+  // DevTools lists the lifted fingers in touchEnd.
+  // A finger that slides off the pedal, then lifts, must not leave it stuck.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...gas, x: 400, y: 100 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  p = await pressed();
+  check('slide off and lift releases', !p.g);
+  check('page did not scroll or zoom', await page.evaluate(() => scrollY === 0 && visualViewport.scale === 1));
+  const cost = await page.evaluate(() => {
+    const s = window.ppd.sim; const t = performance.now();
+    for (let i = 0; i < 1200; i++) s.step({ gas: false, brake: false });
+    return (performance.now() - t) / 600;
+  });
+  check('physics cost per 60fps frame under 2 ms here', cost < 2, `${cost.toFixed(3)} ms`);
+  check('phone console is clean', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+try { await Promise.all([desktop(), phone()]); } finally { await browser.close(); await server.close(); }
+console.log(failed ? `${failed} FAILED` : 'all passed');
+process.exit(failed ? 1 : 0);

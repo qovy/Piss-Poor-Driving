@@ -1,5 +1,5 @@
-import type { Tuning } from '../config/tuning';
-import type { SaveData, UpgradeId, UpgradeLevels } from '../save/SaveStore';
+import { CARS, MAPS, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
+import { noUpgrades, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 
 /** Price of the next level, or null when fully upgraded. */
 export function upgradeCost(cfg: Tuning['upgrades'], level: number): number | null {
@@ -7,18 +7,54 @@ export function upgradeCost(cfg: Tuning['upgrades'], level: number): number | nu
   return Math.round((cfg.baseCost * cfg.costGrowth ** level) / 5) * 5;
 }
 
-/** Spends coins on one level. Returns false, changing nothing, if not possible. */
-export function buyUpgrade(save: SaveData, id: UpgradeId, cfg: Tuning['upgrades']): boolean {
-  const cost = upgradeCost(cfg, save.upgrades[id]);
-  if (cost === null || cost > save.coins) return false;
+/** Upgrades belong to the car being driven. */
+export function currentUpgrades(save: SaveData): UpgradeLevels {
+  return save.cars[save.car] ?? noUpgrades();
+}
+
+function pay(save: SaveData, cost: number): boolean {
+  if (cost > save.coins) return false;
   save.coins -= cost;
-  save.upgrades[id]++;
   return true;
 }
 
-/** Writes base tuning plus upgrades into `out`, which running cars read live. */
-export function applyUpgrades(base: Tuning, levels: UpgradeLevels, out: Tuning): Tuning {
+/** Spends coins on one level. Returns false, changing nothing, if not possible. */
+export function buyUpgrade(save: SaveData, id: UpgradeId, cfg: Tuning['upgrades']): boolean {
+  const levels = currentUpgrades(save);
+  const cost = upgradeCost(cfg, levels[id]);
+  if (cost === null || !pay(save, cost)) return false;
+  levels[id]++;
+  return true;
+}
+
+/** Switches to a car, buying it first if needed. False if it costs too much. */
+export function chooseCar(save: SaveData, id: CarId): boolean {
+  if (!save.cars[id]) {
+    if (!pay(save, CARS[id].price)) return false;
+    save.cars[id] = noUpgrades();
+  }
+  save.car = id;
+  return true;
+}
+
+/** Switches to a map, buying it first if needed. False if it costs too much. */
+export function chooseMap(save: SaveData, id: MapId): boolean {
+  if (save.maps[id] === undefined) {
+    if (!pay(save, MAPS[id].price)) return false;
+    save.maps[id] = 0;
+  }
+  save.map = id;
+  return true;
+}
+
+/** Writes base tuning plus car, map and upgrades into `out`, which running cars read live. */
+export function applyLoadout(base: Tuning, levels: UpgradeLevels, out: Tuning, car: CarId = 'banger', map: MapId = 'country'): Tuning {
   for (const k of Object.keys(base) as Array<keyof Tuning>) Object.assign(out[k], base[k]);
+  const spec: Variant & { outline?: number[][] } = CARS[car];
+  if (spec.outline) out.chassis.outline = spec.outline;
+  apply(spec.set, out, (_, v) => v);
+  for (const v of [spec, MAPS[map] as Variant]) apply(v.scale, out, (now, by) => now * by);
+
   const u = base.upgrades;
   const boost = (level: number, perLevel: number) => 1 + level * perLevel;
   out.engine.torque *= boost(levels.engine, u.engineTorque);
@@ -30,4 +66,11 @@ export function applyUpgrades(base: Tuning, levels: UpgradeLevels, out: Tuning):
   out.engine.brakeTorque *= boost(levels.tyres, u.tyreBraking);
   out.fuel.capacity *= boost(levels.tank, u.tankCapacity);
   return out;
+}
+
+function apply(patch: Variant['set'], out: Tuning, mix: (now: number, by: number) => number): void {
+  for (const [group, values] of Object.entries(patch ?? {})) {
+    const target = out[group as keyof Tuning] as Record<string, unknown>;
+    for (const [k, v] of Object.entries(values as Record<string, number>)) target[k] = mix(target[k] as number, v);
+  }
 }

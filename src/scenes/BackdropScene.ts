@@ -52,7 +52,8 @@ export class BackdropScene extends Phaser.Scene {
     const hidden: number[] = [];
     for (let i = layers.length - 1, y = height; i >= -1; i--) {
       hidden[i + 1] = y;
-      if (i >= 0) y = Math.min(y, bottoms[i]! - (1 - this.strips[i]!.solid / LAYER_H) * layers[i]!.height * height + 1);
+      // Clouds never hide a full row, so they are skipped.
+      if (i >= 0 && this.strips[i]!.solid < LAYER_H) y = Math.min(y, bottoms[i]! - (1 - this.strips[i]!.solid / LAYER_H) * layers[i]!.height * height + 1);
     }
     this.sky.setCrop(0, 0, 1024, Math.min(512, Math.ceil(hidden[0]! / cover)));
 

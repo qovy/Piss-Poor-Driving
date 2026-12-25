@@ -17,7 +17,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/physics/`: car, driver, terrain collision. `src/terrain/`: seeded road and chunks
 - `src/game/Simulation.ts`: one run, with no Phaser or browser code, so tests can drive it
 - `src/render/`: drawing only, reads the simulation. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
-- `src/scenes/DriveScene.ts`: wires the parts together; holds no rules
+- `src/scenes/DriveScene.ts`: wires the parts together; holds no rules. `BackdropScene.ts`: parallax sky, skips hidden pixels
 - `tests/unit/`: Vitest. `tests/play/`: Playwright scripts, local only
 
 ## Conventions
@@ -26,7 +26,9 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Physics runs at a fixed step; rendering blends between steps
 - Road slope is capped by the generator, and the fairness tests prove a stock car can drive it. Keep it that way: a crash must be the player's fault
 - Cache drawn art as textures; do not redraw it every frame
-- Version 1 has one car and one level. Do not add multiplayer, more cars, maps or accounts yet, but do not make them hard to add
+- Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), a drawing (`carArt.ts`, `themes.ts`) and a name (`Garage.ts`). Upgrades belong to a car, best distances to a map
+- A new car or map must pass the `fairness*Cars` tests
+- Do not add multiplayer or accounts yet, but do not make them hard to add
 - Phaser stays on 3.x. Planck stays on 1.4.2 while the project uses Node 22
 
 ## GitHub safety (strict)

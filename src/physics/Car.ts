@@ -6,11 +6,6 @@ import { TrackedBody } from './TrackedBody';
 
 export interface Controls { gas: boolean; brake: boolean }
 
-/** Chassis collision outline, metres from the chassis middle. */
-export const CHASSIS_OUTLINE: ReadonlyArray<readonly [number, number]> = [
-  [-1.4, -0.2], [-1.2, -0.34], [1.25, -0.34], [1.5, -0.15], [1.42, 0.12], [0.75, 0.24], [-1.35, 0.26],
-];
-
 const CAR_GROUP = -1;
 
 interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean }
@@ -27,7 +22,7 @@ export class Car {
   constructor(world: World, private readonly t: Tuning, x: number, y: number) {
     const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: true });
     body.createFixture({
-      shape: new Polygon(CHASSIS_OUTLINE.map(([a, b]) => new Vec2(a, b))),
+      shape: new Polygon(t.chassis.outline.map(([a, b]) => new Vec2(a!, b!))),
       density: 1, filterGroupIndex: CAR_GROUP,
     });
     this.chassis = new TrackedBody(body);

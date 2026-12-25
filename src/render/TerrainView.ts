@@ -65,11 +65,12 @@ export class TerrainView implements ChunkListener {
     };
 
     const list = THEMES[this.theme].props;
+    const offset = Math.floor((hash(this.seed, 41, 0) * 0.5 + 0.5) * list.length);
     for (let i = Math.ceil(first.x / PROP_GAP); i * PROP_GAP < last.x; i++) {
       const x = i * PROP_GAP + hash(this.seed, 40, i) * PROP_GAP * 0.35;
       if (x < first.x || x >= last.x || Math.abs(x) < 3) continue;
-      // Stepping through the list in a shuffled order keeps neighbours different.
-      const key = list[(((i * 7 + Math.floor((hash(this.seed, 41, i >> 2) + 1) * 3)) % list.length) + list.length) % list.length]!;
+      // 5 shares no factor with any list length, so every prop appears before one repeats.
+      const key = list[(((i * 5 + offset) % list.length) + list.length) % list.length]!;
       const def = SIZES.get(key)!;
       const img = stand(key, x, def.w, key.startsWith('sign') ? 2.5 : 2);
       const size = 1 + hash(this.seed, 42, i) * 0.14;

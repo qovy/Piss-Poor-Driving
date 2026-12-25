@@ -1,14 +1,12 @@
 import type Phaser from 'phaser';
-import type { Tuning } from '../config/tuning';
+import type { CarId, Tuning } from '../config/tuning';
 import type { Car } from '../physics/Car';
 import type { LimbKind } from '../physics/Driver';
 import type { Pose, TrackedBody } from '../physics/TrackedBody';
-import { ART_SCALE } from './art/bake';
-import { bakeCar, bakeDriver, bakeEffects } from './art/carArt';
+import { ART_SCALE, bake } from './art/bake';
+import { CAR_ART, drawDriver, drawEffects, type CarArt } from './art/carArt';
 import { px } from './units';
 
-/** Where the driver's hands go, relative to the chassis middle. */
-const HANDS = { x: 0.19, y: 0.5 };
 const SHADOW_HEIGHT = 6;
 
 interface Arm { upper: Phaser.GameObjects.Image; fore: Phaser.GameObjects.Image }
@@ -21,22 +19,26 @@ export class CarView {
   private readonly head: Phaser.GameObjects.Image;
   private readonly helmet: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Image;
+  private readonly look: CarArt;
   private ragdoll = false;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, private readonly groundAt: (x: number) => number) {
-    bakeCar(scene); bakeDriver(scene); bakeEffects(scene);
+  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly groundAt: (x: number) => number) {
+    const look = this.look = CAR_ART[id];
+    look.draw((key, w, h, draw) => bake(scene, `${id}-${key}`, w, h, draw));
+    drawDriver((key, w, h, draw) => bake(scene, key, w, h, draw));
+    drawEffects((key, w, h, draw) => bake(scene, key, w, h, draw));
     const d = car.driver;
     this.shadow = this.image('shadow', 6);
-    this.part(car.chassis, 'car-back', 8);
+    this.part(car.chassis, `${id}-back`, 8);
     this.arms = [this.arm(8.5), this.arm(10.5)];
     this.part(d.torso, 'torso', 9);
     const headScale = t.driver.headRadius / 0.24;
     this.head = this.part(d.head, 'head', 10).setScale(headScale / ART_SCALE);
     this.helmet = this.part(d.head, 'helmet', 10.1).setScale(headScale / ART_SCALE);
-    const wheelScale = t.wheels.radius / 0.43;
-    this.part(car.rear.tracked, 'wheel-rear', 10.8).setScale(wheelScale / ART_SCALE);
-    this.part(car.front.tracked, 'wheel-front', 10.8).setScale(wheelScale / ART_SCALE);
-    this.part(car.chassis, 'car', 11);
+    const wheelScale = t.wheels.radius / look.wheelRadius;
+    this.part(car.rear.tracked, `${id}-rear`, 10.8).setScale(wheelScale / ART_SCALE);
+    this.part(car.front.tracked, `${id}-front`, 10.8).setScale(wheelScale / ART_SCALE);
+    this.part(car.chassis, `${id}-body`, 11);
   }
 
   private image(key: string, depth: number): Phaser.GameObjects.Image {
@@ -68,9 +70,9 @@ export class CarView {
     const c = car.chassis.pose(alpha, pose);
     const g = this.groundAt(c.x);
     const slope = Math.atan((this.groundAt(c.x + 0.9) - this.groundAt(c.x - 0.9)) / 1.8);
-    const lift = Math.min(1, Math.max(0, (c.y - g - 1) / SHADOW_HEIGHT));
+    const lift = Math.min(1, Math.max(0, (c.y - g - this.t.wheels.radius + this.t.wheels.y) / SHADOW_HEIGHT));
     this.shadow.setPosition(px(c.x), px(-g + 0.04)).setRotation(-slope)
-      .setScale((1 - lift * 0.6) / ART_SCALE, (1 - lift * 0.4) / ART_SCALE).setAlpha(0.85 * (1 - lift) ** 1.4);
+      .setScale((this.look.shadow * (1 - lift * 0.6)) / ART_SCALE, (1 - lift * 0.4) / ART_SCALE).setAlpha(0.85 * (1 - lift) ** 1.4);
   }
 
   /** Bends both arms so the hands stay on the steering wheel. */
@@ -80,7 +82,7 @@ export class CarView {
     const chassis = this.car.chassis.pose(alpha, { x: 0, y: 0, angle: 0 });
     this.arms.forEach((arm, i) => {
       const s = local(torso, i ? 0.02 : 0.08, this.t.driver.torsoLength / 2 - 0.09);
-      const h = local(chassis, HANDS.x + (i ? 0 : 0.04), HANDS.y);
+      const h = local(chassis, this.look.hands.x + (i ? 0 : 0.04), this.look.hands.y);
       const dx = h.x - s.x, dy = h.y - s.y;
       const d = Math.min(len * 1.98, Math.max(0.05, Math.hypot(dx, dy)));
       const aim = Math.atan2(dy, dx), bend = Math.acos(d / (2 * len));

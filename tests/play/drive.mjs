@@ -61,7 +61,7 @@ async function desktop() {
   check('old chunks removed', crash.bodies <= 20, `bodies=${crash.bodies}`);
   await page.waitForTimeout(100);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
-  check('run is saved', saved.best === Math.floor(crash.d) && saved.coins > 0, JSON.stringify(saved));
+  check('run is saved', saved.maps.country === Math.floor(crash.d) && saved.coins > 0, JSON.stringify(saved));
   const joke = await page.locator('.joke').innerText();
   check('one-liner shown', joke.length > 10, joke);
   await page.keyboard.press('Enter');
@@ -74,7 +74,7 @@ async function desktop() {
   await page.reload();
   await page.waitForFunction(() => window.ppd?.sim);
   await page.waitForTimeout(300);
-  check('progress survives a reload', await page.locator('.hud-distance span').innerText() === `Best ${saved.best} m`);
+  check('progress survives a reload', await page.locator('.hud-distance span').innerText() === `Best ${saved.maps.country} m`);
   // Debug panel changes physics live.
   await page.click('.tune-toggle');
   await page.click('.debug summary:text("world")');
@@ -118,7 +118,7 @@ async function fuel() {
   await page.click('[data-upgrade=engine] .buy');
   await page.click('[data-upgrade=engine] .buy');
   const bought = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
-  check('buying upgrades spends coins and is saved', bought.upgrades.engine === 2 && bought.coins < 240, JSON.stringify(bought));
+  check('buying upgrades spends coins and is saved', bought.cars.banger.engine === 2 && bought.coins < 240, JSON.stringify(bought));
   check('cannot buy what you cannot afford', await page.locator('[data-upgrade=engine] .buy').isDisabled());
   await page.screenshot({ path: `${SHOTS}garage.png` });
   await page.click('.garage .primary');
@@ -158,9 +158,25 @@ async function phone() {
   await page.evaluate(() => { window.ppd.save.data.coins = 1234; window.ppd.garage.open(); });
   await page.screenshot({ path: `${SHOTS}phone-garage.png` });
   await page.tap('[data-upgrade=tank] .buy');
-  check('garage works by touch', await page.evaluate(() => window.ppd.save.data.upgrades.tank === 1));
+  check('garage works by touch', await page.evaluate(() => window.ppd.save.data.cars.banger.tank === 1));
   check('garage fits the phone', await page.evaluate(() => { const c = document.querySelector('.garage .card'); return c.scrollHeight <= c.clientHeight + 1; }));
+  // Unlock a car and a map by touch, then drive them.
+  const fits = () => page.evaluate(() => { const c = document.querySelector('.garage .card'); return c.scrollHeight <= c.clientHeight + 1; });
+  await page.tap('[data-tab=cars]');
+  check('cannot unlock what you cannot afford', await page.locator('[data-pick=car-icecream] .buy').isDisabled());
+  await page.evaluate(() => { window.ppd.save.data.coins = 9000; window.ppd.garage.open(); });
+  await page.tap('[data-pick=car-bathtub] .buy');
+  await page.screenshot({ path: `${SHOTS}phone-cars.png` });
+  check('cars page fits the phone', await fits());
+  await page.tap('[data-tab=maps]');
+  await page.tap('[data-pick=map-snow] .buy');
+  await page.screenshot({ path: `${SHOTS}phone-maps.png` });
+  check('maps page fits the phone', await fits());
+  const owned = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
+  check('unlocking spends coins and is saved', owned.coins === 3000 && owned.car === 'bathtub' && owned.map === 'snow', JSON.stringify(owned));
   await page.tap('.garage .primary');
+  const ride = await page.evaluate(() => { const { wheels, terrain } = window.ppd.sim.tuning; return [wheels.radius, terrain.maxSlopeEnd]; });
+  check('the next run uses the new car and map', ride[0] === 0.66 && ride[1] < 0.8, ride.join());
   const cost = await page.evaluate(() => {
     const s = window.ppd.sim; const t = performance.now();
     for (let i = 0; i < 1200; i++) s.step({ gas: false, brake: false });

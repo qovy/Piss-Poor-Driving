@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PPM } from '../render/units';
 import { TUNING, cloneTuning } from '../config/tuning';
-import { applyUpgrades, buyUpgrade } from '../game/Upgrades';
+import { applyLoadout, buyUpgrade, chooseCar, chooseMap, currentUpgrades } from '../game/Upgrades';
 import { Simulation } from '../game/Simulation';
 import { InputControls } from '../input/Controls';
 import { CarView } from '../render/CarView';
@@ -11,7 +11,8 @@ import { ForegroundView } from '../render/ForegroundView';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
 import { SaveStore, browserStorage } from '../save/SaveStore';
-import { THEMES, type ThemeId } from '../render/art/themes';
+import { carPreview, mapPreview } from '../render/art/previews';
+import { THEMES } from '../render/art/themes';
 import type { BackdropScene } from './BackdropScene';
 import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
@@ -55,11 +56,16 @@ export class DriveScene extends Phaser.Scene {
     this.hud = new Hud(ui);
     this.pedals = new Pedals(ui, this.controls);
     this.over = new GameOver(ui, () => this.restart(false));
-    this.garage = new Garage(ui, this.save.data, TUNING.upgrades, (id) => {
-      if (!buyUpgrade(this.save.data, id, TUNING.upgrades)) return false;
-      this.save.write();
-      return true;
-    }, () => this.restart(false));
+    const { data } = this.save;
+    /** Saves straight away whenever a purchase or choice went through. */
+    const keep = (done: boolean) => { if (done) this.save.write(); return done; };
+    this.garage = new Garage(ui, data, TUNING.upgrades, {
+      buyUpgrade: (id) => keep(buyUpgrade(data, id, TUNING.upgrades)),
+      chooseCar: (id) => keep(chooseCar(data, id)),
+      chooseMap: (id) => keep(chooseMap(data, id)),
+      drive: () => this.restart(false),
+      carPicture: carPreview, mapPicture: mapPreview,
+    });
     const visit = el('button', 'big', 'Garage', this.over.buttons);
     visit.type = 'button';
     visit.addEventListener('click', () => { this.over.hide(); this.garage.open(); });
@@ -69,7 +75,7 @@ export class DriveScene extends Phaser.Scene {
       if (e.code === 'KeyR' || confirm) { e.preventDefault(); this.restart(false); }
     });
     if (SHOW_TUNING) new DebugPanel(ui, TUNING, {
-      changed: () => { applyUpgrades(TUNING, this.save.data.upgrades, this.tuned); this.sim.applyTuning(); },
+      changed: () => { this.equip(); this.sim.applyTuning(); },
       restart: (same) => this.restart(same),
     });
     // Never lose coins to a closed tab.
@@ -84,20 +90,25 @@ export class DriveScene extends Phaser.Scene {
     return s !== null && Number.isFinite(Number(s)) ? Number(s) : randomSeed();
   }
 
+  private equip(): void {
+    const { data } = this.save;
+    applyLoadout(TUNING, currentUpgrades(data), this.tuned, data.car, data.map);
+  }
+
   private start(seed: number): void {
-    applyUpgrades(TUNING, this.save.data.upgrades, this.tuned);
+    this.equip();
     this.sim = new Simulation(this.tuned, seed);
-    const theme: ThemeId = 'country';
+    const theme = this.save.data.map;
     const groundAt = (x: number) => this.sim.terrain.heightAt(x);
     this.backdrop.setTheme(theme);
-    this.terrainView = new TerrainView(this, TUNING.terrain.chunkLength, theme, seed, this.save.data.best);
+    this.terrainView = new TerrainView(this, TUNING.terrain.chunkLength, theme, seed, this.save.best);
     this.sim.chunks.listen(this.terrainView);
-    this.carView = new CarView(this, this.sim.car, this.tuned, groundAt);
+    this.carView = new CarView(this, this.sim.car, this.tuned, this.save.data.car, groundAt);
     this.dust = new Dust(this, this.sim.car, THEMES[theme].ground.dust);
     this.foreground = new ForegroundView(this, theme, seed, groundAt);
     this.pickupView = new PickupView(this, this.sim.pickups);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
-    this.bestBefore = this.save.data.best;
+    this.bestBefore = this.save.best;
     this.hud.clearBonuses();
     this.crashedFor = 0;
     this.over.hide();
@@ -147,8 +158,8 @@ export class DriveScene extends Phaser.Scene {
       const wait = sim.state === 'crashed' ? TUNING.ragdoll.showTime : 0;
       if (this.crashedFor > wait && !this.over.visible && !this.garage.visible) {
         this.over.show({
-          cause: sim.state, distance: Math.floor(sim.distance), best: this.save.data.best,
-          record: this.save.data.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins,
+          cause: sim.state, distance: Math.floor(sim.distance), best: this.save.best,
+          record: this.save.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins,
         });
       }
     }

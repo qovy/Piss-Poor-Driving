@@ -55,6 +55,7 @@ export class DebugPanel {
     const box = el('details', '', '', this.panel);
     el('summary', '', name, box);
     for (const key of Object.keys(values)) {
+      if (typeof values[key] !== 'number') continue;
       const def = defaults[key]!;
       const label = el('label', '', '', box);
       el('span', '', key + (NEEDS_RESTART(name, key) ? ' *' : ''), label);
@@ -82,7 +83,7 @@ export class DebugPanel {
     for (const name of Object.keys(this.tuning) as Array<keyof Tuning>) {
       const now = this.tuning[name] as Group;
       const def = DEFAULT_TUNING[name] as Group;
-      for (const k of Object.keys(now)) if (now[k] !== def[k]) (out[name] ??= {})[k] = now[k]!;
+      for (const k of Object.keys(now)) if (typeof now[k] === 'number' && now[k] !== def[k]) (out[name] ??= {})[k] = now[k]!;
     }
     return out;
   }

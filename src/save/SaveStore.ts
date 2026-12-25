@@ -1,35 +1,53 @@
+import { CAR_IDS, MAP_IDS, type CarId, type MapId } from '../config/tuning';
+
 export const UPGRADE_IDS = ['engine', 'suspension', 'tyres', 'tank'] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
 export type UpgradeLevels = Record<UpgradeId, number>;
 
+export const noUpgrades = (): UpgradeLevels => ({ engine: 0, suspension: 0, tyres: 0, tank: 0 });
+
 export interface SaveData {
-  version: 1;
+  version: 2;
   coins: number;
-  best: number;
-  upgrades: UpgradeLevels;
+  /** What the player has picked. Always something they own. */
+  car: CarId;
+  map: MapId;
+  /** Owned cars and their upgrades. */
+  cars: Partial<Record<CarId, UpgradeLevels>>;
+  /** Unlocked maps and the best distance on each. */
+  maps: Partial<Record<MapId, number>>;
 }
 
 export const SAVE_KEY = 'piss-poor-driving.save';
 const LIMIT = 1e9;
 
 export function emptySave(): SaveData {
-  return { version: 1, coins: 0, best: 0, upgrades: { engine: 0, suspension: 0, tyres: 0, tank: 0 } };
+  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 } };
 }
 
 const whole = (v: unknown, max: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0;
+const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? v as Record<string, unknown> : {});
 
 /** Turns anything found in storage into a safe save, keeping whatever is usable. */
 export function readSave(text: string | null, maxLevel: number): SaveData {
   const save = emptySave();
   let raw: unknown;
   try { raw = JSON.parse(text ?? ''); } catch { return save; }
-  if (typeof raw !== 'object' || raw === null) return save;
-  const r = raw as Record<string, unknown>;
+  const r = record(raw);
   save.coins = whole(r.coins, LIMIT);
-  save.best = whole(r.best, LIMIT);
-  const levels = (typeof r.upgrades === 'object' && r.upgrades !== null ? r.upgrades : {}) as Record<string, unknown>;
-  for (const id of UPGRADE_IDS) save.upgrades[id] = whole(levels[id], maxLevel);
+  // Version 1 had a single car and a single map.
+  const cars = record(r.cars ?? { banger: r.upgrades });
+  const maps = record(r.maps ?? { country: r.best });
+  for (const id of CAR_IDS) {
+    if (!(id in cars)) continue;
+    const from = record(cars[id]), levels = noUpgrades();
+    for (const u of UPGRADE_IDS) levels[u] = whole(from[u], maxLevel);
+    save.cars[id] = levels;
+  }
+  for (const id of MAP_IDS) if (id in maps) save.maps[id] = whole(maps[id], LIMIT);
+  save.car = CAR_IDS.find((id) => id === r.car && save.cars[id]) ?? save.car;
+  save.map = MAP_IDS.find((id) => id === r.map && save.maps[id] !== undefined) ?? save.map;
   return save;
 }
 
@@ -47,11 +65,14 @@ export class SaveStore {
 
   addCoins(n: number): void { this.data.coins = Math.min(LIMIT, this.data.coins + Math.max(0, Math.floor(n))); }
 
+  /** Best distance on the chosen map. */
+  get best(): number { return this.data.maps[this.data.map] ?? 0; }
+
   /** Returns true when this beats the old best. */
   recordDistance(metres: number): boolean {
     const d = Math.floor(metres);
-    if (d <= this.data.best) return false;
-    this.data.best = d;
+    if (d <= this.best) return false;
+    this.data.maps[this.data.map] = d;
     return true;
   }
 

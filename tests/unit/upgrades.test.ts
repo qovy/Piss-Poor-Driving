@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING, cloneTuning } from '../../src/config/tuning';
-import { applyUpgrades, buyUpgrade, upgradeCost } from '../../src/game/Upgrades';
-import { UPGRADE_IDS, emptySave, type UpgradeLevels } from '../../src/save/SaveStore';
+import { applyLoadout, buyUpgrade, upgradeCost } from '../../src/game/Upgrades';
+import { UPGRADE_IDS, emptySave, noUpgrades, type UpgradeLevels } from '../../src/save/SaveStore';
 import { Simulation } from '../../src/game/Simulation';
 import { CAUTIOUS } from './fairness';
 import { botControls } from './bot';
 
 const cfg = DEFAULT_TUNING.upgrades;
-const levels = (over: Partial<UpgradeLevels> = {}): UpgradeLevels => ({ ...emptySave().upgrades, ...over });
-const tuned = (over: Partial<UpgradeLevels>) => applyUpgrades(DEFAULT_TUNING, levels(over), cloneTuning());
+const levels = (over: Partial<UpgradeLevels> = {}): UpgradeLevels => ({ ...noUpgrades(), ...over });
+const tuned = (over: Partial<UpgradeLevels>) => applyLoadout(DEFAULT_TUNING, levels(over), cloneTuning());
 
 describe('buying upgrades', () => {
   it('takes the coins and adds a level', () => {
@@ -17,7 +17,7 @@ describe('buying upgrades', () => {
     s.coins = cost + 7;
     expect(buyUpgrade(s, 'engine', cfg)).toBe(true);
     expect(s.coins).toBe(7);
-    expect(s.upgrades).toEqual(levels({ engine: 1 }));
+    expect(s.cars.banger).toEqual(levels({ engine: 1 }));
   });
 
   it('refuses when short of coins or fully upgraded', () => {
@@ -25,7 +25,7 @@ describe('buying upgrades', () => {
     s.coins = upgradeCost(cfg, 0)! - 1;
     expect(buyUpgrade(s, 'tank', cfg)).toBe(false);
     s.coins = 1e6;
-    s.upgrades.tank = cfg.maxLevel;
+    s.cars.banger!.tank = cfg.maxLevel;
     const before = structuredClone(s);
     expect(buyUpgrade(s, 'tank', cfg)).toBe(false);
     expect(s).toEqual(before);
@@ -47,9 +47,9 @@ describe('upgrade effects', () => {
   it('does not stack when applied twice', () => {
     const out = cloneTuning();
     const l = levels({ engine: 3 });
-    applyUpgrades(DEFAULT_TUNING, l, out);
+    applyLoadout(DEFAULT_TUNING, l, out);
     const once = structuredClone(out);
-    expect(applyUpgrades(DEFAULT_TUNING, l, out)).toEqual(once);
+    expect(applyLoadout(DEFAULT_TUNING, l, out)).toEqual(once);
   });
 
   it('improves the right things', () => {

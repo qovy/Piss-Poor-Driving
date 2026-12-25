@@ -29,6 +29,8 @@ export const DEFAULT_TUNING = {
     airSpinShare: 0.12,
   },
   chassis: {
+    /** Collision outline, metres from the chassis middle. Convex, 8 points at most. */
+    outline: [[-1.4, -0.2], [-1.2, -0.34], [1.25, -0.34], [1.5, -0.15], [1.42, 0.12], [0.75, 0.24], [-1.35, 0.26]],
     mass: 105,
     /** Centre of mass, relative to the chassis middle. Lower = more stable. */
     comX: 0.04,
@@ -219,3 +221,75 @@ export function cloneTuning(t: Tuning = DEFAULT_TUNING): Tuning {
 
 /** The live values used by the running game. */
 export const TUNING: Tuning = cloneTuning();
+
+type Numbers<T> = { [K in keyof T as T[K] extends number ? K : never]?: number };
+type Patch = { [G in keyof Tuning]?: Numbers<Tuning[G]> };
+
+/** How a car or map differs from the base values above. */
+export interface Variant {
+  /** Coins to unlock. 0 = owned from the start. */
+  price: number;
+  /** Replaces base values. */
+  set?: Patch;
+  /** Multiplies base values, so base edits in the debug panel still carry through. */
+  scale?: Patch;
+}
+
+export const CARS = {
+  /** The stock all-rounder: exactly the base values. */
+  banger: { price: 0 },
+  /** Light and twitchy with tiny wheels. Flips easily, on purpose or not. */
+  trolley: {
+    price: 1200,
+    outline: [[-0.95, -0.1], [-0.8, -0.24], [0.8, -0.24], [1.12, 0.42], [-1.05, 0.5]],
+    set: {
+      chassis: { mass: 66, inertia: 46, comX: 0.02, comY: -0.2 },
+      wheels: { radius: 0.3, mass: 5, rearX: -0.74, frontX: 0.76, y: -0.5 },
+      suspension: { travel: 0.26 },
+      driver: { seatX: -0.2, seatY: 0.1 },
+    },
+    scale: { engine: { torque: 0.44, reverseTorque: 0.42, brakeTorque: 0.36, topSpeed: 1.06, coastTorque: 0.4 }, air: { tiltTorque: 0.6, maxSpin: 1.15 }, fuel: { gasDrain: 0.95 } },
+  },
+  /** Huge soft wheels that climb anything, slowly. */
+  bathtub: {
+    price: 4000,
+    outline: [[-1.0, -0.36], [0.95, -0.36], [1.3, -0.1], [1.42, 0.28], [-1.5, 0.34], [-1.35, -0.1]],
+    set: {
+      chassis: { mass: 145, inertia: 125, comX: 0.02, comY: -0.32 },
+      wheels: { radius: 0.66, mass: 17, rearX: -1.08, frontX: 1.1, y: -0.62, bounce: 0.2 },
+      suspension: { travel: 0.46, frequency: 3.4 },
+      driver: { seatX: -0.25, seatY: 0.04 },
+    },
+    scale: { engine: { torque: 2.45, reverseTorque: 2.2, brakeTorque: 2.1, topSpeed: 0.9, coastTorque: 2 }, tyres: { grip: 1.15 }, air: { tiltTorque: 1.9 }, fuel: { gasDrain: 1.06 } },
+  },
+  /** Heavy, tall and quick. A big tank, and a lot to go wrong. */
+  icecream: {
+    price: 9000,
+    outline: [[-1.5, -0.3], [1.45, -0.3], [1.62, -0.05], [1.25, 0.34], [0.9, 0.94], [-1.5, 0.98]],
+    set: {
+      chassis: { mass: 165, inertia: 150, comX: 0.05, comY: -0.24 },
+      wheels: { radius: 0.42, mass: 13, rearX: -1.02, frontX: 1.04, y: -0.5 },
+      driver: { seatX: -0.05, seatY: 0.7 },
+    },
+    scale: { engine: { torque: 1.72, reverseTorque: 1.5, brakeTorque: 1.5, topSpeed: 1.16, coastTorque: 1.5 }, air: { tiltTorque: 1.95 }, fuel: { capacity: 1.25, gasDrain: 1.05 } },
+  },
+} satisfies Record<string, Variant & { outline?: number[][] }>;
+
+export const MAPS = {
+  country: { price: 0 },
+  /** Slippery: brake early. Hills are longer and gentler to match the grip. */
+  snow: {
+    price: 2000,
+    scale: { tyres: { grip: 0.56 }, chassis: { friction: 0.3 }, terrain: { maxSlopeStart: 0.85, maxSlopeEnd: 0.68, hillLength: 1.15 }, coins: { value: 1.4 } },
+  },
+  /** Low gravity: enormous jumps, and a long wait to regret them. */
+  moon: {
+    price: 7500,
+    scale: { world: { gravity: 0.42 }, engine: { topSpeed: 0.8, torque: 0.52, brakeTorque: 0.35 }, air: { groundTiltShare: 0.25 }, terrain: { hillLength: 1.3, rollLength: 1.3, bumpWeightEnd: 0.6, maxSlopeEnd: 0.88 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, coins: { value: 2 } },
+  },
+} satisfies Record<string, Variant>;
+
+export type CarId = keyof typeof CARS;
+export type MapId = keyof typeof MAPS;
+export const CAR_IDS = Object.keys(CARS) as CarId[];
+export const MAP_IDS = Object.keys(MAPS) as MapId[];

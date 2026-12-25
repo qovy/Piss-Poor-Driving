@@ -1,0 +1,39 @@
+import type { MapId } from '../config/tuning';
+
+export type ThemeId = MapId;
+
+/** One strip of scenery. Sizes are shares of the screen height. */
+export interface Layer { art: string; scroll: number; bottom: number; height: number; drift?: number }
+export interface Theme {
+  layers: readonly Layer[];
+  /** What the near bank fades into, matching the bottom of its picture. */
+  deep: string;
+  dust: number;
+  props: readonly string[];
+  foreground: readonly string[];
+}
+
+const near = (id: string, tops: readonly [number, number, number, number], heights: readonly [number, number, number, number]): Layer[] =>
+  [0.05, 0.13, 0.3, 0.55].map((scroll, i) => ({ art: `${id}-${i + 1}`, scroll, height: heights[i]!, bottom: tops[i]! + heights[i]! }));
+const clouds: Layer = { art: 'clouds', scroll: 0.02, bottom: 0.52, height: 0.48, drift: 0.006 };
+
+export const THEMES: Readonly<Record<ThemeId, Theme>> = {
+  country: {
+    layers: [clouds, ...near('country', [0.27, 0.34, 0.41, 0.52], [0.4, 0.42, 0.46, 0.4])],
+    deep: '#18160c', dust: 0xa38c6e,
+    props: ['tree-orange', 'bush', 'fence', 'tree-red', 'hay', 'pole', 'tree-gold', 'scarecrow', 'bush', 'fence', 'caravan', 'cone', 'sign-slow', 'sign-hill', 'sign-brakes', 'sign-help', 'sign-hope', 'sign-duck'],
+    foreground: ['fg-grass', 'fg-rock', 'fg-grass', 'fg-mushrooms', 'fg-tyre', 'fg-grass'],
+  },
+  snow: {
+    layers: [clouds, ...near('snow', [0.16, 0.34, 0.42, 0.53], [0.52, 0.42, 0.46, 0.4])],
+    deep: '#7689a5', dust: 0xf2f6fb,
+    props: ['pine', 'pine-2', 'snowman', 'fence-snow', 'pine', 'ski-lift', 'igloo', 'pine-2', 'cone', 'sign-ice', 'sign-cold', 'sign-grit', 'sign-hill', 'sign-duck'],
+    foreground: ['fg-drift', 'fg-snowrock', 'fg-drift', 'fg-ski'],
+  },
+  moon: {
+    layers: near('moon', [0.32, 0.4, 0.47, 0.6], [0.36, 0.4, 0.44, 0.4]),
+    deep: '#222222', dust: 0x9a978f,
+    props: ['crater-rock', 'rover', 'moon-rock', 'moon-flag', 'lander', 'crater-rock', 'cone', 'sign-gravity', 'sign-air', 'sign-help-moon', 'sign-duck'],
+    foreground: ['fg-moonrock', 'fg-moonrock', 'fg-moontyre', 'fg-moonrock'],
+  },
+};

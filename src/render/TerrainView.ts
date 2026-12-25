@@ -1,16 +1,21 @@
 import type Phaser from 'phaser';
 import { hash } from '../terrain/noise';
 import type { Chunk, ChunkListener } from '../terrain/ChunkManager';
-import { BANK_BOTTOM, BANK_TOP, GROUND_BOTTOM, GROUND_TOP, ROAD_BACK, bakeGround } from './art/groundArt';
-import { ART_SCALE } from './art/bake';
-import { PROPS, bakeProps } from './art/propArt';
-import { THEMES, type ThemeId } from './art/themes';
-import { px } from './units';
+import { drawPlain } from './effects';
+import { widthOf } from './pictures';
+import { THEMES, type ThemeId } from './themes';
+import { ART_SCALE, px } from './units';
 
+/** Heights below the wheels' path, in metres. They match the pictures made by art/ground.py. */
+const GROUND_TOP = -0.85;
+const GROUND_BOTTOM = 5.9;
+export const BANK_TOP = 2.15;
+const BANK_BOTTOM = BANK_TOP + 2.6;
+/** Roadside things stand here, on the verge behind the road. */
+const VERGE = -0.44;
 const DEEPEST = 60;
 const PROP_GAP = 5.5;
 const MILESTONE_EVERY = 100;
-const SIZES = new Map(PROPS.map((p) => [p.key, p]));
 
 /**
  * The road and its roadside. Each chunk is a few strips of cached texture
@@ -18,9 +23,8 @@ const SIZES = new Map(PROPS.map((p) => [p.key, p]));
  */
 export class TerrainView implements ChunkListener {
   private readonly parts = new Map<number, Phaser.GameObjects.GameObject[]>();
-  constructor(private readonly scene: Phaser.Scene, chunkLength: number, private readonly theme: ThemeId, private readonly seed: number, private readonly best: number) {
-    bakeGround(scene, chunkLength, theme);
-    bakeProps(scene);
+  constructor(private readonly scene: Phaser.Scene, private readonly theme: ThemeId, private readonly seed: number, private readonly best: number) {
+    drawPlain(scene, `${theme}-deep`, THEMES[theme].deep);
   }
 
   chunkAdded(c: Chunk): void {
@@ -58,8 +62,8 @@ export class TerrainView implements ChunkListener {
     const stand = (key: string, x: number, w: number, depth: number) => {
       const g = at(x);
       // Sink the base so nothing floats on a slope; the road hides the rest.
-      const sink = Math.abs(g.slope) * w * 0.32 + 0.08;
-      const img = this.scene.add.image(px(x), px(-g.y + ROAD_BACK + sink), key).setOrigin(0.5, 1).setScale(1 / ART_SCALE).setDepth(depth);
+      const sink = Math.abs(g.slope) * w * 0.32 + 0.1;
+      const img = this.scene.add.image(px(x), px(-g.y + VERGE + sink), key).setOrigin(0.5, 1).setScale(1 / ART_SCALE).setDepth(depth);
       parts.push(img);
       return img;
     };
@@ -71,8 +75,7 @@ export class TerrainView implements ChunkListener {
       if (x < first.x || x >= last.x || Math.abs(x) < 3) continue;
       // 5 shares no factor with any list length, so every prop appears before one repeats.
       const key = list[(((i * 5 + offset) % list.length) + list.length) % list.length]!;
-      const def = SIZES.get(key)!;
-      const img = stand(key, x, def.w, key.startsWith('sign') ? 2.5 : 2);
+      const img = stand(key, x, widthOf(key), key.startsWith('sign') ? 2.5 : 2);
       const size = 1 + hash(this.seed, 42, i) * 0.14;
       img.setScale(size / ART_SCALE);
       if (hash(this.seed, 43, i) > 0 && !key.startsWith('sign') && key !== 'moon-flag') img.setFlipX(true);
@@ -81,7 +84,7 @@ export class TerrainView implements ChunkListener {
     for (let m = Math.ceil(Math.max(1, first.x) / MILESTONE_EVERY) * MILESTONE_EVERY; m < last.x; m += MILESTONE_EVERY) {
       const s = stand('milestone', m, 0.8, 3).setScale(1.25 / ART_SCALE);
       parts.push(this.scene.add.text(s.x, s.y - px(0.62), String(m), {
-        fontFamily: '"Trebuchet MS", sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#2b2233',
+        fontFamily: '"Trebuchet MS", sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#26241f',
       }).setOrigin(0.5).setResolution(2.5).setDepth(3.1));
     }
     if (this.best > 20 && this.best >= first.x && this.best < last.x) stand('flag', this.best, 0.3, 3.2);

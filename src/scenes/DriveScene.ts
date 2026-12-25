@@ -11,8 +11,8 @@ import { ForegroundView } from '../render/ForegroundView';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
 import { SaveStore, browserStorage } from '../save/SaveStore';
-import { carPreview, mapPreview } from '../render/art/previews';
-import { THEMES } from '../render/art/themes';
+import { dropOtherMaps, loadPictures, pictureUrl, picturesFor } from '../render/pictures';
+import { THEMES } from '../render/themes';
 import type { BackdropScene } from './BackdropScene';
 import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
@@ -20,6 +20,7 @@ import { GameOver } from '../ui/GameOver';
 import { Garage } from '../ui/Garage';
 import { Hud } from '../ui/Hud';
 import { el } from '../ui/dom';
+import { Loading } from '../ui/Loading';
 import { RotateNotice } from '../ui/RotateNotice';
 import { updateReady } from '../pwa/updates';
 import { Pedals } from '../ui/Pedals';
@@ -41,6 +42,9 @@ export class DriveScene extends Phaser.Scene {
   private pedals!: Pedals;
   private hud!: Hud;
   private rotate!: RotateNotice;
+  private loading!: Loading;
+  /** False while a map's pictures load; nothing moves until then. */
+  private ready = false;
   private readonly save = new SaveStore(browserStorage(), TUNING.upgrades.maxLevel);
   /** Base tuning plus bought upgrades. This is what the car actually uses. */
   private readonly tuned = cloneTuning();
@@ -55,6 +59,7 @@ export class DriveScene extends Phaser.Scene {
   create(): void {
     this.backdrop = this.scene.get('backdrop') as BackdropScene;
     const ui = document.getElementById('ui')!;
+    ui.style.setProperty('--coin', `url("${pictureUrl('coin')}")`);
     this.controls = new InputControls(window);
     this.hud = new Hud(ui);
     this.pedals = new Pedals(ui, this.controls);
@@ -67,7 +72,7 @@ export class DriveScene extends Phaser.Scene {
       chooseCar: (id) => keep(chooseCar(data, id)),
       chooseMap: (id) => keep(chooseMap(data, id)),
       drive: () => this.restart(false),
-      carPicture: carPreview, mapPicture: mapPreview,
+      picture: (id) => pictureUrl(`card-${id}`),
     });
     const visit = el('button', 'big', 'Garage', this.over.buttons);
     visit.type = 'button';
@@ -78,12 +83,13 @@ export class DriveScene extends Phaser.Scene {
       if (e.code === 'KeyR' || confirm) { e.preventDefault(); this.restart(false); }
     });
     if (SHOW_TUNING) new DebugPanel(ui, TUNING, {
-      changed: () => { this.equip(); this.sim.applyTuning(); },
+      changed: () => { this.equip(); if (this.ready) this.sim.applyTuning(); },
       restart: (same) => this.restart(same),
     });
     // Never lose coins to a closed tab.
     window.addEventListener('pagehide', () => this.save.write());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save.write(); });
+    this.loading = new Loading(ui);
     this.rotate = new RotateNotice(ui);
     this.start(this.firstSeed());
   }
@@ -99,16 +105,28 @@ export class DriveScene extends Phaser.Scene {
     applyLoadout(TUNING, currentUpgrades(data), this.tuned, data.car, data.map);
   }
 
+  /** Starts at once if the pictures are already here, or as soon as they are. */
   private start(seed: number): void {
+    const { car, map } = this.save.data;
+    const names = picturesFor(car, map);
+    this.ready = false;
+    if (names.every((n) => this.textures.exists(n))) { this.begin(seed); return; }
+    this.loading.show();
+    loadPictures(this.textures, names).then(() => this.begin(seed), () => this.loading.failed(() => this.start(seed)));
+  }
+
+  private begin(seed: number): void {
+    this.loading.hide();
     this.equip();
     this.sim = new Simulation(this.tuned, seed);
     const theme = this.save.data.map;
     const groundAt = (x: number) => this.sim.terrain.heightAt(x);
     this.backdrop.setTheme(theme);
-    this.terrainView = new TerrainView(this, TUNING.terrain.chunkLength, theme, seed, this.save.best);
+    dropOtherMaps(this.textures, theme);
+    this.terrainView = new TerrainView(this, theme, seed, this.save.best);
     this.sim.chunks.listen(this.terrainView);
     this.carView = new CarView(this, this.sim.car, this.tuned, this.save.data.car, groundAt);
-    this.dust = new Dust(this, this.sim.car, THEMES[theme].ground.dust);
+    this.dust = new Dust(this, this.sim.car, this.tuned.wheels.radius, THEMES[theme].dust);
     this.foreground = new ForegroundView(this, theme, seed, groundAt);
     this.pickupView = new PickupView(this, this.sim.pickups);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
@@ -117,9 +135,11 @@ export class DriveScene extends Phaser.Scene {
     this.crashedFor = 0;
     this.over.hide();
     this.garage.hide();
+    this.ready = true;
   }
 
   restart(sameRoad: boolean): void {
+    if (!this.ready) return;
     // Between runs is the one moment a new version can load unnoticed.
     if (updateReady()) { this.save.write(); location.reload(); return; }
     const seed = sameRoad ? this.sim.seed : randomSeed();
@@ -132,7 +152,7 @@ export class DriveScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    if (this.rotate.showing) return;
+    if (!this.ready || this.rotate.showing) return;
     if (updateReady() && !this.sim.fuel.started && !this.garage.visible) { location.reload(); return; }
     const dt = delta / 1000;
     const { sim } = this;

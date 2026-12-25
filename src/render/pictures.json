@@ -1,0 +1,446 @@
+{
+"banger-back": {
+"w": 360,
+"h": 220
+},
+"banger-body": {
+"w": 360,
+"h": 220
+},
+"banger-front": {
+"w": 104,
+"h": 104
+},
+"banger-rear": {
+"w": 104,
+"h": 104
+},
+"bathtub-back": {
+"w": 360,
+"h": 320
+},
+"bathtub-body": {
+"w": 360,
+"h": 320
+},
+"bathtub-front": {
+"w": 150,
+"h": 150
+},
+"bathtub-rear": {
+"w": 150,
+"h": 150
+},
+"bush": {
+"w": 260,
+"h": 160
+},
+"caravan": {
+"w": 480,
+"h": 300
+},
+"card-banger": {
+"w": 360,
+"h": 200
+},
+"card-bathtub": {
+"w": 360,
+"h": 200
+},
+"card-country": {
+"w": 360,
+"h": 200
+},
+"card-icecream": {
+"w": 360,
+"h": 200
+},
+"card-moon": {
+"w": 360,
+"h": 200
+},
+"card-snow": {
+"w": 360,
+"h": 200
+},
+"card-trolley": {
+"w": 360,
+"h": 200
+},
+"clouds": {
+"w": 2048,
+"h": 510,
+"top": 54,
+"solid": 510
+},
+"coin": {
+"w": 72,
+"h": 72
+},
+"cone": {
+"w": 100,
+"h": 110
+},
+"country-1": {
+"w": 2048,
+"h": 510,
+"top": 125,
+"solid": 245,
+"below": "#95a393"
+},
+"country-2": {
+"w": 2048,
+"h": 510,
+"top": 38,
+"solid": 124,
+"below": "#a8a274"
+},
+"country-3": {
+"w": 2048,
+"h": 510,
+"top": 5,
+"solid": 154,
+"below": "#a79963"
+},
+"country-4": {
+"w": 2048,
+"h": 510,
+"top": 11,
+"solid": 118,
+"below": "#857530"
+},
+"country-bank": {
+"w": 2048,
+"h": 222
+},
+"country-ground": {
+"w": 2048,
+"h": 576
+},
+"country-sky": {
+"w": 1600,
+"h": 800
+},
+"crater-rock": {
+"w": 280,
+"h": 190
+},
+"fence-snow": {
+"w": 400,
+"h": 160
+},
+"fence": {
+"w": 400,
+"h": 160
+},
+"fg-drift": {
+"w": 240,
+"h": 80
+},
+"fg-grass": {
+"w": 160,
+"h": 100
+},
+"fg-moonrock": {
+"w": 150,
+"h": 90
+},
+"fg-moontyre": {
+"w": 150,
+"h": 80
+},
+"fg-mushrooms": {
+"w": 110,
+"h": 80
+},
+"fg-rock": {
+"w": 150,
+"h": 90
+},
+"fg-ski": {
+"w": 100,
+"h": 180
+},
+"fg-snowrock": {
+"w": 150,
+"h": 90
+},
+"fg-tyre": {
+"w": 150,
+"h": 80
+},
+"flag": {
+"w": 180,
+"h": 300
+},
+"foreArm": {
+"w": 50,
+"h": 67
+},
+"fuel": {
+"w": 110,
+"h": 120
+},
+"hay": {
+"w": 200,
+"h": 170
+},
+"head-panic": {
+"w": 80,
+"h": 80
+},
+"head": {
+"w": 80,
+"h": 80
+},
+"helmet": {
+"w": 80,
+"h": 80
+},
+"icecream-back": {
+"w": 400,
+"h": 440
+},
+"icecream-body": {
+"w": 400,
+"h": 440
+},
+"icecream-front": {
+"w": 102,
+"h": 102
+},
+"icecream-rear": {
+"w": 102,
+"h": 102
+},
+"igloo": {
+"w": 340,
+"h": 190
+},
+"lander": {
+"w": 340,
+"h": 360
+},
+"milestone": {
+"w": 110,
+"h": 100
+},
+"moon-1": {
+"w": 2048,
+"h": 510,
+"top": 0,
+"solid": 81,
+"below": "#6f6b68"
+},
+"moon-2": {
+"w": 2048,
+"h": 510,
+"top": 3,
+"solid": 95,
+"below": "#7c7a76"
+},
+"moon-3": {
+"w": 2048,
+"h": 510,
+"top": 28,
+"solid": 92,
+"below": "#8e8a85"
+},
+"moon-4": {
+"w": 2048,
+"h": 510,
+"top": 41,
+"solid": 93,
+"below": "#918e88"
+},
+"moon-bank": {
+"w": 2048,
+"h": 222
+},
+"moon-flag": {
+"w": 200,
+"h": 300
+},
+"moon-ground": {
+"w": 2048,
+"h": 576
+},
+"moon-rock": {
+"w": 180,
+"h": 130
+},
+"moon-sky": {
+"w": 1600,
+"h": 800
+},
+"pedal-brake": {
+"w": 340,
+"h": 272
+},
+"pedal-gas": {
+"w": 300,
+"h": 272
+},
+"pine-2": {
+"w": 380,
+"h": 610,
+"top": 44,
+"solid": 610
+},
+"pine": {
+"w": 380,
+"h": 610
+},
+"pole": {
+"w": 260,
+"h": 740
+},
+"rover": {
+"w": 300,
+"h": 210
+},
+"scarecrow": {
+"w": 260,
+"h": 300
+},
+"shin": {
+"w": 50,
+"h": 73
+},
+"sign-air": {
+"w": 240,
+"h": 270
+},
+"sign-brakes": {
+"w": 240,
+"h": 270
+},
+"sign-cold": {
+"w": 240,
+"h": 270
+},
+"sign-duck": {
+"w": 240,
+"h": 270
+},
+"sign-gravity": {
+"w": 240,
+"h": 270
+},
+"sign-grit": {
+"w": 240,
+"h": 270
+},
+"sign-help-moon": {
+"w": 240,
+"h": 270
+},
+"sign-help": {
+"w": 240,
+"h": 270
+},
+"sign-hill": {
+"w": 240,
+"h": 270
+},
+"sign-hope": {
+"w": 240,
+"h": 270
+},
+"sign-ice": {
+"w": 240,
+"h": 270
+},
+"sign-slow": {
+"w": 240,
+"h": 270
+},
+"ski-lift": {
+"w": 320,
+"h": 740
+},
+"snow-1": {
+"w": 2048,
+"h": 510,
+"top": 54,
+"solid": 259,
+"below": "#ced6dc"
+},
+"snow-2": {
+"w": 2048,
+"h": 510,
+"top": 46,
+"solid": 126,
+"below": "#c8cfd8"
+},
+"snow-3": {
+"w": 2048,
+"h": 510,
+"top": 26,
+"solid": 162,
+"below": "#cad0d7"
+},
+"snow-4": {
+"w": 2048,
+"h": 510,
+"top": 30,
+"solid": 66,
+"below": "#cad1d5"
+},
+"snow-bank": {
+"w": 2048,
+"h": 222
+},
+"snow-ground": {
+"w": 2048,
+"h": 576
+},
+"snow-sky": {
+"w": 1600,
+"h": 800
+},
+"snowman": {
+"w": 220,
+"h": 270
+},
+"thigh": {
+"w": 50,
+"h": 73
+},
+"torso": {
+"w": 64,
+"h": 80
+},
+"tree-gold": {
+"w": 580,
+"h": 580
+},
+"tree-orange": {
+"w": 580,
+"h": 580
+},
+"tree-red": {
+"w": 580,
+"h": 580
+},
+"trolley-back": {
+"w": 340,
+"h": 240
+},
+"trolley-body": {
+"w": 340,
+"h": 240
+},
+"trolley-front": {
+"w": 76,
+"h": 76
+},
+"trolley-rear": {
+"w": 76,
+"h": 76
+},
+"upperArm": {
+"w": 50,
+"h": 67
+}
+}

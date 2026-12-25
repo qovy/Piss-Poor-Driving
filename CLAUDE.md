@@ -1,6 +1,6 @@
 # Piss Poor Driving
 
-2D hill-driving browser game. TypeScript, Vite, Phaser 3 (rendering), Planck.js (physics). No backend; progress goes in localStorage. Tone: goofy, sarcastic, cartoonish. No gore, no toilet or sexual jokes.
+2D hill-driving browser game. TypeScript, Vite, Phaser 3 (rendering), Planck.js (physics). No backend; progress goes in localStorage. Look: realistic, 2.5D. Tone: goofy and sarcastic. No gore, no toilet or sexual jokes.
 
 ## Commands
 
@@ -16,7 +16,9 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/config/tuning.ts`: every physics and tuning value. Never hard-code one elsewhere. The debug panel builds itself from this file
 - `src/physics/`: car, driver, terrain collision. `src/terrain/`: seeded road and chunks
 - `src/game/Simulation.ts`: one run, with no Phaser or browser code, so tests can drive it
-- `src/render/`: drawing only, reads the simulation. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
+- `art/`: Python models rendered with Blender into `public/art/*.webp`. `art/make.py` renders all or some; `QUICK=1` gives fast drafts (never commit those). See the README for setup
+- `src/render/`: drawing only, reads the simulation. `pictures.ts` loads the current map's pictures and frees the last map's; `themes.ts` lists what each map uses; `pictures.json` is written by `art/items.py index`. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
+- `src/pwa/` and `scripts/offline.ts`: service worker. Its file list is made at build time
 - `src/scenes/DriveScene.ts`: wires the parts together; holds no rules. `BackdropScene.ts`: parallax sky, skips hidden pixels
 - `tests/unit/`: Vitest. `tests/play/`: Playwright scripts, local only
 
@@ -25,8 +27,10 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - World units are metres, Y up. Rendering converts with `px()` and flips Y
 - Physics runs at a fixed step; rendering blends between steps
 - Road slope is capped by the generator, and the fairness tests prove a stock car can drive it. Keep it that way: a crash must be the player's fault
-- Cache drawn art as textures; do not redraw it every frame
-- Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), a drawing (`carArt.ts`, `themes.ts`) and a name (`Garage.ts`). Upgrades belong to a car, best distances to a map
+- Only our own rendered pictures: no outside models, photos, textures or sounds
+- Pictures are 100 px per metre; cars are drawn around the chassis middle, props stand on the bottom edge
+- Never redraw art every frame. Skip hidden pixels in the backdrop
+- Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`Garage.ts`). Upgrades belong to a car, best distances to a map
 - A new car or map must pass the `fairness*Cars` tests
 - Do not add multiplayer or accounts yet, but do not make them hard to add
 - Phaser stays on 3.x. Planck stays on 1.4.2 while the project uses Node 22

@@ -3,9 +3,9 @@ import type { CarId, Tuning } from '../config/tuning';
 import type { Car } from '../physics/Car';
 import type { LimbKind } from '../physics/Driver';
 import type { Pose, TrackedBody } from '../physics/TrackedBody';
-import { ART_SCALE, bake } from './art/bake';
-import { CAR_ART, drawDriver, drawEffects, type CarArt } from './art/carArt';
-import { px } from './units';
+import { CAR_LOOKS, type CarLook } from './cars';
+import { drawEffects } from './effects';
+import { ART_SCALE, px } from './units';
 
 const SHADOW_HEIGHT = 6;
 
@@ -19,14 +19,12 @@ export class CarView {
   private readonly head: Phaser.GameObjects.Image;
   private readonly helmet: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Image;
-  private readonly look: CarArt;
+  private readonly look: CarLook;
   private ragdoll = false;
 
   constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly groundAt: (x: number) => number) {
-    const look = this.look = CAR_ART[id];
-    look.draw((key, w, h, draw) => bake(scene, `${id}-${key}`, w, h, draw));
-    drawDriver((key, w, h, draw) => bake(scene, key, w, h, draw));
-    drawEffects((key, w, h, draw) => bake(scene, key, w, h, draw));
+    const look = this.look = CAR_LOOKS[id];
+    drawEffects(scene);
     const d = car.driver;
     this.shadow = this.image('shadow', 6);
     this.part(car.chassis, `${id}-back`, 8);
@@ -36,8 +34,9 @@ export class CarView {
     this.head = this.part(d.head, 'head', 10).setScale(headScale / ART_SCALE);
     this.helmet = this.part(d.head, 'helmet', 10.1).setScale(headScale / ART_SCALE);
     const wheelScale = t.wheels.radius / look.wheelRadius;
-    this.part(car.rear.tracked, `${id}-rear`, 10.8).setScale(wheelScale / ART_SCALE);
-    this.part(car.front.tracked, `${id}-front`, 10.8).setScale(wheelScale / ART_SCALE);
+    const wheelDepth = look.outerWheels ? 11.2 : 10.8;
+    this.part(car.rear.tracked, `${id}-rear`, wheelDepth).setScale(wheelScale / ART_SCALE);
+    this.part(car.front.tracked, `${id}-front`, wheelDepth).setScale(wheelScale / ART_SCALE);
     this.part(car.chassis, `${id}-body`, 11);
   }
 
@@ -71,7 +70,7 @@ export class CarView {
     const g = this.groundAt(c.x);
     const slope = Math.atan((this.groundAt(c.x + 0.9) - this.groundAt(c.x - 0.9)) / 1.8);
     const lift = Math.min(1, Math.max(0, (c.y - g - this.t.wheels.radius + this.t.wheels.y) / SHADOW_HEIGHT));
-    this.shadow.setPosition(px(c.x), px(-g + 0.04)).setRotation(-slope)
+    this.shadow.setPosition(px(c.x), px(-g + 0.02)).setRotation(-slope)
       .setScale((this.look.shadow * (1 - lift * 0.6)) / ART_SCALE, (1 - lift * 0.4) / ART_SCALE).setAlpha(0.85 * (1 - lift) ** 1.4);
   }
 

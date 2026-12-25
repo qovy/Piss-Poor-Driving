@@ -1,0 +1,50 @@
+import type Phaser from 'phaser';
+import type { CarId, MapId } from '../config/tuning';
+import index from './pictures.json';
+import { THEMES } from './themes';
+import { ART_SCALE, PPM } from './units';
+
+/**
+ * The finished pictures in public/art, all rendered from the models in art/.
+ * pictures.json lists their sizes. `art/make.py index` rebuilds it.
+ */
+export interface Picture { w: number; h: number; top?: number; solid?: number; below?: string }
+const PICTURES: Readonly<Record<string, Picture>> = index;
+
+export function picture(name: string): Picture {
+  const p = PICTURES[name];
+  if (!p) throw new Error(`No picture called ${name}`);
+  return p;
+}
+/** Width of a picture in metres. */
+export const widthOf = (name: string) => picture(name).w / (PPM * ART_SCALE);
+
+/** The one-file playtest build carries its pictures inside the page. */
+const inlined = (globalThis as { PPD_ART?: Record<string, string> }).PPD_ART;
+export const pictureUrl = (name: string) => inlined?.[name] ?? `${import.meta.env.BASE_URL}art/${name}.webp`;
+
+const ALWAYS = ['torso', 'head', 'head-panic', 'helmet', 'upperArm', 'foreArm', 'thigh', 'shin', 'fuel', 'coin', 'milestone', 'flag'];
+const ofMap = (id: MapId) => {
+  const t = THEMES[id];
+  return [`${id}-sky`, `${id}-ground`, `${id}-bank`, ...t.layers.map((l) => l.art), ...t.props, ...t.foreground];
+};
+
+export function picturesFor(car: CarId, map: MapId): string[] {
+  return [...new Set([...ALWAYS, ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...ofMap(map)])];
+}
+
+/** Loads whatever is missing. Rejects if any picture cannot be fetched. */
+export async function loadPictures(textures: Phaser.Textures.TextureManager, names: readonly string[]): Promise<void> {
+  await Promise.all(names.filter((n) => !textures.exists(n)).map(async (n) => {
+    const img = new Image();
+    img.src = pictureUrl(n);
+    await img.decode();
+    if (!textures.exists(n)) textures.addImage(n, img);
+  }));
+}
+
+/** Frees the pictures of maps other than this one. Nothing may be showing them. */
+export function dropOtherMaps(textures: Phaser.Textures.TextureManager, map: MapId): void {
+  const keep = new Set([...ALWAYS, ...ofMap(map)]);
+  for (const id of Object.keys(THEMES) as MapId[]) for (const n of ofMap(id)) if (!keep.has(n) && textures.exists(n)) textures.remove(n);
+}

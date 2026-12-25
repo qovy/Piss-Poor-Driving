@@ -1,8 +1,11 @@
 # Piss Poor Driving
 
-A goofy 2D hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
+A goofy hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
 
-**Status:** driving prototype with placeholder art.
+- Four cars and three maps to unlock with coins, each with its own handling
+- Engine, suspension, tyre and fuel tank upgrades for every car
+- Coins for flips and air time, and a floppy driver who regrets everything
+- Works on phones and computers, installs like an app and plays offline
 
 ## Controls
 
@@ -12,7 +15,7 @@ A goofy 2D hill-driving game for the browser. Bounce over endless hills, try to 
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
 | New run | R, or Enter after a crash | Go again button |
 
-Coins buy engine, suspension, tyre and fuel tank upgrades in the garage. Add `?debug` to the address for live physics sliders.
+Add `?debug` to the address for live physics sliders.
 
 ## Run it locally
 
@@ -24,6 +27,19 @@ npm run dev
 npm run check
 ```
 
+`npm run play` drives the built game in a local headless browser (needs Playwright installed globally).
+
+## Pictures
+
+Everything you see is modelled in Python in `art/` and rendered to `public/art/`. No outside models, photos or textures are used. You only need this to change the look:
+
+```
+python3.13 -m venv art/.venv
+art/.venv/bin/pip install bpy numpy scipy scikit-image pillow
+art/.venv/bin/python art/make.py                 # everything, up to an hour
+art/.venv/bin/python art/make.py cars:banger     # one thing
+```
+
 ## Dependencies
 
 | Package | Use | Licence |
@@ -32,5 +48,10 @@ npm run check
 | Planck.js (with stage-js) | Physics | MIT |
 | Vite, Vitest | Build and tests (not shipped) | MIT |
 | TypeScript | Type checking (not shipped) | Apache-2.0 |
+| Blender (`bpy`) | Rendering the pictures (not shipped) | GPL-3.0. It does not cover pictures made with it |
+| NumPy, SciPy, scikit-image | Modelling (not shipped) | BSD-3-Clause |
+| Pillow | Saving pictures (not shipped) | MIT-CMU |
 
-All art is drawn in code. The game collects no data.
+## Privacy
+
+The game collects nothing. Progress stays in your browser. If it is hosted on GitHub Pages, GitHub logs visitors' IP addresses for security.

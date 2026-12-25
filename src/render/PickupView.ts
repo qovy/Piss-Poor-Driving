@@ -1,8 +1,6 @@
 import type Phaser from 'phaser';
 import type { Pickup, Pickups } from '../game/Pickups';
-import { ART_SCALE } from './art/bake';
-import { bakePickups } from './art/pickupArt';
-import { px } from './units';
+import { ART_SCALE, px } from './units';
 
 interface Leaving { img: Phaser.GameObjects.Image; age: number }
 
@@ -13,7 +11,7 @@ export class PickupView {
   private leaving: Leaving[] = [];
   private time = 0;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly pickups: Pickups) { bakePickups(scene); }
+  constructor(private readonly scene: Phaser.Scene, private readonly pickups: Pickups) {}
 
   private show(p: Pickup): Phaser.GameObjects.Image {
     const img = this.spare.pop() ?? this.scene.add.image(0, 0, p.kind);

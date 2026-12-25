@@ -5,3 +5,5 @@ dist/
 *.log
 tests/play/shots/
 .DS_Store
+art/.venv/
+__pycache__/

@@ -1,0 +1,25 @@
+"""Renders the game's pictures: `python3 make.py` for all, or name some, such as `python3 make.py cars:banger props:cone`.
+
+Needs Python 3.13 with bpy, numpy, scipy, scikit-image and pillow. Only for drawing: none of it ships with the game.
+QUICK=1 gives rough drafts. JOBS sets how many render at once."""
+import os, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+HERE = os.path.dirname(os.path.abspath(__file__))
+def props(): return subprocess.run([sys.executable, '-c', 'import sys; sys.argv = [""]; import props; print(*props.ALL)'], cwd=HERE, capture_output=True, text=True, check=True).stdout.split('\n')[-2].split()
+def jobs():
+    for t in ('country', 'snow', 'moon'):
+        for i in ('sky', 1, 2, 3, 4): yield f'scenery:{t}_{i}'
+        yield f'ground:{t}-ground'; yield f'ground:{t}-bank'
+    yield 'scenery:clouds'
+    for n in ('banger', 'trolley', 'bathtub', 'icecream'): yield f'cars:{n}'
+    for n in ('torso', 'head', 'panic', 'helmet', 'limbs'): yield f'driver:{n}'
+    for n in props(): yield f'props:{n}'
+    for n in ('fuel', 'coin', 'pedals'): yield f'items:{n}'
+def run(job):
+    script, name = job.split(':'); r = subprocess.run([sys.executable, script + '.py', name], cwd=HERE, capture_output=True, text=True); ok = r.returncode == 0 and 'Traceback' not in r.stderr
+    print('ok  ' if ok else 'FAIL', job, '' if ok else r.stderr[-600:], flush=True); return ok
+if __name__ == '__main__':
+    asked = [a for a in sys.argv[1:] if ':' in a]; todo = asked or ([] if sys.argv[1:] else list(jobs()))
+    with ThreadPoolExecutor(int(os.environ.get('JOBS', 2))) as pool: good = all(list(pool.map(run, todo)))
+    if good: good = subprocess.run([sys.executable, 'items.py', 'cards', 'icons', 'index'] if not sys.argv[1:] else [sys.executable, 'items.py', *([a for a in sys.argv[1:] if ':' not in a] or ['index'])], cwd=HERE).returncode == 0
+    sys.exit(0 if good else 1)

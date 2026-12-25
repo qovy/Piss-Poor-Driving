@@ -19,7 +19,7 @@ const scene = new DriveScene();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#2b2233',
+  backgroundColor: '#14161a',
   banner: false,
   autoFocus: false,
   audio: { noAudio: true },

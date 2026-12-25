@@ -1,4 +1,5 @@
 import type { InputControls } from '../input/Controls';
+import { pictureUrl } from '../render/pictures';
 import { el } from './dom';
 
 /** Large on-screen pedals. Each tracks its own fingers, so both work at once. */
@@ -20,6 +21,7 @@ export class Pedals {
   private add(root: Element, key: 'gas' | 'brake', label: string, spoken: string): void {
     const node = el('button', `pedal ${key}`, label, root);
     node.type = 'button';
+    node.style.backgroundImage = `url("${pictureUrl(`pedal-${key}`)}")`;
     node.setAttribute('aria-label', spoken);
     node.tabIndex = -1;
     const part = { node, key, fingers: new Set<number>() };

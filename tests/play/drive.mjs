@@ -175,6 +175,7 @@ async function phone() {
   const owned = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
   check('unlocking spends coins and is saved', owned.coins === 3000 && owned.car === 'bathtub' && owned.map === 'snow', JSON.stringify(owned));
   await page.tap('.garage .primary');
+  await page.waitForFunction(() => window.ppd.ready);
   const ride = await page.evaluate(() => { const { wheels, terrain } = window.ppd.sim.tuning; return [wheels.radius, terrain.maxSlopeEnd]; });
   check('the next run uses the new car and map', ride[0] === 0.66 && ride[1] < 0.8, ride.join());
   const cost = await page.evaluate(() => {

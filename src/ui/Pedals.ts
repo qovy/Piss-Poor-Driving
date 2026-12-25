@@ -39,8 +39,10 @@ export class Pedals {
   }
 
   /** Lights a pedal up for keyboard presses too. */
-  show(visible: boolean): void {
+  show(visible: boolean, waiting = false): void {
     for (const p of this.parts) {
+      // Before the first press the gas pedal bobs, to show what to do without words.
+      p.node.classList.toggle('nudge', waiting && p.key === 'gas');
       p.node.classList.toggle('down', this.input[p.key]);
       p.node.hidden = !visible;
     }

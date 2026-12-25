@@ -36,7 +36,6 @@ export class Hud {
   private readonly can: HTMLElement;
   private readonly progress: HTMLElement;
   private readonly bonuses: HTMLElement;
-  private readonly hint: HTMLElement;
   private readonly last: Record<string, string> = {};
   /** Where the car was at the last update, to notice passing a mark. */
   private passed = 0;
@@ -73,7 +72,6 @@ export class Hud {
     pause.setAttribute('aria-label', 'Pause');
     pause.addEventListener('click', onPause);
     this.bonuses = el('div', 'bonuses', '', this.root);
-    this.hint = el('div', 'hint', 'Go easy on GO. Brake for the yellow signs.', this.root);
   }
 
   private set(key: string, value: string, apply: (v: string) => void): void {
@@ -108,7 +106,6 @@ export class Hud {
 
   /** Forgets the last run. best is the distance to beat. */
   begin(best: number): void { this.passed = 0; this.last['best0'] = String(best); this.bonuses.replaceChildren(); }
-  showHint(on: boolean): void { this.set('h', String(on), () => { this.hint.hidden = !on; }); }
   show(on: boolean): void { this.set('v', String(on), () => { this.root.classList.toggle('faded', !on); }); }
 
   /** A coin or can was touched. */

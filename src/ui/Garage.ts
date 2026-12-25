@@ -4,6 +4,7 @@ import { hatPicture } from '../render/driverLook';
 import { Portrait } from '../render/portrait';
 import { applyLoadout, currentUpgrades, upgradeCost } from '../game/Upgrades';
 import { noUpgrades, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
+import { LONGEST_CODE, tidy } from '../game/codes';
 import { el, pop } from './dom';
 import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO } from './names';
 
@@ -16,7 +17,7 @@ const INFO: readonly Info[] = [
   { id: 'tank', name: 'Fuel tank', text: 'Get further from help before you need it.', art: 'fuel', helps: 'range', gain: (t) => t.fuel.capacity },
 ];
 
-type Tab = 'upgrades' | 'cars' | 'driver' | 'maps';
+type Tab = 'upgrades' | 'cars' | 'driver' | 'maps' | 'codes';
 interface Pick { tile: HTMLElement; face: HTMLButtonElement; button: HTMLButtonElement; tab: Tab; id: string; name: string; price: number; owned: () => boolean; chosen: () => boolean; choose: () => boolean }
 
 export interface GarageHooks {
@@ -25,6 +26,8 @@ export interface GarageHooks {
   chooseMap(id: MapId): boolean;
   /** The driver's look was changed in the save. */
   changeLook(): void;
+  /** Coins won with a secret code, or why there are none. */
+  redeem(code: string): Promise<number | 'used' | 'wrong'>;
   drive(): void;
   /** Address of a picture. */
   picture(name: string): string;
@@ -82,6 +85,10 @@ export class Garage {
     logo.setAttribute('aria-label', 'Piss Poor Driving');
     this.coins = el('div', 'price purse', '', top);
 
+    const redeem = el('button', 'redeem', 'Codes', top);
+    redeem.type = 'button';
+    redeem.addEventListener('click', () => this.show(this.tabNow === 'codes' ? 'upgrades' : 'codes'));
+
     this.bay = el('div', 'bay', '', this.root);
     this.ride = new Portrait(el('canvas', 'ride', '', this.bay), hooks.picture);
     const frame = el('div', 'postcard', '', this.bay);
@@ -106,6 +113,10 @@ export class Garage {
     const maps = this.tab('maps', 'Maps', tabs, card);
     for (const id of CAR_IDS) this.pick(cars, { tab: 'cars', id, name: CAR_INFO[id][0], price: CARS[id].price, owned: () => !!save.cars[id], chosen: () => save.car === id, choose: () => hooks.chooseCar(id) });
     for (const id of MAP_IDS) this.pick(maps, { tab: 'maps', id, name: MAP_INFO[id][0], price: MAPS[id].price, owned: () => save.maps[id] !== undefined, chosen: () => save.map === id, choose: () => hooks.chooseMap(id) });
+
+    const codes = el('div', 'codes', '', card);
+    this.tabs.set('codes', { button: redeem, page: codes });
+    this.keypad(codes);
 
     const foot = el('footer', '', '', card);
     this.where = el('button', 'where', '', foot);
@@ -173,6 +184,57 @@ export class Garage {
       const picture = hatPicture({ ...look, hat: h }), button = choice(hats, 'hat', h, HAT_NAMES[h], picture ? '' : 'None');
       if (picture) this.image(button, h, `big-${picture}`);
     }
+  }
+
+  /** A plate to type secret codes on, with keys on the screen. A real keyboard and pasting work too. */
+  private keypad(page: Element): void {
+    let code = '', busy = false;
+    const entry = el('div', 'entry', '', page), plate = el('output', '', '', entry);
+    const send = el('button', 'buy', 'Redeem', entry);
+    send.type = 'button';
+    const says = el('p', '', '', page);
+    says.setAttribute('role', 'status');
+    const say = (text: string, won = false) => { says.textContent = text; says.className = won ? 'won' : ''; };
+    const type = (next: string) => { code = tidy(next); plate.textContent = code; send.disabled = !code; };
+    const submit = async () => {
+      if (!code || busy) return;
+      busy = true;
+      const won = await this.hooks.redeem(code).catch(() => 'broken' as const);
+      busy = false;
+      if (typeof won === 'number') {
+        say(`${won.toLocaleString('en')} coins. Spend them irresponsibly.`, true);
+        type('');
+        this.refresh();
+        pop(this.coins, 1.3);
+      } else say(won === 'used' ? 'Already used. Nice try, though.' : won === 'wrong' ? 'That is not a code. That is just typing.' : 'Codes do not work in this browser.');
+    };
+    const add = (c: string) => { if (code.length < LONGEST_CODE) type(code + c); };
+    const rub = () => type(code.slice(0, -1));
+    const keys = el('div', 'keys', '', page);
+    for (const c of '1234567890QWERTYUIOPASDFGHJKLZXCVBNM') {
+      const b = el('button', '', c, keys);
+      b.type = 'button';
+      b.addEventListener('click', () => add(c));
+    }
+    const back = el('button', 'wide', 'Delete', keys), clear = el('button', 'wide', 'Clear', keys);
+    back.type = clear.type = 'button';
+    back.addEventListener('click', rub);
+    clear.addEventListener('click', () => type(''));
+    send.addEventListener('click', () => { void submit(); });
+    const typing = (e: Event) => this.visible && this.tabNow === 'codes' && !(e.target instanceof HTMLInputElement);
+    // Caught early, because elsewhere R, P and Enter start or pause the game.
+    window.addEventListener('keydown', (e) => {
+      if (!typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Typing lets go of the last button clicked, so Enter redeems instead of pressing it again.
+      if (/^[a-z0-9]$/i.test(e.key)) { add(e.key); (document.activeElement as HTMLElement | null)?.blur(); }
+      else if (e.key === 'Backspace') rub();
+      else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) void submit();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('paste', (e) => { if (typing(e)) type(e.clipboardData?.getData('text') ?? ''); });
+    type('');
   }
 
   private show(tab: Tab): void {

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { PPM } from '../render/units';
 import { TUNING, cloneTuning } from '../config/tuning';
 import { applyLoadout, buyUpgrade, chooseCar, chooseMap, currentUpgrades } from '../game/Upgrades';
+import { redeem } from '../game/codes';
 import { Simulation } from '../game/Simulation';
 import { InputControls } from '../input/Controls';
 import { CarView } from '../render/CarView';
@@ -88,6 +89,7 @@ export class DriveScene extends Phaser.Scene {
       chooseCar: (id) => keep(chooseCar(data, id)),
       chooseMap: (id) => keep(chooseMap(data, id)),
       changeLook: () => this.save.write(),
+      redeem: async (code) => { const won = await redeem(data, code); if (typeof won === 'number') this.save.write(); return won; },
       drive: () => this.restart(false),
       picture: pictureUrl,
     });
@@ -215,10 +217,9 @@ export class DriveScene extends Phaser.Scene {
     this.foreground.update(cam);
     this.backdrop.follow(dt, cam.worldView.centerX / PPM, -cam.worldView.centerY / PPM);
     this.pickupView.update(dt);
-    this.pedals.show(sim.state === 'driving');
+    this.pedals.show(sim.state === 'driving', !sim.fuel.started);
     this.react();
     this.hud.show(sim.state === 'driving');
-    this.hud.showHint(!sim.fuel.started && sim.state === 'driving');
     this.hud.update({
       distance: sim.distance, best: Math.max(this.bestBefore, Math.floor(sim.distance)),
       coins: this.save.data.coins, fuel: sim.fuel.share, fuelLow: sim.fuel.low,

@@ -77,7 +77,7 @@ async function screens(name, size) {
   check(`${name}: console is clean`, errors.length === 0, errors.join(' | '));
   await page.close();
 }
-const parts = { country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }) };
+const parts = { country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }), upright: () => screens('upright', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) };
 const asked = process.argv.slice(2);
 await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([, run]) => run()));
 await browser.close(); await server.close();

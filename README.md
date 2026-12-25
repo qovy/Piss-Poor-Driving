@@ -6,7 +6,7 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 - Four cars and three maps to unlock with coins, each with its own handling
 - Engine, suspension, tyre and fuel tank upgrades for every car
 - Coins for flips and air time, and a floppy driver who regrets everything
-- Works on phones and computers, installs like an app and plays offline
+- Works on phones and computers, turns itself sideways on an upright phone, installs like an app and plays offline
 
 ## Controls
 

@@ -31,6 +31,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Holding the gas down must fail (`floorIt.test.ts`), a careful driver must get through (`fairness*.test.ts`, driven by `tests/unit/bot.ts`), and every hazard needs a warning sign (`warn-*` pictures)
 - Only our own rendered pictures: no outside models, photos, textures or sounds
 - Pictures are 100 px per metre; cars are drawn around the chassis middle, props stand on the bottom edge
+- `src/ui/stage.ts` turns the whole game sideways on an upright phone. In `style.css` use `cqw`/`cqh` and `@container`, never `vw`/`vh` or size `@media`, so the UI follows the game's size and not the phone's
 - Never redraw art every frame. Skip hidden pixels in the backdrop
 - Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`Garage.ts`). Upgrades belong to a car, best distances to a map
 - A new car or map must pass the `fairness*Cars` tests

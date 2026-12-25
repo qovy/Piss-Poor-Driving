@@ -23,7 +23,6 @@ import { Hud } from '../ui/Hud';
 import { el } from '../ui/dom';
 import { PauseMenu } from '../ui/PauseMenu';
 import { Loading } from '../ui/Loading';
-import { RotateNotice } from '../ui/RotateNotice';
 import { updateReady } from '../pwa/updates';
 import { Pedals } from '../ui/Pedals';
 
@@ -51,7 +50,6 @@ export class DriveScene extends Phaser.Scene {
   private controls!: InputControls;
   private pedals!: Pedals;
   private hud!: Hud;
-  private rotate!: RotateNotice;
   private loading!: Loading;
   private pause!: PauseMenu;
   /** False while a map's pictures load; nothing moves until then. */
@@ -108,7 +106,6 @@ export class DriveScene extends Phaser.Scene {
     window.addEventListener('pagehide', () => this.save.write());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save.write(); });
     this.loading = new Loading(ui);
-    this.rotate = new RotateNotice(ui);
     this.start(this.firstSeed());
     // The game opens in the garage. ?play goes straight to the road.
     if (!new URLSearchParams(location.search).has('play') && !takeResume()) visit();
@@ -191,7 +188,7 @@ export class DriveScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    if (!this.ready || this.rotate.showing || this.pause.visible || this.garage.visible) return;
+    if (!this.ready || this.pause.visible || this.garage.visible) return;
     if (updateReady() && !this.sim.fuel.started && !this.garage.visible) { leaveResume(); location.reload(); return; }
     const dt = delta / 1000;
     const { sim } = this;

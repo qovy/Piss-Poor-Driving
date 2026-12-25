@@ -1,4 +1,4 @@
-// Install, offline play, updates, portrait screen and safe areas, on the production build.
+// Install, offline play, updates, upright phones and safe areas, on the production build.
 // Serves copies of dist/ so an update can be simulated without touching the real one.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -82,15 +82,24 @@ try {
   await drive(page);
   await ctx.setOffline(false);
 
+  // An upright phone, as when rotation is locked: the game lies on its side and still plays.
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => document.documentElement.classList.contains('turned'));
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
   await page.waitForTimeout(300);
+  const shape = await page.evaluate(() => { const { width, height } = window.ppd.game.canvas, r = window.ppd.game.canvas.getBoundingClientRect(); return [width > height, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; });
+  check('upright phone: a wide picture fills the screen', shape.join() === 'true,0,0,390,844', shape.join());
+  const clear = await page.evaluate(() => ['.pedal.gas', '.pedal.brake', '.hud-distance', '.hud-right'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return b.top >= 59 && b.bottom <= innerHeight - 34 && b.left >= 0 && b.right <= innerWidth; }));
+  check('upright phone: nothing under the notch', clear.every(Boolean), clear.join());
+  const pedal = await page.locator('.pedal.gas').boundingBox(), from = await page.evaluate(() => window.ppd.sim.car.position.x);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pedal.x + pedal.width / 2, y: pedal.y + pedal.height / 2 }] });
+  await page.waitForFunction((x) => window.ppd.sim.car.position.x > x + 5, from, { timeout: 20000 });
   await page.screenshot({ path: `${SHOTS}portrait.png` });
-  const time = await page.evaluate(() => window.ppd.sim.time);
-  await page.waitForTimeout(500);
-  check('upright phone: asks to rotate and pauses', await page.locator('.rotate').isVisible() && await page.evaluate(() => window.ppd.sim.time) === time);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  check('upright phone: the gas pedal drives', true);
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForFunction((t) => window.ppd.sim.time > t, time);
-  check('turning it back resumes', !(await page.locator('.rotate').isVisible()));
+  await page.waitForFunction(() => !document.documentElement.classList.contains('turned'));
+  check('turning the phone puts it back the normal way', await page.evaluate(() => { const r = window.ppd.game.canvas.getBoundingClientRect(); return Math.round(r.width) === 844 && Math.round(r.height) === 390; }));
 
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 59, right: 59, bottom: 21 } });
   await page.waitForTimeout(200);

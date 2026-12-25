@@ -2,12 +2,17 @@ import { cloneTuning } from '../../src/config/tuning';
 import { Simulation } from '../../src/game/Simulation';
 import { botControls } from './bot';
 
+/** Easing off above this speed stands in for a cautious player. */
+export const CAUTIOUS = 14;
+
 /** Drives a stock car with the bot. Returns 'ok' or what went wrong. */
-export function expectDrivable(seed: number, metres: number): string {
+export function expectDrivable(seed: number, metres: number, cruise = Infinity): string {
   const s = new Simulation(cloneTuning(), seed);
   const limit = 120 * 150;
   for (let i = 0; i < limit; i++) {
-    s.step(botControls(s));
+    const c = botControls(s);
+    if (!s.car.airborne && s.car.velocity.x > cruise) c.gas = false;
+    s.step(c);
     if (s.state === 'crashed') return `crashed at ${s.distance.toFixed(0)} m`;
     if (s.distance >= metres) return 'ok';
   }

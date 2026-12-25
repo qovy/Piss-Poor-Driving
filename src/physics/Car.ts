@@ -82,7 +82,7 @@ export class Car {
     for (const w of this.wheels) w.grounded = touchesGround(w.tracked.body);
     this.airTime = this.rear.grounded || this.front.grounded ? 0 : this.airTime + dt;
     this.drive(dt, controls, enginePower);
-    this.tiltInAir(controls, enginePower);
+    this.tilt(controls, enginePower);
     this.stiffenAtLimit();
     this.driver.step();
   }
@@ -116,21 +116,23 @@ export class Car {
     }
   }
 
-  private tiltInAir({ gas, brake }: Controls, power: number): void {
+  private tilt({ gas, brake }: Controls, power: number): void {
     const body = this.chassis.body;
     const a = this.t.air;
     const c = this.t.chassis;
     body.setAngularDamping(c.angularDamping);
-    if (!this.airborne) return;
     const dir = (gas ? 1 : 0) - (brake ? 1 : 0);
     if (dir === 0 || power <= 0) {
-      body.setAngularDamping(c.angularDamping + a.restDamping);
+      if (this.airborne) body.setAngularDamping(c.angularDamping + a.restDamping);
       return;
     }
-    const blend = Math.min(1, this.airTime / Math.max(0.01, a.blendTime));
+    const inAir = Math.min(1, this.airTime / Math.max(0.01, a.blendTime));
+    const blend = a.groundTiltShare + (1 - a.groundTiltShare) * inAir;
     // Fade out near the spin limit; full strength when countering a spin.
     const room = Math.min(1, Math.max(0, 1 - (dir * body.getAngularVelocity()) / a.maxSpin) * 2);
-    body.applyTorque(dir * a.tiltTorque * blend * room, true);
+    const against = this.airborne ? Math.min(1, Math.max(0, (-dir * body.getAngularVelocity()) / a.maxSpin)) : 0;
+    const boost = 1 + (a.counterSpinBoost - 1) * against;
+    body.applyTorque(dir * a.tiltTorque * blend * room * boost, true);
   }
 
   private stiffenAtLimit(): void {

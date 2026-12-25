@@ -10,7 +10,7 @@ export const DEFAULT_TUNING = {
     maxStepsPerFrame: 12,
     velocityIterations: 8,
     positionIterations: 4,
-    gravity: 13,
+    gravity: 12,
   },
   engine: {
     /** Total drive torque, split between the wheels by rearShare. */
@@ -51,20 +51,24 @@ export const DEFAULT_TUNING = {
     grip: 1.35,
   },
   suspension: {
-    frequency: 3.6,
-    damping: 0.8,
+    frequency: 4,
+    damping: 0.7,
     /** Compression where the bump stop is fully engaged. */
     travel: 0.36,
     bumpStop: 4,
   },
   air: {
     /** Gas = nose up, brake = nose down. */
-    tiltTorque: 430,
-    maxSpin: 4.6,
+    tiltTorque: 340,
+    /** Share of tilt the pedals keep while wheels touch: gas lifts the nose. */
+    groundTiltShare: 0.5,
+    maxSpin: 3.8,
+    /** Extra tilt strength while fighting a spin, so bad bounces can be saved. */
+    counterSpinBoost: 1.9,
     /** Slows leftover spin when no pedal is pressed. Forgiving, not magic. */
     restDamping: 1.1,
     /** Delay after leaving the ground before full air control. */
-    blendTime: 0.12,
+    blendTime: 0.25,
   },
   driver: {
     torsoMass: 5,
@@ -87,18 +91,18 @@ export const DEFAULT_TUNING = {
     chunksAhead: 3,
     chunksBehind: 1,
     flatStart: 14,
-    fadeIn: 25,
+    fadeIn: 18,
     /** Steepest slope (rise/run) at the start and far out. A hard guarantee. */
-    maxSlopeStart: 0.34,
-    maxSlopeEnd: 0.8,
+    maxSlopeStart: 0.46,
+    maxSlopeEnd: 0.85,
     /** Distance over which difficulty rises by about 63%. */
     difficultyDistance: 900,
-    hillLength: 34,
+    hillLength: 27,
     hillWeight: 0.95,
-    rollLength: 13,
-    rollWeight: 0.75,
+    rollLength: 11,
+    rollWeight: 0.95,
     bumpLength: 5,
-    bumpWeightStart: 0.05,
+    bumpWeightStart: 0.12,
     bumpWeightEnd: 0.55,
     backWallAt: -14,
   },

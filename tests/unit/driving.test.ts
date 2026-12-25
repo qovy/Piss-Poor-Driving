@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING, cloneTuning } from '../../src/config/tuning';
 import { Simulation } from '../../src/game/Simulation';
+import { botControls } from './bot';
 
 const NONE = { gas: false, brake: false };
 const GAS = { gas: true, brake: false };
@@ -61,6 +62,25 @@ describe('driving', () => {
       expect(s.car.airborne).toBe(true);
       expect(s.car.angle * sign).toBeGreaterThan(0.4);
     }
+  });
+
+  it('lets the player save a hard forward spin with gas', () => {
+    const s = flat();
+    run(s, 1);
+    lift(s, 14);
+    s.car.forEachBody((b) => b.body.setAngularVelocity(-2.6));
+    run(s, 1, GAS);
+    expect(s.car.airborne).toBe(true);
+    expect(s.car.chassis.body.getAngularVelocity()).toBeGreaterThan(0);
+  });
+
+  it('leaves the ground regularly on early hills', () => {
+    let air = 0, steps = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const s = new Simulation(cloneTuning(), seed);
+      while (s.state === 'driving' && s.distance < 400) { s.step(botControls(s)); steps++; if (s.car.airborne) air++; }
+    }
+    expect(air / steps).toBeGreaterThan(0.24);
   });
 
   it('survives a level 5 m drop', () => {

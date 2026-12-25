@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { expectDrivable } from './fairness';
 
-it.each([7, 8, 9, 10, 11, 12])('seed %i can be driven for 1 km by a careful player', (seed) => {
+const seeds = Array.from({ length: 12 }, (_, i) => i + 13);
+
+it.each(seeds)('seed %i can be driven for 1 km at full speed', (seed) => {
   expect(expectDrivable(seed, 1000)).toBe('ok');
 }, 30000);

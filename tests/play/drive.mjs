@@ -72,7 +72,7 @@ async function desktop() {
   check('debug panel changes gravity live', g === -5, `g=${g}`);
   await page.screenshot({ path: `${SHOTS}desktop-debug.png` });
   await page.click('.debug button:text("Reset all")');
-  check('reset restores gravity', await page.evaluate(() => window.ppd.sim.world.getGravity().y) === -13);
+  check('reset restores gravity', await page.evaluate(() => window.ppd.sim.world.getGravity().y) === -12);
   check('desktop console is clean', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }

@@ -6,16 +6,21 @@ export interface Pickup { id: number; kind: 'fuel' | 'coin'; x: number; y: numbe
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const FUEL_CHANNEL = 20;
+const COIN_GAP_CHANNEL = 21;
+const COIN_ARC_CHANNEL = 22;
 
-/** Places fuel cans along the seeded road and hands them over when the car is close. */
+/** Places fuel cans and coins along the seeded road and hands them over when the car is close. */
 export class Pickups {
   readonly active = new Map<number, Pickup>();
   private nextId = 1;
   private cans = 0;
   private nextCanX: number;
+  private groups = 0;
+  private nextGroupX: number;
 
   constructor(private readonly terrain: TerrainGenerator, private readonly t: Tuning) {
     this.nextCanX = t.fuel.firstCan;
+    this.nextGroupX = t.coins.firstGroup;
   }
 
   /** Gap to the following can. Grows with distance, so the tank matters more and more. */
@@ -45,6 +50,18 @@ export class Pickups {
       this.add('fuel', at, f.canHeight, 0);
       const jitter = 1 + f.canJitter * hash(this.terrain.seed, FUEL_CHANNEL, this.cans++);
       this.nextCanX = at + this.canGap(at) * jitter;
+    }
+    const c = this.t.coins;
+    while (this.nextGroupX < x) {
+      const n = this.groups++;
+      const arc = hash(this.terrain.seed, COIN_ARC_CHANNEL, n) > 0 ? c.arcHeight : 0;
+      const value = c.value * (1 + Math.floor(this.nextGroupX / c.valueStepDistance));
+      const count = Math.round(c.perGroup);
+      for (let i = 0; i < count; i++) {
+        const lift = arc * Math.sin((Math.PI * (i + 0.5)) / count);
+        this.add('coin', this.nextGroupX + i * c.spacing, c.height + lift, value);
+      }
+      this.nextGroupX += count * c.spacing + c.groupGap * (1 + c.groupJitter * hash(this.terrain.seed, COIN_GAP_CHANNEL, n));
     }
   }
 

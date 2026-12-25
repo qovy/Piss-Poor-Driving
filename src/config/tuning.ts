@@ -125,6 +125,26 @@ export const DEFAULT_TUNING = {
   },
   coins: {
     reach: 1.7,
+    firstGroup: 24,
+    groupGap: 36,
+    groupJitter: 0.35,
+    perGroup: 6,
+    spacing: 1.3,
+    height: 0.95,
+    /** Half of the groups arc this much higher, to reward a jump. */
+    arcHeight: 1.7,
+    value: 5,
+    /** Coins gain another step of value each time you get this much further. */
+    valueStepDistance: 500,
+  },
+  stunts: {
+    flipCoins: 50,
+    /** Missing up to this much rotation still counts as a full flip. */
+    flipTolerance: 0.9,
+    airMin: 1,
+    airCoinsPerSecond: 15,
+    /** Time on the wheels before a landing counts as clean. */
+    landTime: 0.15,
   },
   pickups: {
     spawnAhead: 60,
@@ -152,24 +172,26 @@ export const DEFAULT_TUNING = {
     backWallAt: -14,
   },
   camera: {
-    /** World height visible on screen. */
-    viewHeight: 10.5,
+    /** World height visible on screen when parked. Smaller = closer. */
+    viewHeight: 8.2,
     /** Narrow windows zoom out until at least this much road is visible. */
-    minViewWidth: 17,
-    zoomOutAtSpeed: 3.6,
-    lookAhead: 0.14,
-    maxLookAhead: 2,
-    /** Tilts the view towards the road ahead, so landings are always visible. */
-    groundLookDistance: 13,
-    groundLookShare: 0.62,
-    maxGroundLook: 4.8,
-    /** Where the car sits: 0 = left edge, 1 = right edge. */
+    minViewWidth: 15,
+    zoomOutAtSpeed: 2.6,
+    lookAhead: 0.12,
+    maxLookAhead: 1.8,
+    /** Road that must always be in view: a base distance plus some per m/s. */
+    roadLook: 5,
+    roadLookPerSpeed: 0.55,
+    /** Space kept between the screen edge and the road, and around the car. */
+    roadMargin: 0.9,
+    carMargin: 1.9,
+    /** Where the car sits: 0 = left or top, 1 = right or bottom. */
     carScreenX: 0.36,
-    carScreenY: 0.52,
+    carScreenY: 0.54,
     followSpeed: 6,
-    zoomSpeed: 1.6,
+    zoomOutSpeed: 4,
+    zoomInSpeed: 1,
     leadSpeed: 1.8,
-    tiltSpeed: 3.8,
   },
 };
 

@@ -84,7 +84,11 @@ export class DriveScene extends Phaser.Scene {
     this.carView.update(alpha);
     const watched = sim.state === 'crashed' ? sim.car.driver.torso : sim.car.chassis;
     const p = watched.pose(alpha, this.chassisPose);
-    this.follow.update(dt, p.x, p.y, sim.terrain.heightAt(p.x + TUNING.camera.groundLookDistance), watched.body.getLinearVelocity().x, TUNING.engine.topSpeed);
+    this.follow.update(dt, {
+      x: p.x, y: p.y, topSpeed: TUNING.engine.topSpeed,
+      speedX: sim.state === 'driving' ? sim.car.velocity.x : 0,
+      groundAt: (x) => sim.terrain.heightAt(x),
+    });
     const c = sim.car.position;
     this.pickupView.update(dt, c.x, c.y);
     this.pedals.show(sim.state === 'driving');

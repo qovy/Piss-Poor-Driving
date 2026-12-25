@@ -3,34 +3,61 @@ import type { Tuning } from '../config/tuning';
 import { PPM, px } from './units';
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
 
-/** Smoothly follows the car, looking ahead and zooming out with speed. */
+export interface CameraTarget {
+  x: number; y: number; speedX: number; topSpeed: number;
+  groundAt(x: number): number;
+}
+
+/**
+ * Smoothly follows the car up close, but always keeps the car and the road it
+ * is about to land on inside the picture, zooming out as far as that needs.
+ */
 export class FollowCamera {
-  private x = 0; private y = 0; private lead = 0; private height = 0; private tilt = 0;
+  private y = 0; private lead = 0; private height = 0;
   private ready = false;
 
   constructor(private readonly cam: Phaser.Cameras.Scene2D.Camera, private readonly cfg: Tuning['camera']) {}
 
-  update(dt: number, carX: number, carY: number, groundAhead: number, speedX: number, topSpeed: number): void {
+  /** How far down the road must stay visible at this speed. */
+  static lookDistance(cfg: Tuning['camera'], speedX: number): number {
+    return cfg.roadLook + cfg.roadLookPerSpeed * Math.abs(speedX);
+  }
+
+  update(dt: number, t: CameraTarget): void {
     const c = this.cfg;
-    const wantLead = Math.max(-c.maxLookAhead * 0.5, Math.min(c.maxLookAhead, speedX * c.lookAhead));
-    const wantHeight = c.viewHeight + c.zoomOutAtSpeed * Math.min(1.2, Math.abs(speedX) / topSpeed);
-    const wantTilt = Math.max(-c.maxGroundLook, Math.min(c.maxGroundLook, (groundAhead - carY) * c.groundLookShare));
-    if (!this.ready) { this.ready = true; this.y = carY; this.height = wantHeight; }
-    this.lead += (wantLead - this.lead) * ease(c.leadSpeed, dt);
-    this.tilt += (wantTilt - this.tilt) * ease(c.tiltSpeed, dt);
-    this.height += (wantHeight - this.height) * ease(c.zoomSpeed, dt);
-    // X follows exactly so the car never judders; Y is softened over bumps.
-    this.x = carX + this.lead;
-    this.y += (carY - this.y) * ease(c.followSpeed, dt);
+    let low = t.y - c.carMargin, high = t.y + c.carMargin;
+    const look = FollowCamera.lookDistance(c, t.speedX) * (t.speedX < -1 ? -1 : 1);
+    for (let i = 0; i <= 8; i++) {
+      const g = t.groundAt(t.x + (look * i) / 8);
+      low = Math.min(low, g - c.roadMargin);
+      high = Math.max(high, g + c.roadMargin);
+    }
 
     const { width, height } = this.cam;
-    const tall = Math.max(this.height, (c.minViewWidth * height) / width);
-    const zoom = height / px(tall);
+    const cruise = c.viewHeight + c.zoomOutAtSpeed * Math.min(1.2, Math.abs(t.speedX) / t.topSpeed);
+    // Upright phones are capped, or the car would shrink to a dot.
+    const shape = Math.min(0.8, height / width);
+    const needed = Math.max(high - low, ((Math.abs(look) + 1) / (1 - c.carScreenX)) * shape);
+    const wantHeight = Math.max(cruise, needed, (c.minViewWidth * height) / width);
+    const wantLead = clamp(t.speedX * c.lookAhead, -c.maxLookAhead / 2, c.maxLookAhead);
+    if (!this.ready) { this.height = wantHeight; this.y = t.y; }
+    // Zooming out is quick and never too late; zooming back in is lazy.
+    this.height += (wantHeight - this.height) * ease(wantHeight > this.height ? c.zoomOutSpeed : c.zoomInSpeed, dt);
+    this.height = Math.max(this.height, needed);
+    this.lead += (wantLead - this.lead) * ease(c.leadSpeed, dt);
+
+    const half = this.height / 2;
+    const wantY = clamp(t.y + this.height * (c.carScreenY - 0.5), high - half, low + half);
+    this.y += (wantY - this.y) * (this.ready ? ease(c.followSpeed, dt) : 1);
+    this.y = clamp(this.y, high - half, low + half);
+    this.ready = true;
+
+    const zoom = height / px(this.height);
     this.cam.setZoom(zoom);
-    const viewW = width / zoom / PPM;
-    const cx = this.x + viewW * (0.5 - c.carScreenX);
-    const cy = this.y + this.tilt + tall * (c.carScreenY - 0.5);
-    this.cam.centerOn(px(cx), px(-cy));
+    // X follows exactly so the car never judders.
+    const cx = t.x + this.lead + (width / zoom / PPM) * (0.5 - c.carScreenX);
+    this.cam.centerOn(px(cx), px(-this.y));
   }
 }

@@ -79,6 +79,24 @@ async function desktop() {
   await ctx.close();
 }
 
+async function fuel() {
+  const { ctx, page, errors } = await open({ viewport: { width: 1280, height: 720 } });
+  await page.waitForTimeout(800);
+  check('fuel waits for the first pedal', await page.evaluate(() => window.ppd.sim.fuel.share === 1));
+  // Shorten the wait: leave a few drops, then drive for real.
+  await page.evaluate(() => { window.ppd.sim.fuel.level = 6; });
+  await page.keyboard.down('KeyD');
+  await page.waitForFunction(() => window.ppd.sim.fuel.empty, null, { timeout: 15000 });
+  await page.screenshot({ path: `${SHOTS}fuel-empty.png` });
+  await page.keyboard.up('KeyD');
+  const end = await until(page, (s) => s.state !== 'driving', 30000);
+  check('running dry ends the run once stopped', end.state === 'stopped' && Math.abs(end.v) < 1, `${end.state} at ${end.d.toFixed(0)} m`);
+  await page.waitForSelector('.notice:not([hidden])');
+  await page.screenshot({ path: `${SHOTS}fuel-over.png` });
+  check('fuel console is clean', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 async function phone() {
   const { ctx, page, errors } = await open({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const cdp = await ctx.newCDPSession(page);
@@ -116,6 +134,6 @@ async function phone() {
   await ctx.close();
 }
 
-try { await Promise.all([desktop(), phone()]); } finally { await browser.close(); await server.close(); }
+try { await Promise.all([desktop(), phone(), fuel()]); } finally { await browser.close(); await server.close(); }
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

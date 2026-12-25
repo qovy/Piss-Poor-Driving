@@ -122,7 +122,7 @@ export class Car {
     const c = this.t.chassis;
     body.setAngularDamping(c.angularDamping);
     const dir = (gas ? 1 : 0) - (brake ? 1 : 0);
-    if (dir === 0 || power <= 0) {
+    if (dir === 0 || (power <= 0 && !this.airborne)) {
       if (this.airborne) body.setAngularDamping(c.angularDamping + a.restDamping);
       return;
     }

@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { cloneTuning } from '../../src/config/tuning';
+import { Fuel } from '../../src/game/Fuel';
+import { Pickups, type Pickup } from '../../src/game/Pickups';
+import { Simulation } from '../../src/game/Simulation';
+import { TerrainGenerator } from '../../src/terrain/TerrainGenerator';
+import { botControls } from './bot';
+
+const t = cloneTuning();
+
+describe('fuel tank', () => {
+  it('waits for the first pedal press, then drains, faster on the gas', () => {
+    const f = new Fuel(t.fuel);
+    f.drain(5, false, false);
+    expect(f.level).toBe(t.fuel.capacity);
+    f.drain(1, true, false);
+    const gas = t.fuel.capacity - f.level;
+    const before = f.level;
+    f.drain(1, false, false);
+    expect(before - f.level).toBeCloseTo(t.fuel.idleDrain);
+    expect(gas).toBeGreaterThan(before - f.level);
+  });
+
+  it('never goes below empty or above full', () => {
+    const f = new Fuel(t.fuel);
+    f.drain(1e4, true, false);
+    expect(f.level).toBe(0);
+    expect(f.empty).toBe(true);
+    f.refill(); f.refill();
+    expect(f.level).toBe(t.fuel.capacity);
+  });
+});
+
+describe('fuel cans', () => {
+  const cansFor = (seed: number, to: number): Pickup[] => {
+    const p = new Pickups(new TerrainGenerator(seed, t.terrain), t);
+    const seen = new Map<number, Pickup>();
+    for (let x = 0; x < to; x += 10) {
+      for (const a of [...p.update(x, 0), ...p.active.values()]) if (a.kind === 'fuel') seen.set(a.id, a);
+    }
+    return [...seen.values()];
+  };
+
+  it('are placed the same way for the same seed and get further apart', () => {
+    const cans = cansFor(7, 6000);
+    expect(cansFor(7, 6000)).toEqual(cans);
+    const gap = (i: number) => cans[i + 1]!.x - cans[i]!.x;
+    expect(gap(cans.length - 2)).toBeGreaterThan(gap(0) * 1.5);
+  });
+
+  it('cannot be missed by jumping over them', () => {
+    const p = new Pickups(new TerrainGenerator(3, t.terrain), t);
+    let taken = 0;
+    for (let x = 0; x < t.fuel.firstCan + 5; x += 0.15) taken += p.update(x, 60).length;
+    expect(taken).toBe(1);
+  });
+
+  it('refill the tank when driven through', () => {
+    const s = new Simulation(cloneTuning(), 4);
+    let refilled = false;
+    while (s.state === 'driving' && s.distance < 200) {
+      const before = s.fuel.level;
+      s.step(botControls(s));
+      if (s.fuel.level > before) refilled = true;
+    }
+    expect(refilled).toBe(true);
+  });
+});
+
+describe('running out', () => {
+  it('ends the run only after the car has rolled to a stop', () => {
+    const u = cloneTuning();
+    u.terrain.flatStart = 1e6; u.fuel.firstCan = 1e6; u.fuel.capacity = 10;
+    const s = new Simulation(u, 1);
+    while (!s.fuel.empty) s.step({ gas: true, brake: false });
+    expect(s.state).toBe('driving');
+    expect(s.car.velocity.x).toBeGreaterThan(5);
+    const v = s.car.velocity.x;
+    for (let i = 0; i < 60; i++) s.step({ gas: true, brake: false });
+    expect(s.car.velocity.x).toBeLessThan(v);
+    for (let i = 0; i < 120 * 60 && s.state === 'driving'; i++) s.step({ gas: false, brake: false });
+    expect(s.state).toBe('stopped');
+    expect(s.takeEvents().some((e) => e.type === 'end')).toBe(true);
+  });
+
+  it('never leaves the player waiting long on an empty tank', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const s = new Simulation(cloneTuning(), seed);
+      while (s.distance < 30 + seed * 4 && s.state === 'driving') s.step(botControls(s));
+      s.fuel.level = 0;
+      const from = s.time;
+      while (s.state === 'driving' && s.distance < 119 && s.time - from < 40) s.step({ gas: false, brake: false });
+      if (s.distance < 119) expect(s.time - from).toBeLessThan(14);
+    }
+  });
+
+  it('gives a stock car enough fuel for a decent first run on any road', () => {
+    for (let seed = 1; seed <= 24; seed++) {
+      const s = new Simulation(cloneTuning(), seed);
+      while (s.state === 'driving' && s.distance < 700) s.step(botControls(s));
+      expect(s.distance).toBeGreaterThanOrEqual(700);
+    }
+  }, 30000);
+});

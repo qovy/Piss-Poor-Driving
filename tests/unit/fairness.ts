@@ -7,7 +7,9 @@ export const CAUTIOUS = 14;
 
 /** Drives a stock car with the bot. Returns 'ok' or what went wrong. */
 export function expectDrivable(seed: number, metres: number, cruise = Infinity): string {
-  const s = new Simulation(cloneTuning(), seed);
+  const t = cloneTuning();
+  t.fuel.capacity = 1e9; // Judges the road only; fuel.test.ts covers fuel.
+  const s = new Simulation(t, seed);
   const limit = 120 * 150;
   for (let i = 0; i < limit; i++) {
     const c = botControls(s);

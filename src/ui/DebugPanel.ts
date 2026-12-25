@@ -6,7 +6,7 @@ type Group = Record<string, number>;
 /** These only take effect when a new run is built. */
 const NEEDS_RESTART = (group: string, key: string) =>
   group === 'terrain' || (group === 'wheels' && key !== 'bounce') ||
-  (group === 'driver' && !/Stiffness|Damping/.test(key));
+  group === 'pickups' || (group === 'driver' && !/Stiffness|Damping/.test(key));
 
 export interface DebugActions { changed(): void; restart(sameRoad: boolean): void }
 

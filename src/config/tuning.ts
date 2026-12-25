@@ -101,6 +101,35 @@ export const DEFAULT_TUNING = {
     slowMotion: 0.4,
     slowTime: 0.6,
   },
+  fuel: {
+    capacity: 100,
+    /** Tank used per second: always, and extra while on the gas. */
+    idleDrain: 1.4,
+    gasDrain: 3,
+    /** Share of the tank one can puts back. */
+    canRefill: 1,
+    firstCan: 120,
+    canGapStart: 135,
+    canGapEnd: 330,
+    canGapDistance: 1800,
+    canJitter: 0.1,
+    canHeight: 0.75,
+    /** Sideways reach. Height is ignored: jumping over a can still collects it. */
+    reach: 2,
+    warnBelow: 0.25,
+    /** The run ends after being empty and slower than this for a moment. */
+    stopSpeed: 0.4,
+    stopTime: 0.9,
+    /** With an empty tank, brake after this long without getting any further. */
+    giveUpTime: 1.2,
+  },
+  coins: {
+    reach: 1.7,
+  },
+  pickups: {
+    spawnAhead: 60,
+    keepBehind: 40,
+  },
   terrain: {
     sampleStep: 0.4,
     chunkLength: 24,

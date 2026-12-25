@@ -3,12 +3,18 @@ import type { Tuning } from '../config/tuning';
 import { Car, type Controls } from '../physics/Car';
 import { HEAD } from '../physics/Driver';
 import { GROUND, TerrainBodies } from '../physics/TerrainBodies';
+import { Fuel } from './Fuel';
+import { Pickups, type Pickup } from './Pickups';
 import { ChunkManager } from '../terrain/ChunkManager';
 import { TerrainGenerator } from '../terrain/TerrainGenerator';
 
-export type RunState = 'driving' | 'crashed';
+export type RunState = 'driving' | 'crashed' | 'stopped';
+
+/** Things the drawing and UI code may want to react to. */
+export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'end'; state: RunState };
 
 const NO_INPUT: Controls = { gas: false, brake: false };
+const PARKED: Controls = { gas: false, brake: true };
 
 /** One run of the game, with no rendering or browser code, so tests can drive it. */
 export class Simulation {
@@ -16,10 +22,15 @@ export class Simulation {
   readonly terrain: TerrainGenerator;
   readonly chunks: ChunkManager;
   readonly car: Car;
+  readonly fuel: Fuel;
+  readonly pickups: Pickups;
   state: RunState = 'driving';
   distance = 0;
   time = 0;
   private crashTime = 0;
+  private progressAt = 0;
+  private stillFor = 0;
+  private events: GameEvent[] = [];
   private headHit = false;
   private spare = 0;
 
@@ -31,6 +42,8 @@ export class Simulation {
     this.chunks.update(0);
     const w = tuning.wheels;
     this.car = new Car(this.world, tuning, 0, w.radius - w.y + 0.02);
+    this.fuel = new Fuel(tuning.fuel);
+    this.pickups = new Pickups(this.terrain, tuning);
     this.world.on('begin-contact', (c) => {
       const a = c.getFixtureA().getBody().getUserData();
       const b = c.getFixtureB().getBody().getUserData();
@@ -59,16 +72,44 @@ export class Simulation {
     const { velocityIterations, positionIterations } = this.tuning.world;
     this.car.forEachBody((b) => b.remember());
     const driving = this.state === 'driving';
-    this.car.step(this.dt, driving ? controls : NO_INPUT, driving ? 1 : 0);
+    if (driving) this.fuel.drain(this.dt, controls.gas, controls.brake);
+    // An empty car rocking in a valley parks itself instead of rocking forever.
+    const parked = this.fuel.empty && this.time - this.progressAt > this.tuning.fuel.giveUpTime && !this.car.airborne;
+    this.car.step(this.dt, !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0);
     this.world.step(this.dt, velocityIterations, positionIterations);
     this.time += this.dt;
-    if (driving) this.distance = Math.max(this.distance, this.car.position.x);
+    if (driving) this.play();
     if (this.headHit && driving) {
-      this.state = 'crashed';
+      this.end('crashed');
       this.car.driver.goLimp();
       this.crashTime = this.time;
     }
     this.chunks.update(this.focus.x);
+  }
+
+  private play(): void {
+    const p = this.car.position;
+    if (p.x > this.distance) { this.distance = p.x; this.progressAt = this.time; }
+    for (const pickup of this.pickups.update(p.x, p.y)) {
+      if (pickup.kind === 'fuel') this.fuel.refill();
+      this.events.push({ type: 'pickup', pickup });
+    }
+    const { stopSpeed, stopTime } = this.tuning.fuel;
+    const still = this.fuel.empty && this.car.velocity.length() < stopSpeed;
+    this.stillFor = still ? this.stillFor + this.dt : 0;
+    if (this.stillFor > stopTime) this.end('stopped');
+  }
+
+  private end(state: RunState): void {
+    this.state = state;
+    this.events.push({ type: 'end', state });
+  }
+
+  /** Returns everything that happened since the last call. */
+  takeEvents(): GameEvent[] {
+    const e = this.events;
+    if (e.length) this.events = [];
+    return e;
   }
 
   /** What the camera should watch: the car, or the driver once they have left it. */

@@ -4,6 +4,7 @@ import { Simulation } from '../game/Simulation';
 import { InputControls } from '../input/Controls';
 import { CarView } from '../render/CarView';
 import { FollowCamera } from '../render/FollowCamera';
+import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
 import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
@@ -14,12 +15,14 @@ import { el } from '../ui/dom';
 export class DriveScene extends Phaser.Scene {
   sim!: Simulation;
   private carView!: CarView;
+  private pickupView!: PickupView;
   private terrainView!: TerrainView;
   private follow!: FollowCamera;
   private controls!: InputControls;
   private pedals!: Pedals;
   private readout!: HTMLElement;
   private speed!: HTMLElement;
+  private fuelText!: HTMLElement;
   private notice!: HTMLElement;
   private noticeText!: HTMLElement;
   private shownDistance = -1;
@@ -35,6 +38,7 @@ export class DriveScene extends Phaser.Scene {
     const box = el('div', 'readout', '', ui);
     this.readout = el('span', '', '0 m', box);
     this.speed = el('small', '', '', box);
+    this.fuelText = el('small', '', '', box);
     this.pedals = new Pedals(ui, this.controls);
     this.notice = el('div', 'notice', '', ui);
     this.noticeText = el('b', '', '', this.notice);
@@ -59,6 +63,7 @@ export class DriveScene extends Phaser.Scene {
     this.terrainView = new TerrainView(this);
     this.sim.chunks.listen(this.terrainView);
     this.carView = new CarView(this, this.sim.car, TUNING);
+    this.pickupView = new PickupView(this, this.sim.pickups);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
     this.crashedFor = 0;
     this.notice.hidden = true;
@@ -68,6 +73,7 @@ export class DriveScene extends Phaser.Scene {
     const seed = sameRoad ? this.sim.seed : randomSeed();
     this.carView.destroy();
     this.terrainView.destroy();
+    this.pickupView.destroy();
     this.start(seed);
   }
 
@@ -79,7 +85,10 @@ export class DriveScene extends Phaser.Scene {
     const watched = sim.state === 'crashed' ? sim.car.driver.torso : sim.car.chassis;
     const p = watched.pose(alpha, this.chassisPose);
     this.follow.update(dt, p.x, p.y, sim.terrain.heightAt(p.x + TUNING.camera.groundLookDistance), watched.body.getLinearVelocity().x, TUNING.engine.topSpeed);
-    this.pedals.show();
+    const c = sim.car.position;
+    this.pickupView.update(dt, c.x, c.y);
+    this.pedals.show(sim.state === 'driving');
+    this.fuelText.textContent = `Fuel ${Math.ceil(sim.fuel.share * 100)}%`;
 
     const d = Math.floor(sim.distance);
     if (d !== this.shownDistance) {
@@ -91,10 +100,10 @@ export class DriveScene extends Phaser.Scene {
       this.shownSpeed = kmh;
       this.speed.textContent = `${kmh} km/h`;
     }
-    if (sim.state === 'crashed') {
+    if (sim.state !== 'driving') {
       this.crashedFor += dt;
       if (this.crashedFor > 1.6 && this.notice.hidden) {
-        this.noticeText.textContent = `Crashed at ${d} m`;
+        this.noticeText.textContent = sim.state === 'crashed' ? `Crashed at ${d} m` : `Out of fuel at ${d} m`;
         this.notice.hidden = false;
       }
     }

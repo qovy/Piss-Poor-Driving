@@ -31,8 +31,11 @@ export class Pedals {
   }
 
   /** Lights a pedal up for keyboard presses too. */
-  show(): void {
-    for (const p of this.parts) p.node.classList.toggle('down', this.input[p.key]);
+  show(visible: boolean): void {
+    for (const p of this.parts) {
+      p.node.classList.toggle('down', this.input[p.key]);
+      p.node.hidden = !visible;
+    }
   }
 
   private sync(): void {

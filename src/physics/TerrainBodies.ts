@@ -24,5 +24,4 @@ export class TerrainBodies implements ChunkListener {
     this.bodies.delete(c.index);
   }
 
-  get count(): number { return this.bodies.size; }
 }

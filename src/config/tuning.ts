@@ -85,6 +85,22 @@ export const DEFAULT_TUNING = {
     leanLimit: 0.3,
     neckLimit: 0.45,
   },
+  ragdoll: {
+    limbMass: 0.8,
+    armLength: 0.27,
+    legLength: 0.33,
+    limbWidth: 0.13,
+    /** Kick given to the driver when the seat gives up on them. */
+    launchUp: 6,
+    launchForward: 2.5,
+    spin: 7,
+    bounce: 0.45,
+    friction: 0.45,
+    helmetPop: 4,
+    /** Slow motion right after the crash. */
+    slowMotion: 0.4,
+    slowTime: 0.6,
+  },
   terrain: {
     sampleStep: 0.4,
     chunkLength: 24,

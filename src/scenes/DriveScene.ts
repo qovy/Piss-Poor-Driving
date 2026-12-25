@@ -39,7 +39,7 @@ export class DriveScene extends Phaser.Scene {
     this.notice = el('div', 'notice', '', ui);
     this.noticeText = el('b', '', '', this.notice);
     el('span', '', 'Tap or press R to go again', this.notice);
-    this.notice.addEventListener('pointerdown', () => { if (this.crashedFor > 0.5) this.restart(false); });
+    this.notice.addEventListener('pointerdown', () => { if (this.crashedFor > 0.3) this.restart(false); });
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat) this.restart(false); });
     new DebugPanel(ui, TUNING, {
       changed: () => this.sim.applyTuning(),
@@ -76,8 +76,9 @@ export class DriveScene extends Phaser.Scene {
     const { sim } = this;
     const alpha = sim.advance(dt, this.controls);
     this.carView.update(alpha);
-    const p = sim.car.chassis.pose(alpha, this.chassisPose);
-    this.follow.update(dt, p.x, p.y, sim.terrain.heightAt(p.x + TUNING.camera.groundLookDistance), sim.car.velocity.x, TUNING.engine.topSpeed);
+    const watched = sim.state === 'crashed' ? sim.car.driver.torso : sim.car.chassis;
+    const p = watched.pose(alpha, this.chassisPose);
+    this.follow.update(dt, p.x, p.y, sim.terrain.heightAt(p.x + TUNING.camera.groundLookDistance), watched.body.getLinearVelocity().x, TUNING.engine.topSpeed);
     this.pedals.show();
 
     const d = Math.floor(sim.distance);
@@ -92,7 +93,7 @@ export class DriveScene extends Phaser.Scene {
     }
     if (sim.state === 'crashed') {
       this.crashedFor += dt;
-      if (this.crashedFor > 0.7 && this.notice.hidden) {
+      if (this.crashedFor > 1.6 && this.notice.hidden) {
         this.noticeText.textContent = `Crashed at ${d} m`;
         this.notice.hidden = false;
       }

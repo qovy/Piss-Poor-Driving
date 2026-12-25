@@ -47,13 +47,15 @@ async function desktop() {
   check('gets airborne', air.air > 0.2, JSON.stringify(air));
   // Holding gas over hills must eventually end in a crash.
   const crash = await until(page, (s) => s.state === 'crashed', 45000);
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}ragdoll-1.png` });
+  await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}desktop-crash.png` });
   await page.keyboard.up('ArrowRight');
   check('holding gas forever crashes', crash.state === 'crashed', `at ${crash.d.toFixed(0)} m`);
-  await page.waitForTimeout(900);
+  await page.waitForSelector('.notice:not([hidden])');
   await page.screenshot({ path: `${SHOTS}desktop-notice.png` });
-  check('old chunks removed', crash.bodies <= 10, `bodies=${crash.bodies}`);
+  check('old chunks removed', crash.bodies <= 20, `bodies=${crash.bodies}`);
   await page.keyboard.press('KeyR');
   const again = await state(page);
   check('R restarts at once', again.state === 'driving' && again.d < 2 && again.seed !== crash.seed);

@@ -100,6 +100,29 @@ describe('driving', () => {
     expect(s.car.driver.limp).toBe(true);
   });
 
+  it('throws a full, connected ragdoll that never falls through the road', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const s = new Simulation(cloneTuning(), seed);
+      for (let i = 0; i < 120 * 60 && s.state === 'driving'; i++) s.step(GAS);
+      expect(s.state).toBe('crashed');
+      const { torso, head, limbs } = s.car.driver;
+      expect(limbs.length).toBe(9);
+      let highest = -Infinity;
+      const start = torso.body.getPosition().y;
+      for (let i = 0; i < 120 * 5; i++) {
+        s.step(NONE);
+        highest = Math.max(highest, torso.body.getPosition().y - start);
+        for (const b of [torso, head, ...limbs.map((l) => l.body)]) {
+          const p = b.body.getPosition();
+          expect(p.y - s.terrain.heightAt(p.x)).toBeGreaterThan(-0.15);
+          expect(Math.hypot(b.body.getLinearVelocity().x, b.body.getLinearVelocity().y)).toBeLessThan(45);
+        }
+      }
+      expect(highest).toBeGreaterThan(0.5);
+      for (const l of limbs) if (l.kind !== 'helmet') expect(Math.hypot(l.body.body.getPosition().x - torso.body.getPosition().x, l.body.body.getPosition().y - torso.body.getPosition().y)).toBeLessThan(1.1);
+    }
+  });
+
   it('gives the same run at 30, 60 and 144 frames per second', () => {
     const result = [30, 60, 144].map((fps) => {
       const s = new Simulation(cloneTuning(), 3);

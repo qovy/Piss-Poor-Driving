@@ -4,15 +4,25 @@ import { TrackedBody } from './TrackedBody';
 
 export const HEAD = 'head';
 
-/** Seated driver: a springy torso and a bobbing head that can hit the ground. */
+export type LimbKind = 'upperArm' | 'foreArm' | 'thigh' | 'shin' | 'helmet';
+export interface Limb { kind: LimbKind; near: boolean; body: TrackedBody }
+
+/**
+ * Seated driver: a springy torso and a bobbing head that can hit the ground.
+ * After a crash the seat lets go, arms and legs appear, and physics does the rest.
+ */
 export class Driver {
   readonly torso: TrackedBody;
   readonly head: TrackedBody;
+  /** Empty until the driver goes limp. */
+  readonly limbs: Limb[] = [];
   private readonly hip: RevoluteJoint;
   private readonly neck: RevoluteJoint;
+  private readonly cfg: Tuning['driver'];
   limp = false;
 
-  constructor(world: World, private readonly chassis: Body, private readonly cfg: Tuning['driver'], group: number) {
+  constructor(private readonly world: World, private readonly chassis: Body, private readonly t: Tuning, private readonly group: number) {
+    const cfg = this.cfg = t.driver;
     const seat = chassis.getWorldPoint(new Vec2(cfg.seatX, cfg.seatY));
     const half = cfg.torsoLength / 2;
     const torso = world.createBody({ type: 'dynamic', position: new Vec2(seat.x, seat.y + half) });
@@ -44,12 +54,59 @@ export class Driver {
     spring(this.neck, this.torso.body, this.head.body, c.neckStiffness, c.neckDamping);
   }
 
-  /** Every muscle gives up at once. */
+  /** Every muscle gives up at once. Must not be called during a physics step. */
   goLimp(): void {
     if (this.limp) return;
     this.limp = true;
-    this.hip.setLimits(-1.9, 1.9);
-    this.neck.setLimits(-1.3, 1.3);
+    const r = this.t.ragdoll;
+    this.world.destroyJoint(this.hip);
+    this.neck.setLimits(-1.2, 1.2);
+
+    const half = this.cfg.torsoLength / 2;
+    for (const near of [false, true]) {
+      const swing = near ? 0.5 : -0.4;
+      const arm = this.limb('upperArm', near, this.torso.body, new Vec2(0, half - 0.06), r.armLength, 1 + swing, 2.8);
+      this.limb('foreArm', near, arm, new Vec2(0, -r.armLength / 2), r.armLength, 1.6 + swing, 2.2);
+      const leg = this.limb('thigh', near, this.torso.body, new Vec2(0, -half), r.legLength, 1.1 + swing * 0.5, 2);
+      this.limb('shin', near, leg, new Vec2(0, -r.legLength / 2), r.legLength, 0.2, 2);
+    }
+
+    const car = this.chassis.getLinearVelocity();
+    const roll = this.chassis.getAngularVelocity() < 0 ? -1 : 1;
+    const v = new Vec2(car.x * 0.8 + r.launchForward, Math.max(car.y, 0) * 0.5 + r.launchUp);
+    for (const b of [this.torso, this.head, ...this.limbs.map((l) => l.body)]) {
+      b.body.setLinearVelocity(v);
+      for (let f = b.body.getFixtureList(); f; f = f.getNext()) { f.setRestitution(r.bounce); f.setFriction(r.friction); }
+    }
+    this.torso.body.setAngularVelocity(roll * r.spin);
+
+    const hat = this.world.createBody({ type: 'dynamic', position: this.head.body.getPosition(), angle: this.head.body.getAngle() });
+    hat.createFixture({ shape: new Circle(new Vec2(0, 0.08), 0.18), density: 4, friction: r.friction, restitution: 0.55, filterGroupIndex: this.group });
+    hat.setLinearVelocity(new Vec2(v.x + 1.5, v.y + r.helmetPop));
+    hat.setAngularVelocity(-roll * r.spin * 1.5);
+    this.limbs.push({ kind: 'helmet', near: true, body: new TrackedBody(hat) });
+  }
+
+  /** Adds one floppy segment hanging from `at` (local to `parent`). */
+  private limb(kind: LimbKind, near: boolean, parent: Body, at: Vec2, length: number, bend: number, limit: number): Body {
+    const r = this.t.ragdoll;
+    const joint = parent.getWorldPoint(at);
+    const angle = this.torso.body.getAngle() + bend;
+    const body = this.world.createBody({
+      type: 'dynamic', angle, position: new Vec2(joint.x + Math.sin(angle) * length / 2, joint.y - Math.cos(angle) * length / 2),
+    });
+    body.createFixture({
+      shape: new Box(r.limbWidth / 2, length / 2), density: r.limbMass / (r.limbWidth * length), filterGroupIndex: this.group,
+    });
+    const j = new RevoluteJoint({ enableLimit: true, lowerAngle: -limit, upperAngle: limit }, parent, body, joint);
+    this.world.createJoint(j);
+    this.limbs.push({ kind, near, body: new TrackedBody(body) });
+    return body;
+  }
+
+  forEachBody(fn: (b: TrackedBody) => void): void {
+    fn(this.torso); fn(this.head);
+    for (const l of this.limbs) fn(l.body);
   }
 }
 

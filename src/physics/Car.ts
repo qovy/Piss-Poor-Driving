@@ -34,7 +34,7 @@ export class Car {
     this.rear = this.makeWheel(world, t.wheels.rearX);
     this.front = this.makeWheel(world, t.wheels.frontX);
     this.applyTuning();
-    this.driver = new Driver(world, body, t.driver, CAR_GROUP);
+    this.driver = new Driver(world, body, t, CAR_GROUP);
   }
 
   private makeWheel(world: World, x: number): Wheel {
@@ -145,7 +145,7 @@ export class Car {
 
   forEachBody(fn: (b: TrackedBody) => void): void {
     fn(this.chassis); fn(this.rear.tracked); fn(this.front.tracked);
-    fn(this.driver.torso); fn(this.driver.head);
+    this.driver.forEachBody(fn);
   }
 }
 

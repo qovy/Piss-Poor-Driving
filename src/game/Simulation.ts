@@ -19,6 +19,7 @@ export class Simulation {
   state: RunState = 'driving';
   distance = 0;
   time = 0;
+  private crashTime = 0;
   private headHit = false;
   private spare = 0;
 
@@ -47,7 +48,9 @@ export class Simulation {
   /** Advances by real elapsed time in fixed steps. Returns the blend factor for drawing. */
   advance(seconds: number, controls: Controls): number {
     const dt = this.dt;
-    this.spare = Math.min(this.spare + seconds, dt * this.tuning.world.maxStepsPerFrame);
+    const { slowMotion, slowTime } = this.tuning.ragdoll;
+    const slow = this.state === 'crashed' && this.time - this.crashTime < slowTime * slowMotion;
+    this.spare = Math.min(this.spare + seconds * (slow ? slowMotion : 1), dt * this.tuning.world.maxStepsPerFrame);
     while (this.spare >= dt) { this.step(controls); this.spare -= dt; }
     return this.spare / dt;
   }
@@ -63,7 +66,11 @@ export class Simulation {
     if (this.headHit && driving) {
       this.state = 'crashed';
       this.car.driver.goLimp();
+      this.crashTime = this.time;
     }
-    this.chunks.update(this.car.position.x);
+    this.chunks.update(this.focus.x);
   }
+
+  /** What the camera should watch: the car, or the driver once they have left it. */
+  get focus(): Vec2 { return this.state === 'crashed' ? this.car.driver.torso.body.getPosition() : this.car.position; }
 }

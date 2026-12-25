@@ -56,6 +56,9 @@ async function desktop() {
   await page.waitForSelector('.notice:not([hidden])');
   await page.screenshot({ path: `${SHOTS}desktop-notice.png` });
   check('old chunks removed', crash.bodies <= 20, `bodies=${crash.bodies}`);
+  await page.waitForTimeout(100);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
+  check('run is saved', saved.best === Math.floor(crash.d) && saved.coins > 0, JSON.stringify(saved));
   await page.keyboard.press('KeyR');
   const again = await state(page);
   check('R restarts at once', again.state === 'driving' && again.d < 2 && again.seed !== crash.seed);
@@ -63,6 +66,10 @@ async function desktop() {
   const back = await until(page, (s) => s.v < -1.5, 4000);
   await page.keyboard.up('KeyA');
   check('A reverses', back.v < -1.5, `v=${back.v.toFixed(1)}`);
+  await page.reload();
+  await page.waitForFunction(() => window.ppd?.sim);
+  await page.waitForTimeout(300);
+  check('progress survives a reload', await page.locator('.hud-distance span').innerText() === `Best ${saved.best} m`);
   // Debug panel changes physics live.
   await page.click('.tune-toggle');
   await page.click('.debug summary:text("world")');

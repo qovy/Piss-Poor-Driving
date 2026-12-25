@@ -3,7 +3,7 @@ import type { Tuning } from '../config/tuning';
 /** The tank. Drains while the engine runs, faster on the gas. */
 export class Fuel {
   level: number;
-  private started = false;
+  started = false;
 
   constructor(private readonly cfg: Tuning['fuel']) { this.level = cfg.capacity; }
 

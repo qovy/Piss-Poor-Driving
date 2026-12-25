@@ -6,8 +6,10 @@ import { CarView } from '../render/CarView';
 import { FollowCamera } from '../render/FollowCamera';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
+import { SaveStore, browserStorage } from '../save/SaveStore';
 import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
+import { Hud } from '../ui/Hud';
 import { Pedals } from '../ui/Pedals';
 import { el } from '../ui/dom';
 
@@ -20,13 +22,11 @@ export class DriveScene extends Phaser.Scene {
   private follow!: FollowCamera;
   private controls!: InputControls;
   private pedals!: Pedals;
-  private readout!: HTMLElement;
-  private speed!: HTMLElement;
-  private fuelText!: HTMLElement;
+  private hud!: Hud;
+  private readonly save = new SaveStore(browserStorage(), 8);
+  private bestBefore = 0;
   private notice!: HTMLElement;
   private noticeText!: HTMLElement;
-  private shownDistance = -1;
-  private shownSpeed = -1;
   private crashedFor = 0;
   private readonly chassisPose = { x: 0, y: 0, angle: 0 };
 
@@ -35,10 +35,7 @@ export class DriveScene extends Phaser.Scene {
   create(): void {
     const ui = document.getElementById('ui')!;
     this.controls = new InputControls(window);
-    const box = el('div', 'readout', '', ui);
-    this.readout = el('span', '', '0 m', box);
-    this.speed = el('small', '', '', box);
-    this.fuelText = el('small', '', '', box);
+    this.hud = new Hud(ui);
     this.pedals = new Pedals(ui, this.controls);
     this.notice = el('div', 'notice', '', ui);
     this.noticeText = el('b', '', '', this.notice);
@@ -49,6 +46,9 @@ export class DriveScene extends Phaser.Scene {
       changed: () => this.sim.applyTuning(),
       restart: (same) => this.restart(same),
     });
+    // Never lose coins to a closed tab.
+    window.addEventListener('pagehide', () => this.save.write());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save.write(); });
     this.start(this.firstSeed());
   }
 
@@ -65,6 +65,8 @@ export class DriveScene extends Phaser.Scene {
     this.carView = new CarView(this, this.sim.car, TUNING);
     this.pickupView = new PickupView(this, this.sim.pickups);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
+    this.bestBefore = this.save.data.best;
+    this.hud.clearBonuses();
     this.crashedFor = 0;
     this.notice.hidden = true;
   }
@@ -92,24 +94,29 @@ export class DriveScene extends Phaser.Scene {
     const c = sim.car.position;
     this.pickupView.update(dt, c.x, c.y);
     this.pedals.show(sim.state === 'driving');
-    this.fuelText.textContent = `Fuel ${Math.ceil(sim.fuel.share * 100)}%`;
+    this.react();
+    this.hud.show(sim.state === 'driving');
+    this.hud.showHint(!sim.fuel.started && sim.state === 'driving');
+    this.hud.update({
+      distance: sim.distance, best: Math.max(this.bestBefore, Math.floor(sim.distance)),
+      coins: this.save.data.coins, fuel: sim.fuel.share, fuelLow: sim.fuel.low,
+    });
 
-    const d = Math.floor(sim.distance);
-    if (d !== this.shownDistance) {
-      this.shownDistance = d;
-      this.readout.textContent = `${d} m`;
-    }
-    const kmh = Math.round(Math.abs(sim.car.forwardSpeed) * 3.6);
-    if (kmh !== this.shownSpeed) {
-      this.shownSpeed = kmh;
-      this.speed.textContent = `${kmh} km/h`;
-    }
     if (sim.state !== 'driving') {
       this.crashedFor += dt;
       if (this.crashedFor > 1.6 && this.notice.hidden) {
-        this.noticeText.textContent = sim.state === 'crashed' ? `Crashed at ${d} m` : `Out of fuel at ${d} m`;
+        this.noticeText.textContent = sim.state === 'crashed' ? `Crashed at ${Math.floor(sim.distance)} m` : `Out of fuel at ${Math.floor(sim.distance)} m`;
         this.notice.hidden = false;
       }
+    }
+  }
+
+  /** Turns what happened in the simulation into money and pop-ups. */
+  private react(): void {
+    for (const e of this.sim.takeEvents()) {
+      if (e.type === 'pickup') this.save.addCoins(e.pickup.value);
+      if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); }
+      if (e.type === 'end') { this.save.recordDistance(this.sim.distance); this.save.write(); }
     }
   }
 }

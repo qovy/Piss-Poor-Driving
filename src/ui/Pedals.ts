@@ -6,8 +6,8 @@ export class Pedals {
   private readonly parts: Array<{ node: HTMLElement; key: 'gas' | 'brake'; fingers: Set<number> }> = [];
 
   constructor(root: Element, private readonly input: InputControls) {
-    this.add(root, 'brake', 'Brake');
-    this.add(root, 'gas', 'Gas');
+    this.add(root, 'brake', 'WHOA', 'Brake and reverse');
+    this.add(root, 'gas', 'GO', 'Gas');
     // Releases are caught on the window so a finger can never get "stuck".
     for (const type of ['pointerup', 'pointercancel'] as const) {
       window.addEventListener(type, (e) => {
@@ -17,9 +17,10 @@ export class Pedals {
     window.addEventListener('blur', () => { for (const p of this.parts) p.fingers.clear(); this.sync(); });
   }
 
-  private add(root: Element, key: 'gas' | 'brake', label: string): void {
+  private add(root: Element, key: 'gas' | 'brake', label: string, spoken: string): void {
     const node = el('button', `pedal ${key}`, label, root);
     node.type = 'button';
+    node.setAttribute('aria-label', spoken);
     node.tabIndex = -1;
     const part = { node, key, fingers: new Set<number>() };
     node.addEventListener('pointerdown', (e) => {

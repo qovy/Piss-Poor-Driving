@@ -1,74 +1,119 @@
 import type Phaser from 'phaser';
 import type { Tuning } from '../config/tuning';
-import { CHASSIS_OUTLINE, type Car } from '../physics/Car';
+import type { Car } from '../physics/Car';
+import type { LimbKind } from '../physics/Driver';
 import type { Pose, TrackedBody } from '../physics/TrackedBody';
+import { ART_SCALE } from './art/bake';
+import { bakeCar, bakeDriver, bakeEffects } from './art/carArt';
 import { px } from './units';
 
-/** Placeholder car and driver, drawn once per run and then only moved. */
+/** Where the driver's hands go, relative to the chassis middle. */
+const HANDS = { x: 0.19, y: 0.5 };
+const SHADOW_HEIGHT = 6;
+
+interface Arm { upper: Phaser.GameObjects.Image; fore: Phaser.GameObjects.Image }
+
+/** Cached pictures of the car, driver and shadow that only move, turn and swap. */
 export class CarView {
-  private readonly parts: Array<{ body: TrackedBody; art: Phaser.GameObjects.Graphics }> = [];
+  private readonly parts: Array<{ body: TrackedBody; art: Phaser.GameObjects.Image }> = [];
   private readonly pose: Pose = { x: 0, y: 0, angle: 0 };
+  private readonly arms: Arm[];
+  private readonly head: Phaser.GameObjects.Image;
+  private readonly helmet: Phaser.GameObjects.Image;
+  private readonly shadow: Phaser.GameObjects.Image;
+  private ragdoll = false;
 
-  private limbsDrawn = false;
-  private readonly helmet: Phaser.GameObjects.Graphics;
-
-  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning) {
-    const torso = this.part(car.driver.torso, 9);
-    const h = t.driver.torsoLength;
-    torso.fillStyle(0x3b6ea8).fillRoundedRect(px(-0.17), px(-h / 2), px(0.34), px(h), 7);
-    const head = this.part(car.driver.head, 10);
-    const r = px(t.driver.headRadius);
-    head.fillStyle(0xe9b48c).fillCircle(0, 0, r);
-    head.fillStyle(0x23303a).fillCircle(r * 0.5, r * 0.15, 2.5);
-
-    this.helmet = this.part(car.driver.head, 10);
-    drawHelmet(this.helmet, r);
-
-    const body = this.part(car.chassis, 11);
-    body.fillStyle(0xe8b52c).fillPoints(CHASSIS_OUTLINE.map(([x, y]) => ({ x: px(x), y: px(-y) })) as Phaser.Math.Vector2[], true);
-    body.fillStyle(0xb98512).fillRect(px(-1.25), px(0.14), px(2.6), px(0.1));
-
-    for (const w of car.wheels) {
-      const g = this.part(w.tracked, 12);
-      const R = px(t.wheels.radius);
-      g.fillStyle(0x2a2d33).fillCircle(0, 0, R);
-      g.fillStyle(0xc9ced6).fillCircle(0, 0, R * 0.55);
-      g.lineStyle(4, 0x6b727d).lineBetween(-R * 0.5, 0, R * 0.5, 0).lineBetween(0, -R * 0.5, 0, R * 0.5);
-    }
+  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, private readonly groundAt: (x: number) => number) {
+    bakeCar(scene); bakeDriver(scene); bakeEffects(scene);
+    const d = car.driver;
+    this.shadow = this.image('shadow', 6);
+    this.part(car.chassis, 'car-back', 8);
+    this.arms = [this.arm(8.5), this.arm(10.5)];
+    this.part(d.torso, 'torso', 9);
+    const headScale = t.driver.headRadius / 0.24;
+    this.head = this.part(d.head, 'head', 10).setScale(headScale / ART_SCALE);
+    this.helmet = this.part(d.head, 'helmet', 10.1).setScale(headScale / ART_SCALE);
+    const wheelScale = t.wheels.radius / 0.43;
+    this.part(car.rear.tracked, 'wheel-rear', 10.8).setScale(wheelScale / ART_SCALE);
+    this.part(car.front.tracked, 'wheel-front', 10.8).setScale(wheelScale / ART_SCALE);
+    this.part(car.chassis, 'car', 11);
   }
 
-  private part(body: TrackedBody, depth: number): Phaser.GameObjects.Graphics {
-    const art = this.scene.add.graphics().setDepth(depth);
+  private image(key: string, depth: number): Phaser.GameObjects.Image {
+    return this.scene.add.image(0, 0, key).setScale(1 / ART_SCALE).setDepth(depth);
+  }
+
+  private part(body: TrackedBody, key: string, depth: number): Phaser.GameObjects.Image {
+    const art = this.image(key, depth);
     this.parts.push({ body, art });
     return art;
   }
 
-  private drawLimbs(): void {
-    this.limbsDrawn = true;
-    this.helmet.setVisible(false);
-    const { limbWidth: w, armLength, legLength } = this.t.ragdoll;
-    for (const l of this.car.driver.limbs) {
-      const g = this.part(l.body, l.near ? 14 : 8);
-      if (l.kind === 'helmet') { drawHelmet(g, px(this.t.driver.headRadius)); continue; }
-      const arm = l.kind === 'upperArm' || l.kind === 'foreArm';
-      const h = (arm ? armLength : legLength) + w * 0.6;
-      g.fillStyle(arm ? 0x3b6ea8 : 0x4a4238).fillRoundedRect(px(-w / 2), px(-h / 2), px(w), px(h), px(w / 2));
-      if (l.kind === 'foreArm') g.fillStyle(0xe9b48c).fillCircle(0, px(h / 2), px(0.08));
-      if (l.kind === 'shin') g.fillStyle(0x23303a).fillRoundedRect(px(-0.07), px(h / 2 - 0.06), px(0.22), px(0.11), 3);
-    }
+  private arm(depth: number): Arm {
+    return { upper: this.image('upperArm', depth), fore: this.image('foreArm', depth + 0.05) };
   }
 
   update(alpha: number): void {
-    if (this.car.driver.limp && !this.limbsDrawn) this.drawLimbs();
+    const { car, pose } = this;
+    if (car.driver.limp && !this.ragdoll) this.letGo();
     for (const { body, art } of this.parts) {
-      const p = body.pose(alpha, this.pose);
+      const p = body.pose(alpha, pose);
       art.setPosition(px(p.x), px(-p.y)).setRotation(-p.angle);
     }
+    const face = car.driver.limp || car.airTime > 0.45 ? 'head-panic' : 'head';
+    if (this.head.texture.key !== face) this.head.setTexture(face);
+    if (!this.ragdoll) this.holdWheel(alpha);
+
+    // The shadow lies on the road, shrinking and fading as the car climbs.
+    const c = car.chassis.pose(alpha, pose);
+    const g = this.groundAt(c.x);
+    const slope = Math.atan((this.groundAt(c.x + 0.9) - this.groundAt(c.x - 0.9)) / 1.8);
+    const lift = Math.min(1, Math.max(0, (c.y - g - 1) / SHADOW_HEIGHT));
+    this.shadow.setPosition(px(c.x), px(-g + 0.04)).setRotation(-slope)
+      .setScale((1 - lift * 0.6) / ART_SCALE, (1 - lift * 0.4) / ART_SCALE).setAlpha(0.85 * (1 - lift) ** 1.4);
   }
 
-  destroy(): void { for (const p of this.parts) p.art.destroy(); }
+  /** Bends both arms so the hands stay on the steering wheel. */
+  private holdWheel(alpha: number): void {
+    const len = this.t.ragdoll.armLength;
+    const torso = this.car.driver.torso.pose(alpha, { x: 0, y: 0, angle: 0 });
+    const chassis = this.car.chassis.pose(alpha, { x: 0, y: 0, angle: 0 });
+    this.arms.forEach((arm, i) => {
+      const s = local(torso, i ? 0.02 : 0.08, this.t.driver.torsoLength / 2 - 0.09);
+      const h = local(chassis, HANDS.x + (i ? 0 : 0.04), HANDS.y);
+      const dx = h.x - s.x, dy = h.y - s.y;
+      const d = Math.min(len * 1.98, Math.max(0.05, Math.hypot(dx, dy)));
+      const aim = Math.atan2(dy, dx), bend = Math.acos(d / (2 * len));
+      const ex = s.x + Math.cos(aim - bend) * len, ey = s.y + Math.sin(aim - bend) * len;
+      place(arm.upper, s.x, s.y, ex, ey);
+      place(arm.fore, ex, ey, ex + Math.cos(aim + bend) * len, ey + Math.sin(aim + bend) * len);
+    });
+  }
+
+  private letGo(): void {
+    this.ragdoll = true;
+    this.helmet.setVisible(false);
+    for (const a of this.arms) { a.upper.setVisible(false); a.fore.setVisible(false); }
+    const { torso, head, limbs } = this.car.driver;
+    // The driver tumbles in front of the car, where everyone can enjoy it.
+    for (const p of this.parts) if (p.body === torso) p.art.setDepth(13); else if (p.body === head) p.art.setDepth(14);
+    const depth: Record<LimbKind, number> = { upperArm: 13.2, foreArm: 13.3, shin: 12.8, thigh: 12.9, helmet: 14.1 };
+    for (const l of limbs) this.part(l.body, l.kind, l.near ? depth[l.kind] : depth[l.kind] - 1);
+  }
+
+  destroy(): void {
+    for (const p of this.parts) p.art.destroy();
+    for (const a of this.arms) { a.upper.destroy(); a.fore.destroy(); }
+    this.shadow.destroy();
+  }
 }
 
-function drawHelmet(g: Phaser.GameObjects.Graphics, r: number): void {
-  g.fillStyle(0xd8432e).slice(0, -1, r * 1.08, Math.PI, 0).fillPath();
+function local(p: Pose, x: number, y: number): { x: number; y: number } {
+  const c = Math.cos(p.angle), s = Math.sin(p.angle);
+  return { x: p.x + x * c - y * s, y: p.y + x * s + y * c };
+}
+
+/** Lays a limb picture (drawn hanging down) between two points. */
+function place(img: Phaser.GameObjects.Image, x0: number, y0: number, x1: number, y1: number): void {
+  img.setPosition(px((x0 + x1) / 2), px(-(y0 + y1) / 2)).setRotation(-(Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2));
 }

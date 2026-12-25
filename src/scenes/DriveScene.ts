@@ -1,13 +1,18 @@
 import Phaser from 'phaser';
+import { PPM } from '../render/units';
 import { TUNING, cloneTuning } from '../config/tuning';
 import { applyUpgrades, buyUpgrade } from '../game/Upgrades';
 import { Simulation } from '../game/Simulation';
 import { InputControls } from '../input/Controls';
 import { CarView } from '../render/CarView';
+import { Dust } from '../render/Dust';
 import { FollowCamera } from '../render/FollowCamera';
+import { ForegroundView } from '../render/ForegroundView';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
 import { SaveStore, browserStorage } from '../save/SaveStore';
+import { THEMES, type ThemeId } from '../render/art/themes';
+import type { BackdropScene } from './BackdropScene';
 import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
@@ -23,6 +28,9 @@ const SHOW_TUNING = import.meta.env.DEV || import.meta.env.VITE_PLAYTEST === '1'
 export class DriveScene extends Phaser.Scene {
   sim!: Simulation;
   private carView!: CarView;
+  private foreground!: ForegroundView;
+  private dust!: Dust;
+  private backdrop!: BackdropScene;
   private pickupView!: PickupView;
   private terrainView!: TerrainView;
   private follow!: FollowCamera;
@@ -38,9 +46,10 @@ export class DriveScene extends Phaser.Scene {
   private crashedFor = 0;
   private readonly chassisPose = { x: 0, y: 0, angle: 0 };
 
-  constructor() { super('drive'); }
+  constructor() { super({ key: 'drive', active: true }); }
 
   create(): void {
+    this.backdrop = this.scene.get('backdrop') as BackdropScene;
     const ui = document.getElementById('ui')!;
     this.controls = new InputControls(window);
     this.hud = new Hud(ui);
@@ -78,9 +87,14 @@ export class DriveScene extends Phaser.Scene {
   private start(seed: number): void {
     applyUpgrades(TUNING, this.save.data.upgrades, this.tuned);
     this.sim = new Simulation(this.tuned, seed);
-    this.terrainView = new TerrainView(this);
+    const theme: ThemeId = 'country';
+    const groundAt = (x: number) => this.sim.terrain.heightAt(x);
+    this.backdrop.setTheme(theme);
+    this.terrainView = new TerrainView(this, TUNING.terrain.chunkLength, theme, seed, this.save.data.best);
     this.sim.chunks.listen(this.terrainView);
-    this.carView = new CarView(this, this.sim.car, this.tuned);
+    this.carView = new CarView(this, this.sim.car, this.tuned, groundAt);
+    this.dust = new Dust(this, this.sim.car, THEMES[theme].ground.dust);
+    this.foreground = new ForegroundView(this, theme, seed, groundAt);
     this.pickupView = new PickupView(this, this.sim.pickups);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
     this.bestBefore = this.save.data.best;
@@ -95,6 +109,8 @@ export class DriveScene extends Phaser.Scene {
     this.carView.destroy();
     this.terrainView.destroy();
     this.pickupView.destroy();
+    this.dust.destroy();
+    this.foreground.destroy();
     this.start(seed);
   }
 
@@ -110,6 +126,11 @@ export class DriveScene extends Phaser.Scene {
       speedX: sim.state === 'driving' ? sim.car.velocity.x : 0,
       groundAt: (x) => sim.terrain.heightAt(x),
     });
+    this.dust.update(dt, sim.state === 'driving' && (this.controls.gas || this.controls.brake));
+    const cam = this.cameras.main;
+    cam.preRender();
+    this.foreground.update(cam);
+    this.backdrop.follow(dt, cam.worldView.centerX / PPM, -cam.worldView.centerY / PPM);
     const c = sim.car.position;
     this.pickupView.update(dt, c.x, c.y);
     this.pedals.show(sim.state === 'driving');

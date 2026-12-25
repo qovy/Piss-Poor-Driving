@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "secrets": "node scripts/check-secrets.mjs",
-    "play": "node tests/play/drive.mjs && node tests/play/view.mjs",
+    "play": "node tests/play/drive.mjs && node tests/play/view.mjs && node tests/play/perf.mjs",
     "playtest-page": "node scripts/single-file.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run secrets"
   },

@@ -15,9 +15,12 @@ const state = (page) => page.evaluate(() => {
   const s = window.ppd.sim, c = s.car;
   return { x: c.position.x, d: s.distance, v: c.velocity.x, angle: c.angle, air: c.airTime, state: s.state, bodies: s.world.getBodyCount(), seed: s.seed };
 });
+/** Waits in game time, so a slow machine drawing in software gets a fair test. */
 async function until(page, fn, ms) {
-  const end = Date.now() + ms;
-  for (;;) { const s = await state(page); if (fn(s) || Date.now() > end) return s; await page.waitForTimeout(40); }
+  const wall = Date.now() + 60000;
+  const now = () => page.evaluate(() => window.ppd.sim.time * 1000);
+  const start = await now();
+  for (;;) { const s = await state(page); if (fn(s) || await now() - start > ms || Date.now() > wall) return s; await page.waitForTimeout(40); }
 }
 async function open(options) {
   const ctx = await browser.newContext(options);
@@ -95,7 +98,7 @@ async function fuel() {
   // Shorten the wait: leave a few drops, then drive for real.
   await page.evaluate(() => { window.ppd.sim.fuel.level = 6; });
   await page.keyboard.down('KeyD');
-  await page.waitForFunction(() => window.ppd.sim.fuel.empty, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.ppd.sim.fuel.empty, null, { timeout: 45000 });
   await page.screenshot({ path: `${SHOTS}fuel-empty.png` });
   await page.keyboard.up('KeyD');
   const end = await until(page, (s) => s.state !== 'driving', 30000);

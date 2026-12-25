@@ -1,39 +1,89 @@
 import type Phaser from 'phaser';
+import { hash } from '../terrain/noise';
 import type { Chunk, ChunkListener } from '../terrain/ChunkManager';
+import { BANK_BOTTOM, BANK_TOP, GROUND_BOTTOM, GROUND_TOP, ROAD_BACK, bakeGround } from './art/groundArt';
+import { ART_SCALE } from './art/bake';
+import { PROPS, bakeProps } from './art/propArt';
+import { THEMES, type ThemeId } from './art/themes';
 import { px } from './units';
 
-const DEPTH = 45;
+const DEEPEST = 60;
+const PROP_GAP = 5.5;
+const MILESTONE_EVERY = 100;
+const SIZES = new Map(PROPS.map((p) => [p.key, p]));
 
-/** Placeholder ground: earth, grass band, and a distance post every 10 m. */
+/**
+ * The road and its roadside. Each chunk is a few strips of cached texture
+ * bent along the terrain once, when the chunk appears.
+ */
 export class TerrainView implements ChunkListener {
   private readonly parts = new Map<number, Phaser.GameObjects.GameObject[]>();
-  constructor(private readonly scene: Phaser.Scene) {}
+  constructor(private readonly scene: Phaser.Scene, chunkLength: number, private readonly theme: ThemeId, private readonly seed: number, private readonly best: number) {
+    bakeGround(scene, chunkLength, theme);
+    bakeProps(scene);
+  }
 
   chunkAdded(c: Chunk): void {
-    const g = this.scene.add.graphics().setDepth(5);
-    const top = c.points.map((p) => ({ x: px(p.x), y: px(-p.y) }));
-    const band = (from: number, to: number, colour: number) => {
-      g.fillStyle(colour);
-      g.fillPoints([
-        ...top.map((p) => ({ x: p.x, y: p.y + px(from) })),
-        ...top.map((p) => ({ x: p.x, y: p.y + px(to) })).reverse(),
-      ] as Phaser.Math.Vector2[], true);
-    };
-    band(0.3, DEPTH, 0x8a6546);
-    band(0, 0.34, 0x4f9a4a);
-    g.lineStyle(px(0.09), 0xb9e07a);
-    g.strokePoints(top as Phaser.Math.Vector2[]);
-    const parts: Phaser.GameObjects.GameObject[] = [g];
-    for (const p of c.points.slice(0, -1)) {
-      const m = Math.round(p.x);
-      if (Math.abs(p.x - m) > 0.01 || m % 10 !== 0 || m < 0) continue;
-      const post = this.scene.add.graphics().setDepth(1);
-      post.fillStyle(0xffffff).fillRect(px(m) - 3, px(-p.y - 1.3), 6, px(1.3));
-      parts.push(post, this.scene.add.text(px(m), px(-p.y - 1.55), `${m}`, {
-        fontFamily: 'sans-serif', fontSize: '20px', color: '#23303a', fontStyle: 'bold',
-      }).setOrigin(0.5).setDepth(1).setResolution(2));
-    }
+    const parts: Phaser.GameObjects.GameObject[] = [
+      this.strip(c, `${this.theme}-ground`, GROUND_TOP, GROUND_BOTTOM, 5),
+      this.strip(c, `${this.theme}-bank`, BANK_TOP, BANK_BOTTOM, 19),
+      this.strip(c, `${this.theme}-deep`, BANK_BOTTOM - 0.05, DEEPEST, 19),
+    ];
+    this.roadside(c, parts);
     this.parts.set(c.index, parts);
+  }
+
+  /** Bends a texture so its top and bottom edges follow the road. */
+  private strip(c: Chunk, key: string, from: number, to: number, depth: number): Phaser.GameObjects.Rope {
+    const rope = this.scene.add.rope(0, 0, key, undefined, c.points.map(() => ({ x: 0, y: 0 }))).setDepth(depth);
+    const v = rope.vertices;
+    c.points.forEach((p, i) => {
+      v[i * 4] = v[i * 4 + 2] = px(p.x);
+      v[i * 4 + 1] = px(-p.y + from);
+      v[i * 4 + 3] = px(-p.y + to);
+    });
+    // The strip is finished: stop Phaser rebuilding it from its points.
+    rope.dirty = false;
+    return rope;
+  }
+
+  private roadside(c: Chunk, parts: Phaser.GameObjects.GameObject[]): void {
+    const first = c.points[0]!, last = c.points[c.points.length - 1]!;
+    const at = (x: number) => {
+      const f = ((x - first.x) / (last.x - first.x)) * (c.points.length - 1);
+      const i = Math.min(c.points.length - 2, Math.max(0, Math.floor(f)));
+      const a = c.points[i]!, b = c.points[i + 1]!;
+      return { y: a.y + (b.y - a.y) * (f - i), slope: (b.y - a.y) / (b.x - a.x) };
+    };
+    const stand = (key: string, x: number, w: number, depth: number) => {
+      const g = at(x);
+      // Sink the base so nothing floats on a slope; the road hides the rest.
+      const sink = Math.abs(g.slope) * w * 0.32 + 0.08;
+      const img = this.scene.add.image(px(x), px(-g.y + ROAD_BACK + sink), key).setOrigin(0.5, 1).setScale(1 / ART_SCALE).setDepth(depth);
+      parts.push(img);
+      return img;
+    };
+
+    const list = THEMES[this.theme].props;
+    for (let i = Math.ceil(first.x / PROP_GAP); i * PROP_GAP < last.x; i++) {
+      const x = i * PROP_GAP + hash(this.seed, 40, i) * PROP_GAP * 0.35;
+      if (x < first.x || x >= last.x || Math.abs(x) < 3) continue;
+      // Stepping through the list in a shuffled order keeps neighbours different.
+      const key = list[(((i * 7 + Math.floor((hash(this.seed, 41, i >> 2) + 1) * 3)) % list.length) + list.length) % list.length]!;
+      const def = SIZES.get(key)!;
+      const img = stand(key, x, def.w, key.startsWith('sign') ? 2.5 : 2);
+      const size = 1 + hash(this.seed, 42, i) * 0.14;
+      img.setScale(size / ART_SCALE);
+      if (hash(this.seed, 43, i) > 0 && !key.startsWith('sign') && key !== 'moon-flag') img.setFlipX(true);
+    }
+
+    for (let m = Math.ceil(Math.max(1, first.x) / MILESTONE_EVERY) * MILESTONE_EVERY; m < last.x; m += MILESTONE_EVERY) {
+      const s = stand('milestone', m, 0.8, 3).setScale(1.25 / ART_SCALE);
+      parts.push(this.scene.add.text(s.x, s.y - px(0.62), String(m), {
+        fontFamily: '"Trebuchet MS", sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#2b2233',
+      }).setOrigin(0.5).setResolution(2.5).setDepth(3.1));
+    }
+    if (this.best > 20 && this.best >= first.x && this.best < last.x) stand('flag', this.best, 0.3, 3.2);
   }
 
   chunkRemoved(c: Chunk): void {

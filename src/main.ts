@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BackdropScene } from './scenes/BackdropScene';
 import { DriveScene } from './scenes/DriveScene';
 import { blockGestures } from './ui/blockGestures';
 import './ui/style.css';
@@ -16,13 +17,13 @@ const scene = new DriveScene();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#9fd3e6',
+  backgroundColor: '#2b2233',
   banner: false,
   autoFocus: false,
   audio: { noAudio: true },
   input: { mouse: false, touch: false, keyboard: false },
   scale: { mode: Phaser.Scale.NONE, ...size(), zoom: 1 / density() },
-  scene,
+  scene: [BackdropScene, scene],
 });
 
 window.addEventListener('resize', () => {

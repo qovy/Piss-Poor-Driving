@@ -16,23 +16,28 @@ function canvas(): [HTMLCanvasElement, Pen] {
   return [c, pen];
 }
 
-/** The car as it looks in the game, driver included. */
-export function carPreview(id: CarId): HTMLCanvasElement {
-  const [c, pen] = canvas();
+/** The whole car in one go, driver included, around the chassis middle. */
+export function drawParkedCar(pen: Pen, id: CarId): void {
   const parts = new Map<string, (p: Pen) => void>();
   const sheet: Sheet = (key, _w, _h, draw) => { parts.set(key, draw); };
   CAR_ART[id].draw(sheet);
   drawDriver(sheet);
   const { wheels: w, driver: d } = applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), id);
   const show = (key: string, x: number, y: number) => { pen.save(); pen.translate(x, -y); pen.strokeStyle = INK; pen.lineWidth = LINE; parts.get(key)!(pen); pen.restore(); };
-  const size = id === 'icecream' ? 55 : 66;
-  pen.translate(W / 2, H - 12); pen.scale(size, size); pen.translate(0, w.y - CAR_ART[id].wheelRadius);
   show('back', 0, 0);
   show('torso', d.seatX, d.seatY + d.torsoLength / 2);
   show('head', d.seatX, d.seatY + d.torsoLength + d.neckLength);
   show('helmet', d.seatX, d.seatY + d.torsoLength + d.neckLength);
   show('rear', w.rearX, w.y); show('front', w.frontX, w.y);
   show('body', 0, 0);
+}
+
+export function carPreview(id: CarId): HTMLCanvasElement {
+  const [c, pen] = canvas();
+  const { wheels: w } = applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), id);
+  const size = id === 'icecream' ? 55 : 66;
+  pen.translate(W / 2, H - 12); pen.scale(size, size); pen.translate(0, w.y - w.radius);
+  drawParkedCar(pen, id);
   return c;
 }
 

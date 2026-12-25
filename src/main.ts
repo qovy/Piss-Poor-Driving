@@ -2,9 +2,11 @@ import Phaser from 'phaser';
 import { BackdropScene } from './scenes/BackdropScene';
 import { DriveScene } from './scenes/DriveScene';
 import { blockGestures } from './ui/blockGestures';
+import { startOffline } from './pwa/updates';
 import './ui/style.css';
 
 blockGestures();
+startOffline();
 
 /** Sharp on high-density screens, capped so mid-range phones keep 60fps. */
 const density = () => Math.min(2, window.devicePixelRatio || 1);

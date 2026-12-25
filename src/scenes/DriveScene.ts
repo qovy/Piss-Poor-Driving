@@ -20,6 +20,8 @@ import { GameOver } from '../ui/GameOver';
 import { Garage } from '../ui/Garage';
 import { Hud } from '../ui/Hud';
 import { el } from '../ui/dom';
+import { RotateNotice } from '../ui/RotateNotice';
+import { updateReady } from '../pwa/updates';
 import { Pedals } from '../ui/Pedals';
 
 /** The tuning panel is for development and playtest builds: add ?debug to the address. */
@@ -38,6 +40,7 @@ export class DriveScene extends Phaser.Scene {
   private controls!: InputControls;
   private pedals!: Pedals;
   private hud!: Hud;
+  private rotate!: RotateNotice;
   private readonly save = new SaveStore(browserStorage(), TUNING.upgrades.maxLevel);
   /** Base tuning plus bought upgrades. This is what the car actually uses. */
   private readonly tuned = cloneTuning();
@@ -81,6 +84,7 @@ export class DriveScene extends Phaser.Scene {
     // Never lose coins to a closed tab.
     window.addEventListener('pagehide', () => this.save.write());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save.write(); });
+    this.rotate = new RotateNotice(ui);
     this.start(this.firstSeed());
   }
 
@@ -116,6 +120,8 @@ export class DriveScene extends Phaser.Scene {
   }
 
   restart(sameRoad: boolean): void {
+    // Between runs is the one moment a new version can load unnoticed.
+    if (updateReady()) { this.save.write(); location.reload(); return; }
     const seed = sameRoad ? this.sim.seed : randomSeed();
     this.carView.destroy();
     this.terrainView.destroy();
@@ -126,6 +132,8 @@ export class DriveScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
+    if (this.rotate.showing) return;
+    if (updateReady() && !this.sim.fuel.started && !this.garage.visible) { location.reload(); return; }
     const dt = delta / 1000;
     const { sim } = this;
     const alpha = sim.advance(dt, this.controls);

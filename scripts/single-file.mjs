@@ -11,9 +11,10 @@ const files = result.output;
 const js = files.find((f) => f.type === 'chunk').code.replace(/<\/script/gi, '<\\/script');
 const css = files.filter((f) => f.fileName.endsWith('.css')).map((f) => f.source).join('\n');
 let html = files.find((f) => f.fileName === 'index.html').source;
-const search = 'A 2D hill driving game prototype. Drive a small open-top car over endless bumpy hills with gas and brake pedals or arrow keys, land on your wheels, and keep the driver off his head. Simple flat cartoon art, with a tuning panel of sliders for the physics.';
+const search = 'A 2D cartoon hill driving game. Drive over endless bumpy hills with gas and brake pedals or arrow keys, collect coins and fuel, and unlock upgrades, four cars and three maps. Includes a tuning panel of sliders for the physics.';
 html = html
   .replace(/<script type="module"[^>]*src=[^>]*><\/script>/, '')
+  .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '')
   .replace(/<link rel="stylesheet"[^>]*>/, '')
   .replace('</title>', () => `</title>\n    <meta name="claude:search" content="${search}">`)
   .replace('</head>', () => `<style>${css}</style></head>`)

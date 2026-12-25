@@ -12,8 +12,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "icons": "node scripts/icons.mjs",
     "secrets": "node scripts/check-secrets.mjs",
-    "play": "node tests/play/drive.mjs && node tests/play/view.mjs && node tests/play/perf.mjs",
+    "play": "node tests/play/drive.mjs && node tests/play/view.mjs && node tests/play/perf.mjs && node tests/play/offline.mjs",
     "playtest-page": "node scripts/single-file.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run secrets"
   },

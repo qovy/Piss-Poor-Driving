@@ -6,5 +6,5 @@
     "noImplicitReturns": true, "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true, "isolatedModules": true, "noEmit": true
   },
-  "include": ["src", "tests/unit", "vite.config.ts"]
+  "include": ["src", "tests/unit", "scripts/offline.ts", "vite.config.ts"]
 }

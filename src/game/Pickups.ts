@@ -7,9 +7,11 @@ export interface Pickup { id: number; kind: 'fuel' | 'coin'; x: number; y: numbe
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const FUEL_CHANNEL = 20;
 const COIN_GAP_CHANNEL = 21;
-const COIN_ARC_CHANNEL = 22;
 
-/** Places fuel cans and coins along the seeded road and hands them over when the car is close. */
+/** Is any part of the car within r of this point? */
+export type Touch = (x: number, y: number, r: number) => boolean;
+
+/** Places fuel cans and coins along the seeded road and hands them over when the car touches them. */
 export class Pickups {
   readonly active = new Map<number, Pickup>();
   private nextId = 1;
@@ -30,33 +32,57 @@ export class Pickups {
   }
 
   /** Spawns what is coming up, forgets what is far behind, returns what was collected. */
-  update(carX: number, carY: number): Pickup[] {
+  update(carX: number, touches: Touch): Pickup[] {
     const { spawnAhead, keepBehind } = this.t.pickups;
     this.spawnUntil(carX + spawnAhead);
     const taken: Pickup[] = [];
     for (const p of this.active.values()) {
       if (p.x < carX - keepBehind) { this.active.delete(p.id); continue; }
-      const dx = p.x - carX, dy = p.y - carY;
-      const hit = p.kind === 'fuel' ? Math.abs(dx) < this.t.fuel.reach : dx * dx + dy * dy < this.t.coins.reach ** 2;
-      if (hit) { this.active.delete(p.id); taken.push(p); }
+      if (touches(p.x, p.y, (p.kind === 'fuel' ? this.t.fuel : this.t.coins).radius)) { this.active.delete(p.id); taken.push(p); }
     }
     return taken;
+  }
+
+  /** Metres to the nearest can ahead, or to where the next one is planned. */
+  nextCan(carX: number): number {
+    let best = this.nextCanX;
+    for (const p of this.active.values()) if (p.kind === 'fuel' && p.x > carX) best = Math.min(best, p.x);
+    return Math.max(0, best - carX);
+  }
+
+  /** How high the road's middle stands above a straight line between its ends. Negative in a dip. */
+  private crest(x: number, length: number): number {
+    const h = (at: number) => this.terrain.surfaceAt(at);
+    return h(x + length / 2) - (h(x) + h(x + length)) / 2;
+  }
+
+  /** The spot nearby where a car is surest to be on the ground: a dip, clear of hazards and what they throw. */
+  private settled(x: number): number {
+    const reach = this.t.fuel.settle;
+    let best = x, score = -Infinity;
+    for (let d = 0; d <= reach; d += 1) {
+      for (const at of [x + d, x - d]) {
+        const s = -this.crest(at - 4, 8) - (this.terrain.hazards.between(at - 9, at + 1).length ? 5 : 0) - (this.terrain.hazards.between(at - 1, at + 1).length ? 20 : 0) - d * 0.02;
+        if (s > score) { score = s; best = at; }
+      }
+    }
+    return best;
   }
 
   private spawnUntil(x: number): void {
     const f = this.t.fuel;
     while (this.nextCanX < x) {
       const at = this.nextCanX;
-      this.add('fuel', at, f.canHeight, 0);
+      this.add('fuel', this.settled(at), f.canHeight, 0);
       const jitter = 1 + f.canJitter * hash(this.terrain.seed, FUEL_CHANNEL, this.cans++);
       this.nextCanX = at + this.canGap(at) * jitter;
     }
     const c = this.t.coins;
     while (this.nextGroupX < x) {
       const n = this.groups++;
-      const arc = hash(this.terrain.seed, COIN_ARC_CHANNEL, n) > 0 ? c.arcHeight : 0;
       const value = c.value * (1 + Math.floor(this.nextGroupX / c.valueStepDistance));
       const count = Math.round(c.perGroup);
+      const arc = this.crest(this.nextGroupX, count * c.spacing) > c.arcCrest ? c.arcHeight : 0;
       for (let i = 0; i < count; i++) {
         const lift = arc * Math.sin((Math.PI * (i + 0.5)) / count);
         this.add('coin', this.nextGroupX + i * c.spacing, c.height + lift, value);

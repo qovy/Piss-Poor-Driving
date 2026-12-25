@@ -155,5 +155,58 @@ def moon_3():
     lunar('moon-3', 83, 13, 95, 2.4, 9, 25.5, 260, 7, base, dim=.08)
 def moon_4(): lunar('moon-4', 84, 34, 54, .55, 3.2, 9, 420, 9, boulders(200, .15, .8, -30), y0=-30)
 
+# ---------- desert ----------
+def desert_sky(): sky('desert-sky', [(0, '#2f7fae'), (.3, '#79b7c4'), (.52, '#c8d3bd'), (.68, '#f3d9a4'), (1, '#f2b877')], (.6, .5, '#fff4d2', .3), cirrus)
+def sandstone(k):
+    """Bands of rock by height, sand wherever it is flat."""
+    m = Mat('strata', '#b06a3c', .95); v = m.node('VectorMath', p_operation='MULTIPLY', i0=m.pos(), i1=(.05 * k, .05 * k, 1.0 * k)); n = m.node('TexNoise', Vector=v, Scale=1.0, Detail=5, Roughness=.6); rough = m.noise(1.5 * k, 8, .7)
+    c = m.ramp(n, (.28, '#6e341c'), (.42, '#a5532c'), (.52, '#c97a45'), (.6, '#8c4425'), (.74, '#d9a06a')); up = m.node('SeparateXYZ', 2, Vector=m.node('NewGeometry', 'Normal')); c = m.mix(m.ramp(m.math('ADD', up, m.math('MULTIPLY', rough, .2)), (.86, 0.0), (1.0, 1.0)), c, m.mix(rough, '#a86d3c', '#d7a56b')); m.set(Base_Color=c); return m.bump(rough, .7, .25 / k).m
+def step(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def mesas(name, seed, ppm, d, tall, rise, top, first, pitch, haze, strength):
+    reset(sun=5.4); w = PW / ppm; nx, ny = 1900, 800; y = np.linspace(0, 1, ny)[None]; b = bands(nx, ny, seed, first, 3, .45); worn = bands(nx, ny, seed + 1, first * 8, 5, .6) * .1; q = b + worn
+    h = (step(q, .28, .36) * .5 + step(q, .44, .5) * .32 + step(q, .62, .67) * .3) * tall * step(y, .22, .45) + (step(q, .05, .4) * .16 + bands(nx, ny, seed + 2, first * 2, 5, .5) * .03) * tall * step(y, .02, .16) + rise * np.sin(y * 1.57)
+    land('mesas', h, w, d, sandstone(5.5 / tall), 0); layer(name, ppm, top, haze, strength, pitch=pitch, samples=32)
+def desert_1(): mesas('desert-1', 131, 30, 34, 5.4, .6, 11.6, 3, 4, '#d9c3a4', .42)
+def desert_2(): mesas('desert-2', 142, 12, 110, 9.5, 5, 34, 3, 6, '#e3bf92', .2)
+def desert_3():
+    reset(sun=5.4); w = PW / 13; d = 100.0; nx, ny = 1300, 500; y = np.linspace(0, 1, ny)[None]; h = bands(nx, ny, 163, 3, 3, .4, True) * 3.4 + bands(nx, ny, 164, 2, 4, .4) * 1.4 + y * 9; land('dunes', h, w, d, sand_mat(.16), 0); at = height_at(h, w, d, 0); rng = np.random.default_rng(17); shacks = [(40, 40, .2), (118, 46, -.3)]
+    protos = [cactus_(7.0, i, .07) for i in range(4)]; spots = [(rng.uniform(0, w), rng.uniform(22, 97)) for _ in range(64)]; scatter(protos, [(a, b, float(at(a, b)) - .2) for a, b in spots if all(abs(a - q[0]) > 11 or b > q[1] + 9 for q in shacks)], rng, w, (.55, 1.2))
+    scatter([[rock('r', (0, 0, .2), (1, .8, .7), stone('#a05c34'), i, .06)] for i in range(4)], [(a, b, float(at(a, b))) for a, b in zip(rng.uniform(0, w, 50), rng.uniform(8, 96, 50))], rng, w, (.4, 2.0))
+    shrub = [leaves('scrub', rng.normal(0, 1, (900, 3)) * [.8, .7, .35] + [0, 0, .4], rng, .12, leaf_mat('scrub', '#5d5c30', '#8f8550', '#b9a872'), .3)]; scatter([shrub], [(a, b, float(at(a, b)) - .1) for a, b in zip(rng.uniform(0, w, 170), rng.uniform(6, 97, 170))], rng, w, (.6, 1.5))
+    for x, y0, a in shacks: barn(x, y0, float(at(x, y0)) - .5, a, '#8d8069', .75)
+    layer('desert-3', 13, 32, '#ecc793', .1, pitch=7)
+def desert_4():
+    reset(sun=5.4); w = PW / 34; d = 54.0; nx, ny = 1500, 900; y = np.linspace(-30, 24, ny)[None].clip(0) / 24; h = np.abs(bands(nx, ny, 172, 3, 4, .45)) * .9 * step(np.linspace(-30, 24, ny)[None], -30, -26) + y * 3.2; land('sand', h, w, d, sand_mat(.9), -30); at = height_at(h, w, d, -30); rng = np.random.default_rng(13)
+    scatter([[rock('r', (0, 0, .1), (.8, .6, .5), stone('#a05c34'), i, .035)] for i in range(4)], [(a, c, float(at(a, c)) - .1) for a, c in zip(rng.uniform(0, w, 40), rng.uniform(-28, 23, 40))], rng, w, (.3, 1.2)); protos = []
+    for i in range(3): r = np.random.default_rng(180 + i); pts = r.normal(0, 1, (1500, 3)) * [.5, .45, .3]; pts[:, 2] = np.abs(pts[:, 2]) + .06; protos.append([leaves('scrub', pts, r, .06, leaf_mat('s', '#5d5c30', '#8f8550', '#b9a872'), .3), tubes('twigs', [((0, 0, 0), p * .95, .014, .004) for p in pts[:60]], bark('#7a6448'))])
+    scatter(protos, [(a, c, float(at(a, c)) - .03) for a, c in zip(rng.uniform(0, w, 80), rng.uniform(-26, 23, 80))], rng, w, (.5, 1.4)); scatter([cactus_(2.6, i, .025) for i in range(3)], [(a, c, float(at(a, c)) - .1) for a, c in zip(rng.uniform(0, w, 9), rng.uniform(12, 23, 9))], rng, w, (.6, 1.15)); layer('desert-4', 34, 9.4, None, pitch=9)
+
+# ---------- volcano ----------
+def volcano_sky():
+    def smoke(img, x, y):
+        n = bands(1600, 800, 91, 4, 7, .6).T; from scipy.ndimage import gaussian_filter1d; n = gaussian_filter1d(n, 12, axis=1); n /= n.std(); k = np.clip(.5 + n * .33, 0, 1) * np.exp(-((y - .08) / .2) ** 2); under = np.clip((y - .02) / .3, 0, 1) * np.clip(n * .5 + .2, 0, 1) * np.exp(-((y - .24) / .1) ** 2)
+        img = img * (1 - .72 * k[..., None]) + np.array([24., 17, 20]) * .72 * k[..., None]; return img + under[..., None] * np.array([120., 38, 8])
+    sky('volcano-sky', [(0, '#1d1519'), (.14, '#4a2626'), (.27, '#9a3d22'), (.4, '#e0742c'), (1, '#f0a24a')], (.4, .36, '#ffc868', .3), smoke)
+HOT = dict(sun=3.4, sky=.45)
+def volcano_1():
+    reset(**HOT); w = PW / 30; nx, ny = 1700, 800; d = 34.0; y = np.linspace(0, 1, ny)[None]; X, Y = np.meshgrid(np.arange(nx) * w / nx, np.arange(ny) * d / ny, indexing='ij'); h = bands(nx, ny, 191, 4, 7, .5, True) * 2.4 * np.sin(np.clip(y * 1.35, 0, 1) * 1.57) - .8; cones = [(26, 22, 9.0, 8.6), (55, 20, 6.5, 6.4)]
+    m = Mat('cone', ASH, .95); grit = m.noise(1.2, 9, .7); lit = None
+    for cx, cy, r, t in cones:
+        q = np.hypot(X - cx, Y - cy); gul = 1 + .12 * np.sin(np.arctan2(Y - cy, X - cx) * 9 + np.sin(q) * .5); c = t * np.clip(1 - q / (r * gul), 0, 1) ** 1.35; c = np.where(q < r * .13, c.max() * .8 - .2, np.minimum(c, c.max() * .84)); h = np.maximum(h, c + h * .12)
+        dx, dy = m.math('SUBTRACT', m.axis(0), cx), m.math('SUBTRACT', m.axis(1), cy); a = m.math('ARCTAN2', dy, dx); q_ = m.math('SQRT', m.math('ADD', m.math('MULTIPLY', dx, dx), m.math('MULTIPLY', dy, dy))); n = m.node('TexNoise', Vector=m.node('CombineXYZ', X=m.math('MULTIPLY', a, 2.6), Y=m.math('MULTIPLY', q_, .22), Z=float(cx)), Scale=1.0, Detail=4, Roughness=.55)
+        k = m.math('MULTIPLY', m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', n, .5)), (0.0, 1.0), (.035, 0.0)), m.ramp(m.math('DIVIDE', q_, r), (.1, 1.0), (.75, 0.0))); k = m.math('MAXIMUM', k, m.math('LESS_THAN', q_, r * .125)); lit = k if lit is None else m.math('MAXIMUM', lit, k)
+    m.set(Base_Color=m.ramp(grit, (.3, '#1d1718'), (.55, '#40322f'), (.75, '#6b524a')), Emission_Color=m.ramp(lit, (0.0, '#a01800'), (.45, '#ff5200'), (1.0, '#ffb000')), Emission_Strength=m.math('MULTIPLY', lit, 3.6)); m.bump(grit, .7, .2); land('range', h, w, d, m.m, 0); layer('volcano-1', 30, 12.4, '#a4482a', .32, pitch=4, samples=32)
+def volcano_2():
+    reset(**HOT); w = PW / 12; d = 110.0; nx, ny = 1700, 800; y = np.linspace(0, 1, ny)[None]; h = bands(nx, ny, 192, 4, 7, .5, True) * 6 * np.clip(y * 2 + .15, 0, 1) + 5 * np.sin(y * 1.57); land('ridges', h, w, d, lava_mat(.07, .016, 7, '#3a2d2c'), 0); layer('volcano-2', 12, 30, '#8f3f26', .22, pitch=6, samples=32)
+def volcano_3():
+    """Black shore, lakes of lava, and the remains of a wood."""
+    reset(**HOT); w = PW / 13; d = 100.0; nx, ny = 1400, 560; y = np.linspace(0, 1, ny)[None]; slope = y * 9; b = bands(nx, ny, 193, 3, 6, .5) * 3.0; b = np.maximum(b, -.75) * step(y, 0, .08) + .5 * (1 - step(y, 0, .08)); h = b + slope; land('shore', h, w, d, lava_mat(.16, .012, 6, '#352b2a'), 0); at = height_at(h, w, d, 0); low = height_at(b, w, d, 0); rng = np.random.default_rng(23)
+    m = Mat('lake', '#3a0c04', .5); n = m.noise(.35, 7, .6, distort=1.2); m.set(Emission_Color=m.ramp(n, (.36, '#5a0a00'), (.5, '#ff5c00'), (.66, '#ffb83c')), Emission_Strength=m.math('MULTIPLY_ADD', n, 3.2, -.6)); lake = np.broadcast_to(slope - .62 - 6 * (1 - step(y, .01, .06)), (nx, ny)); land('lake', np.array(lake), w, d, m.m, 0)
+    dry = lambda n, lo, hi: [(a, c, float(at(a, c)) - .15) for a, c in zip(rng.uniform(0, w, n), rng.uniform(lo, hi, n)) if low(a, c) > -.3]
+    scatter([burnt(200 + i, 8.5) for i in range(4)], dry(150, 24, 98), rng, w, (.6, 1.25)); scatter([[rock('r', (0, 0, .5), (1.1, .9, 1.5), lava_mat(.9, .02, 7), i, .07)] for i in range(5)], dry(90, 8, 96), rng, w, (.5, 2.2)); layer('volcano-3', 13, 31, '#b5532b', .1, pitch=7)
+def volcano_4():
+    reset(**HOT); w = PW / 34; d = 54.0; nx, ny = 1500, 900; y = np.linspace(-30, 24, ny)[None].clip(0) / 24; h = bands(nx, ny, 194, 4, 7, .55, True) * step(np.linspace(-30, 24, ny)[None], -30, -25) + y * 3.1; land('crust', h, w, d, lava_mat(.4, .014, 6), -30); at = height_at(h, w, d, -30); rng = np.random.default_rng(29)
+    scatter([[rock('r', (0, 0, .1), (.8, .6, .6), stone('#40383a'), i, .035)] for i in range(4)], [(a, c, float(at(a, c)) - .1) for a, c in zip(rng.uniform(0, w, 90), rng.uniform(-28, 23, 90))], rng, w, (.3, 1.5)); scatter([burnt(210 + i, 3.2) for i in range(3)], [(a, c, float(at(a, c)) - .1) for a, c in zip(rng.uniform(0, w, 20), rng.uniform(8, 23, 20))], rng, w, (.6, 1.2)); layer('volcano-4', 34, 9.4, None, pitch=9)
+
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['clouds'] + [f'{t}_{i}' for t in ('country', 'snow', 'moon') for i in ('sky', 1, 2, 3, 4)]: globals()[n.replace('-', '_')]()
+    for n in sys.argv[1:] or ['clouds'] + [f'{t}_{i}' for t in ('country', 'snow', 'moon', 'desert', 'volcano') for i in ('sky', 1, 2, 3, 4)]: globals()[n.replace('-', '_')]()

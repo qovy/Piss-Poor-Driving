@@ -128,3 +128,28 @@ def tuple_hex(c, k):
 def sod(name, x0, x1, y0, y1, rng, n, height, mat, z=0.0, width=.012, **kw):
     r = np.stack([rng.uniform(x0, x1, n), rng.uniform(y0, y1, n), np.full(n, z) if np.isscalar(z) else z], -1); return blades(name, r, rng, height, width, mat, **kw)
 GRASS = {'dry': ('#4a4a1c', '#7d7a2e', '#a8954a', '#cdb46c'), 'lush': ('#26380f', '#40561a', '#667a2a', '#93994a'), 'snow': ('#8d99a6', '#c5ced9', '#e8eef6')}
+
+# ---------- desert and volcano ----------
+SAND, ASH = '#c48d55', '#37302f'
+def sand_mat(k=1.0):
+    """Dry sand with wind ripples."""
+    m = Mat('sand', SAND, .95); n = m.noise(.5 * k, 7, .65); m.set(Base_Color=m.ramp(n, (.3, '#9c6636'), (.52, SAND), (.72, '#dcb07a'))); wave = m.node('TexWave', 1, Vector=m.pos(), Scale=1.1 * k, Distortion=5.0, Detail=3.0)
+    return m.bump(m.math('ADD', m.math('MULTIPLY', wave, .5), m.noise(40 * k, 4, .7)), .35, .03 / k).m
+def lava_mat(scale=1.0, width=.022, power=7.0, base=ASH, noise=None):
+    """Black rock with glowing cracks. noise = a noise maker that repeats, for strips."""
+    make = noise or (lambda s, d=6, r=.6: m.noise(s, d, r)); m = Mat('lava', base, .9); make = noise(m) if noise else make; n = make(scale, 5, .55); far = m.math('ABSOLUTE', m.math('SUBTRACT', n, .5)); where = m.ramp(make(scale * .45, 3), (.46, 0.0), (.6, 1.0)); k = m.math('MULTIPLY', m.ramp(far, (0.0, 1.0), (width, 0.0)), where)
+    grit = make(scale * 9, 7, .7); m.set(Base_Color=m.ramp(grit, (.3, tuple_hex(base, .5)), (.55, base), (.75, tuple_hex(base, 1.7))), Emission_Color=m.ramp(k, (0.0, '#a01800'), (.45, '#ff5200'), (1.0, '#ffb000')), Emission_Strength=m.math('MULTIPLY', k, power * .4))
+    return m.bump(m.math('SUBTRACT', grit, m.math('MULTIPLY', k, 1.5)), .9, .04).m
+def cactus_(h, seed=0, voxel=.014):
+    """A saguaro: ribbed trunk, arms that go out and then up."""
+    rng = np.random.default_rng(seed); r = h * .055; ribs = lambda f, x0: (lambda x, y, z: f(x, y, z) + r * .12 * np.cos(np.arctan2(y, x - x0) * 11)); parts = [ribs(rod((0, 0, -.1), (0, 0, h), r, r * .85), 0.0)]
+    for s in (-1, 1)[:1 + (seed % 3 != 1)]:
+        z, l, up, q = h * rng.uniform(.32, .55), h * rng.uniform(.15, .2), h * rng.uniform(.2, .34), r * .72; parts += [rod((0, 0, z), (s * l, 0, z + .05 * h), q), ribs(rod((s * l, 0, z + .05 * h), (s * l * 1.05, 0, z + up), q, q * .85), s * l)]
+    m = Mat('cactus', '#5a7438', .7, 0, Subsurface_Weight=.15); m.set(Base_Color=m.ramp(m.noise(6 / h * 4, 6, .6), (.3, '#33491f'), (.55, '#587238'), (.75, '#8a9a58'))); f = melt(r * .5, *parts); o = [solid('cactus', f, (-h * .32, -r * 1.5, -.12), (h * .32, r * 1.5, h * 1.08), m.m, voxel)]
+    pts = []
+    for x0, z0, z1 in [(0, .1, h)]:
+        a = rng.uniform(np.pi, 2 * np.pi, 900); pts.append(np.stack([x0 + np.cos(a) * r, np.sin(a) * r, rng.uniform(z0, z1, 900)], -1))
+    o.append(blades('spines', np.concatenate(pts), rng, h * .022, h * .0016, leaf_mat('spine', '#d9c79a', '#f0e4c0'), lean=.8, up=(0, -.4, .3))); return o
+def burnt(seed, h):
+    """What is left of a tree."""
+    return tree(seed, h, ('#120d0b', '#1d1512'), 60, h * .008, spread=1.1)[:1]

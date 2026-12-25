@@ -4,6 +4,7 @@ export interface PauseHooks { resume(): void; restart(): void; garage(): void }
 
 export class PauseMenu {
   private readonly root: HTMLElement;
+  private readonly so: HTMLElement;
   private readonly first: HTMLButtonElement;
 
   constructor(parent: Element, hooks: PauseHooks) {
@@ -12,6 +13,7 @@ export class PauseMenu {
     const card = el('div', 'board', '', this.root);
     el('h2', '', 'Parked', card);
     el('p', '', 'Nothing can go wrong while you are here.', card);
+    this.so = el('p', 'so-far', '', card);
     const buttons = el('div', 'buttons', '', card);
     const add = (text: string, kind: string, run: () => void) => {
       const b = el('button', `big ${kind}`, text, buttons);
@@ -25,6 +27,6 @@ export class PauseMenu {
   }
 
   get visible(): boolean { return !this.root.hidden; }
-  show(): void { this.root.hidden = false; this.first.focus({ preventScroll: true }); }
+  show(soFar: string): void { this.so.textContent = soFar; this.root.hidden = false; this.first.focus({ preventScroll: true }); }
   hide(): void { this.root.hidden = true; }
 }

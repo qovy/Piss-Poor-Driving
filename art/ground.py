@@ -10,6 +10,8 @@ DENS = 2048 / LONG
 THEMES = {
     'country': dict(scene={}, soil=('#5a3d28', '#7a5233', '#4b3323', '#33241b', '#1d1512'), dust='#8f6f4e', grass='dry'),
     'snow': dict(scene=dict(warm=False, sun=3.0, sky=.75), soil=('#5d5a5c', '#4a4442', '#3d3735', '#2b2828', '#191819'), dust='#c9d3de', grass='snow'),
+    'desert': dict(scene=dict(sun=5.2), soil=('#b5733f', '#a45a31', '#8a4526', '#5f2f1c', '#331b13'), dust='#d0a06a', grass=None),
+    'volcano': dict(scene=dict(sun=3.0, sky=.6), soil=('#3d3230', '#2f2625', '#241c1c', '#1a1414', '#0f0b0b'), dust='#4a3f3c', grass=None),
     'moon': dict(scene=dict(sun=6.5, warm=False, night=True), soil=('#6a6864', '#5a5854', '#494845', '#343331', '#1d1c1c'), dust='#77756f', grass=None),
 }
 def every(f, xs):
@@ -19,7 +21,7 @@ def every(f, xs):
 
 def road(name, gully=False):
     """gully = the same soil with no road on top, for the ravines under bridges."""
-    t = THEMES[name]; reset(**t['scene']); rng = np.random.default_rng(11); snow, moon = name == 'snow', name == 'moon'
+    t = THEMES[name]; reset(**t['scene']); rng = np.random.default_rng(11); snow, moon, desert, hot = (name == k for k in ('snow', 'moon', 'desert', 'volcano'))
     # Surface: a gently worn height map.
     nx, ny = 2400, 380; h = bands(nx, ny, 5, 3, 4) * .008 + bands(nx, ny, 6, 60, 4, .7) * (.006 if not moon else .012)
     Y = np.linspace(FRONT, BACK, ny)[None]; tracks = np.exp(-((Y - .0) / .22) ** 2) + np.exp(-((Y - 1.35) / .22) ** 2); h = h - tracks * (.03 if snow or moon else .008)
@@ -38,9 +40,14 @@ def road(name, gully=False):
         # Worn dashes down the middle and a solid line at the far edge.
         dash = m.math('MULTIPLY', m.math('LESS_THAN', m.math('ABSOLUTE', m.math('SUBTRACT', y, .72)), .085), m.math('LESS_THAN', m.math('FRACT', m.math('MULTIPLY', m.math('ADD', m.axis(0), 48.0), 1 / 3)), .5)); far = m.math('LESS_THAN', m.math('ABSOLUTE', m.math('SUBTRACT', y, 2.12)), .06); near = m.math('LESS_THAN', m.math('ABSOLUTE', m.math('SUBTRACT', y, -1.15)), .05)
         wear = m.ramp(n4(5, 8, .75), (.4, 1.0), (.6, 0.15)); tar = m.mix(m.math('MULTIPLY', m.math('MAXIMUM', dash, m.math('MAXIMUM', far, near)), wear), tar, '#d9d2bd')
-        m.set(Base_Color=tar, Roughness=.82); m.bump(m.math('SUBTRACT', grit, m.math('MULTIPLY', crack, 2.0)), .55, .012)
+        if desert:  # Sand blown across, deepest away from the wheel tracks.
+            drift = m.ramp(m.math('SUBTRACT', m.math('ADD', n4(.55, 7, .68), m.math('MULTIPLY', m.math('ABSOLUTE', m.math('SUBTRACT', y, .6)), .07)), m.math('MULTIPLY', m.math('MAXIMUM', track, 0.0), .05)), (.5, 0.0), (.6, 1.0)); tar = m.mix(drift, tar, m.mix(grit, '#a87242', '#d9ab72'))
+        m.set(Base_Color=tar, Roughness=.82)
+        if hot:
+            lit = m.math('MULTIPLY', m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', n4(.5, 5, .55), .5)), (0.0, 1.0), (.011, 0.0)), m.ramp(n4(.3, 3), (.45, 0.0), (.58, 1.0))); m.set(Base_Color=m.mix(.55, tar, '#1f1a1b'), Emission_Color=m.ramp(lit, (0.0, '#a01800'), (.6, '#ff5200'), (1.0, '#ffb000')), Emission_Strength=m.math('MULTIPLY', lit, 2.4))
+        m.bump(m.math('SUBTRACT', grit, m.math('MULTIPLY', crack, 2.0)), .55, .012)
     if gully:
-        h = h + bands(nx, ny, 31, 9, 4) * .05; m.m = snow_mat() if snow else stone('#6f6d66' if moon else '#5f4a33')
+        h = h + bands(nx, ny, 31, 9, 4) * .05; m.m = snow_mat() if snow else sand_mat(2) if desert else lava_mat(.7, .03, 7, noise=lambda q: looped(q, LONG)) if hot else stone('#6f6d66' if moon else '#5f4a33')
     land('road', h, LONG, BACK - FRONT, m.m, FRONT)
     # The cut face: strata, stones and grit, as a height map standing upright.
     nx, nz = 2400, 640; H = 6.2; Z = -np.arange(nz) * H / nz; wob = bands(nx, 64, 9, 2, 5)[:, :1]; e = bands(nx, nz, 10, 5, 7, .62) * .075 + bands(nx, nz, 12, 90, 3, .8) * .012
@@ -53,7 +60,10 @@ def road(name, gully=False):
     s = Mat('soil', '#5a3d28', .95); n4 = looped(s, LONG); depth = s.math('ADD', s.math('MULTIPLY', s.axis(2), -1 / 6.0), s.math('MULTIPLY_ADD', n4(.35, 5), .22, -.11)); c = t['soil']; col = s.ramp(depth, (.0, c[0]), (.12, c[1]), (.34, c[2]), (.6, c[3]), (.86, c[4]))
     fine = n4(14, 8, .75); col = s.mix(s.math('MULTIPLY', s.ramp(fine, (.35, 1.0), (.55, 0.0)), .65), col, '#120d0a'); out = s.node('MapRange', Value=y_out(s), From_Min=FRONT + .04, From_Max=FRONT - .07, To_Min=0.0, To_Max=1.0)
     col = s.mix(s.math('MULTIPLY', out, .28), col, s.mix(n4(3, 3), '#6b655c' if not moon else '#5e5d59', '#a89c8a' if not moon else '#8d8b86'))
-    tarmac = s.math('GREATER_THAN', s.axis(2), s.math('MULTIPLY_ADD', n4(3, 5), .05, -.2)); col = s.mix(tarmac, col, {'country': '#29282a' if not gully else '#5a3d28', 'snow': '#b9cbdc', 'moon': '#7d7b75'}[name]); s.set(Base_Color=col); s.bump(fine, .8, .03)
+    tarmac = s.math('GREATER_THAN', s.axis(2), s.math('MULTIPLY_ADD', n4(3, 5), .05, -.2)); col = s.mix(tarmac, col, {'country': '#29282a' if not gully else '#5a3d28', 'snow': '#b9cbdc', 'moon': '#7d7b75', 'desert': '#3a3634' if not gully else '#a86a3a', 'volcano': '#1c1818'}[name]); s.set(Base_Color=col)
+    if hot:  # Veins of lava, brighter further down.
+        vein = s.math('MULTIPLY', s.math('MULTIPLY', s.ramp(s.math('ABSOLUTE', s.math('SUBTRACT', n4(.55, 5, .55), .5)), (0.0, 1.0), (.014, 0.0)), s.ramp(n4(.3, 3), (.4, 0.0), (.55, 1.0))), s.ramp(depth, (.1, 0.0), (.4, 1.0))); s.set(Emission_Color=s.ramp(vein, (0.0, '#a01800'), (.6, '#ff5200'), (1.0, '#ffb000')), Emission_Strength=s.math('MULTIPLY', vein, 2.4))
+    s.bump(fine, .8, .03)
     mesh('cut', v, np.stack([i[:-1, 1:], i[1:, 1:], i[1:, :-1], i[:-1, :-1]], -1).reshape(-1, 4), s.m, smooth=True)
     # Roots, and what earlier drivers left behind.
     if name == 'country':
@@ -86,7 +96,10 @@ def road(name, gully=False):
         x2 = x[clump > .45]; grow('tufts', np.stack([x2, np.full(len(x2), BACK + .1) + rng.uniform(0, .3, len(x2)), np.zeros(len(x2))], -1), 3, .42, .016, g, lean=.4)
         land('back', bands(600, 60, 3, 6, 4) * .02, LONG, 2.2, stone('#5a4a30'), BACK - .05)
     else:
-        q = bands(1200, 120, 3, 4, 5) * .07; yy = np.linspace(0, 1, 120)[None]; rise = np.sin(np.clip(yy * 2.2, 0, 1) * 1.57); q = rise * (q + (.24 if snow else .16)) - .02; land('back', q, LONG, 2.6, snow_mat() if snow else stone('#8a8880'), BACK - .12); mesh('under', [(-3, BACK - .4, -.05), (LONG + 3, BACK - .4, -.05), (LONG + 3, BACK + 1.5, -.05), (-3, BACK + 1.5, -.05)], [(0, 1, 2, 3)], snow_mat() if snow else stone('#6a6863'))
+        q = bands(1200, 120, 3, 4, 5) * .07; yy = np.linspace(0, 1, 120)[None]; rise = np.sin(np.clip(yy * 2.2, 0, 1) * 1.57); q = rise * (q + (.24 if snow else .16)) - .02; edge_ = lambda c: snow_mat() if snow else sand_mat(2) if desert else lava_mat(.8, .02, 5, noise=lambda q: looped(q, LONG)) if hot else stone(c); land('back', q, LONG, 2.6, edge_('#8a8880'), BACK - .12); mesh('under', [(-3, BACK - .4, -.05), (LONG + 3, BACK - .4, -.05), (LONG + 3, BACK + 1.5, -.05), (-3, BACK + 1.5, -.05)], [(0, 1, 2, 3)], edge_('#6a6863'))
+        if desert:
+            g = leaf_mat('scrub', '#8a7438', '#b59a58', '#d8c48a'); c = rng.uniform(0, LONG, 26); x = (c[rng.integers(0, 26, 2600)] + rng.normal(0, .09, 2600)); pts = np.stack([x, BACK + .55 + rng.normal(0, .06, 2600), np.full(2600, .1)], -1)
+            for o in (-LONG, 0, LONG): blades('scrub', pts + [o, 0, 0], np.random.default_rng(4), .32, .012, g, lean=.7)
         if snow:
             prof = bands(1200, 8, 16, 14, 5, .6)[:, 0]
             lip = lambda x, y, z: length((y - FRONT + .02) / 1.3, np.maximum(np.abs(z + .02) - .02, 0)) - np.interp((x % LONG), np.linspace(0, LONG, 1200), .085 + .035 * prof)
@@ -112,11 +125,11 @@ def bank(name):
     """The slope between the player and the road. Its lower edge fades to one flat colour."""
     t = THEMES[name]; reset(**t['scene']); rng = np.random.default_rng(5); nx, ny = 1500, 260; d = 5.0; slope = .55
     y = np.linspace(-d, 0, ny)[None]; h = bands(nx, ny, 21, 4, 6, .55) * .1 + bands(nx, 8, 22, 3, 3)[:, :1] * .12 + y * slope - np.clip(y + .5, 0, 1) ** 2 * 1.2
-    if name == 'moon':
+    if name in ('moon', 'volcano'):
         X = np.arange(nx) * LONG / nx
         for _ in range(60):
             cx, cy, r = rng.uniform(0, LONG), rng.uniform(-d, -.5), rng.uniform(.08, .45) ** 1.2; dx = np.abs(X - cx); dx = np.minimum(dx, LONG - dx)[:, None]; q = np.hypot(dx, y - cy) / r; h += np.where(q < 1, (q * q - 1) * .3, .0) * r + np.exp(-((q - 1.05) / .18) ** 2) * r * .13
-    base = {'country': lambda: stone('#4a3d24'), 'snow': snow_mat, 'moon': lambda: stone('#77756f')}[name](); land('bank', h, LONG, d, base, -d)
+    base = {'country': lambda: stone('#4a3d24'), 'snow': snow_mat, 'moon': lambda: stone('#77756f'), 'desert': lambda: sand_mat(1.6), 'volcano': lambda: lava_mat(.55, .03, 6, noise=lambda q: looped(q, LONG))}[name](); land('bank', h, LONG, d, base, -d)
     if name == 'country':
         n = 40000 if QUICK else 170000; x = rng.uniform(0, LONG, n); yy = -d + rng.uniform(0, d, n); z = h[(x / LONG * nx).astype(int) % nx, np.clip(((yy + d) / d * ny).astype(int), 0, ny - 1)]
         P = np.stack([x, yy, z], -1); tall = bands(nx, ny, 23, 8, 3)[(x / LONG * nx).astype(int) % nx, np.clip(((yy + d) / d * ny).astype(int), 0, ny - 1)] > .1
@@ -127,8 +140,11 @@ def bank(name):
             for o in (-LONG, 0, LONG): leaves('flowers', np.repeat(f + [o, 0, 0], 6, 0) + np.random.default_rng(3).normal(0, .018, (n * 6, 3)), np.random.default_rng(4), .035, leaf_mat('petal', col, through=.2), .4)
     else:
         for i in range(16):
-            x, yy, r = rng.uniform(0, LONG), rng.uniform(-3.4, -.8), rng.uniform(.08, .3); z = h[int(x / LONG * nx), int((yy + d) / d * ny)]; m = stone('#6f7480' if name == 'snow' else '#77756f', 0, name == 'snow'); every(lambda xx: rock('rock', (xx, yy, z + r * .2), (r * 1.3, r, r * .8), m, i, max(.012, r * .06)), [x])
-    fade = {'country': (24, 22, 12), 'snow': (118, 137, 165), 'moon': (34, 34, 34)}[name]
+            x, yy, r = rng.uniform(0, LONG), rng.uniform(-3.4, -.8), rng.uniform(.08, .3); z = h[int(x / LONG * nx), int((yy + d) / d * ny)]; m = stone({'snow': '#6f7480', 'desert': '#a5643a', 'volcano': ASH}.get(name, '#77756f'), 0, name == 'snow'); every(lambda xx: rock('rock', (xx, yy, z + r * .2), (r * 1.3, r, r * .8), m, i, max(.012, r * .06)), [x])
+    if name == 'desert':
+        n = 9000; c = np.stack([rng.uniform(0, LONG, 60), rng.uniform(-4, -.6, 60)], -1); p = c[rng.integers(0, 60, n)] + rng.normal(0, .1, (n, 2)); x = p[:, 0] % LONG; yy = p[:, 1].clip(-d, 0); P = np.stack([x, yy, h[(x / LONG * nx).astype(int) % nx, np.clip(((yy + d) / d * ny).astype(int), 0, ny - 1)]], -1)
+        for o in (-LONG, 0, LONG): blades('scrub', P + [o, 0, 0], np.random.default_rng(6), .42, .016, leaf_mat('scrub', '#8a7438', '#b59a58', '#d8c48a'), lean=.7)
+    fade = {'country': (24, 22, 12), 'snow': (118, 137, 165), 'moon': (34, 34, 34), 'desert': (92, 54, 30), 'volcano': (26, 15, 14)}[name]
     def post(img):
         a = np.array(img).astype(float); k = np.clip((np.arange(a.shape[0]) / a.shape[0] - .35) / .62, 0, 1)[:, None, None] ** 1.3; al = a[..., 3:] / 255; a[..., :3] = a[..., :3] * (1 - k) + np.array(fade) * k
         low = np.arange(a.shape[0])[:, None] > a.shape[0] * .6; a[..., 3] = np.where(low, 255, a[..., 3]); return Image.fromarray(a.clip(0, 255).astype(np.uint8))

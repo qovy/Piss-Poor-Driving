@@ -164,6 +164,9 @@ async function phone() {
   const fits = () => page.evaluate(() => { const c = document.querySelector('.upgrades:not([hidden]), .picks:not([hidden])'); return c.scrollHeight <= c.clientHeight + 1; });
   await page.tap('[data-tab=cars]');
   check('cannot unlock what you cannot afford', await page.locator('[data-pick=car-icecream] .buy').isDisabled());
+  await page.tap('[data-pick=car-icecream] .face');
+  check('a locked car can be looked at without buying it', await page.locator('.nameplate h2').innerText() === 'The Meltdown' && await page.evaluate(() => window.ppd.save.data.car === 'banger' && !window.ppd.save.data.cars.icecream));
+  await page.screenshot({ path: `${SHOTS}phone-look.png` });
   await page.evaluate(() => { window.ppd.save.data.coins = 9000; window.ppd.garage.open(); });
   await page.tap('[data-pick=car-bathtub] .buy');
   await page.screenshot({ path: `${SHOTS}phone-cars.png` });

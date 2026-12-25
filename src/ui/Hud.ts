@@ -1,11 +1,25 @@
 import type { Stunt } from '../game/Stunts';
-import { el } from './dom';
+import { el, pop } from './dom';
 
-export interface HudState { distance: number; best: number; coins: number; fuel: number; fuelLow: boolean }
+export interface HudState { distance: number; best: number; coins: number; fuel: number; fuelLow: boolean; speed: number; nextCan: number }
 
 const DRUMS = 4;
-/** Needle travel in degrees, from empty to full. */
-const SWEEP = 104;
+/** Needle travel in degrees, from one end of a dial to the other. */
+const SWEEP = 250;
+/** Top of the speedometer, in km/h. */
+const TOP = 120;
+const at = (share: number, r: number): string => {
+  const a = ((share - 0.5) * SWEEP - 90) * (Math.PI / 180);
+  return `${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}`;
+};
+const label = (share: number, text: string): string => { const [x, y] = at(share, 25).split(' '); return `<text x="${x}" y="${Number(y) + 4}">${text}</text>`; };
+/** The scale printed on a dial. The dial itself is a picture. */
+function dial(steps: number, long: number, red: (share: number) => boolean, extra: string): string {
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => `<path d="M${at(i / steps, i % long ? 34.5 : 32)}L${at(i / steps, 38)}" class="${red(i / steps) ? 'red' : ''}"/>`).join('');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${ticks}${extra}<g class="needle"><path d="M48.4 57L50 15.5L51.6 57Z"/><circle cx="50" cy="50" r="5.5"/></g></svg>`;
+}
+/** Things worth mentioning on the way. */
+const MARKS: ReadonlyArray<readonly [number, string]> = [[250, '250 m. Unexpected.'], [500, '500 m. Who is driving?'], [1000, 'One whole kilometre'], [1500, '1,500 m. Suspicious.'], [2000, '2 km. Show-off.'], [3000, '3 km. Seek help.'], [5000, '5 km. Go outside.']];
 
 /** Dashboard instruments and bonus pop-ups. Touches the page only when a value changes. */
 export class Hud {
@@ -16,9 +30,16 @@ export class Hud {
   private readonly coins: HTMLElement;
   private readonly fuel: HTMLElement;
   private readonly needle: SVGElement;
+  private readonly speed: HTMLElement;
+  private readonly speedNeedle: SVGElement;
+  private readonly kmh: SVGElement;
+  private readonly can: HTMLElement;
+  private readonly progress: HTMLElement;
   private readonly bonuses: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly last: Record<string, string> = {};
+  /** Where the car was at the last update, to notice passing a mark. */
+  private passed = 0;
 
   constructor(parent: Element, onPause: () => void) {
     this.root = el('div', 'hud', '', parent);
@@ -31,17 +52,18 @@ export class Hud {
       this.drums.push(drum);
     }
     el('small', '', 'm', this.odometer);
+    this.progress = el('i', '', '', el('div', 'to-best', '', left));
     this.best = el('span', '', '', left);
 
-    this.fuel = el('div', 'hud-fuel', '', this.root);
-    const ticks = Array.from({ length: 9 }, (_, i) => {
-      const a = ((i / 8 - 0.5) * SWEEP - 90) * (Math.PI / 180), r = i % 4 ? 46 : 42;
-      const at = (q: number) => `${(60 + Math.cos(a) * q).toFixed(1)} ${(60 + Math.sin(a) * q).toFixed(1)}`;
-      return `<path d="M${at(r)}L${at(51)}" class="${i < 2 ? 'red' : ''}"/>`;
-    }).join('');
-    this.fuel.innerHTML = `<svg viewBox="0 0 120 70" aria-hidden="true"><path class="face" d="M3 66A58 58 0 0 1 117 66Z"/>${ticks}<text x="19" y="60">E</text><text x="101" y="60">F</text>
-      <path class="pump" d="M54 62v-15h9v15M52 62h13M56 50h5v4h-5zM63 52h3v6a2 2 0 0 0 3.5 0v-7l-3-3"/><g class="needle"><path d="M58.6 60L60 16L61.4 60Z"/><circle cx="60" cy="61" r="5"/></g></svg>`;
+    const dials = el('div', 'hud-dials', '', this.root);
+    this.speed = el('div', 'dial hud-speed', '', dials);
+    this.speed.innerHTML = dial(12, 3, (s) => s > 0.8, [0, 30, 60, 90, 120].map((v) => label(v / TOP, String(v))).join('') + '<text class="kmh" x="50" y="75">0</text><text class="unit" x="50" y="83">km/h</text>');
+    this.fuel = el('div', 'dial hud-fuel', '', dials);
+    this.fuel.innerHTML = dial(8, 4, (s) => s < 0.3, `${label(0.04, 'E')}${label(0.96, 'F')}<path class="pump" d="M44 83v-13h8v13M42.5 83h11M46 72.5h4v3.5h-4zM52 74.5h2.5v5a1.7 1.7 0 0 0 3 0v-6l-2.5-2.5"/>`);
+    this.can = el('span', 'next-can', '', this.fuel);
     this.needle = this.fuel.querySelector('.needle')!;
+    this.speedNeedle = this.speed.querySelector('.needle')!;
+    this.kmh = this.speed.querySelector('.kmh')!;
 
     const right = el('div', 'hud-right', '', this.root);
     this.coins = el('div', 'hud-coins', '0', right);
@@ -67,19 +89,34 @@ export class Hud {
       this.odometer.setAttribute('aria-label', `${metres} m`);
     });
     this.set('b', s.best > 0 ? `Best ${s.best} m` : 'No record yet', (v) => { this.best.textContent = v; });
+    this.set('p', s.best > 0 ? Math.min(1, metres / s.best).toFixed(2) : '0', (v) => { this.progress.style.transform = `scaleX(${v})`; this.progress.classList.toggle('done', v === '1.00'); });
     this.set('c', s.coins.toLocaleString('en'), (v) => { this.coins.textContent = v; });
-    this.set('f', ((s.fuel - 0.5) * SWEEP).toFixed(1), (v) => { this.needle.style.transform = `rotate(${v}deg)`; });
+    this.set('f', ((s.fuel - 0.5) * SWEEP).toFixed(0), (v) => { this.needle.style.transform = `rotate(${v}deg)`; });
+    const kmh = Math.round(Math.abs(s.speed) * 3.6);
+    this.set('s', ((Math.min(1, kmh / TOP) - 0.5) * SWEEP).toFixed(0), (v) => { this.speedNeedle.style.transform = `rotate(${v}deg)`; });
+    this.set('k', String(kmh), (v) => { this.kmh.textContent = v; });
     this.set('l', String(s.fuelLow), () => { this.fuel.classList.toggle('low', s.fuelLow); });
+    this.set('n', s.fuelLow ? `Can in ${Math.ceil(s.nextCan / 5) * 5} m` : '', (v) => { this.can.textContent = v; });
+    if (metres !== this.passed) {
+      for (const [mark, words] of MARKS) if (this.passed < mark && metres >= mark) this.say(words, 'notice');
+      const old = Number(this.last['best0'] ?? 0);
+      if (old > 0 && this.passed <= old && metres > old) this.say('New best!', 'notice');
+      this.passed = metres;
+    }
   }
 
+  /** Forgets the last run. best is the distance to beat. */
+  begin(best: number): void { this.passed = 0; this.last['best0'] = String(best); this.bonuses.replaceChildren(); }
   showHint(on: boolean): void { this.set('h', String(on), () => { this.hint.hidden = !on; }); }
   show(on: boolean): void { this.set('v', String(on), () => { this.root.classList.toggle('faded', !on); }); }
 
-  bonus(s: Stunt): void {
-    const node = el('div', 'bonus', s.name, this.bonuses);
-    el('b', '', `+${s.coins}`, node);
-    node.addEventListener('animationend', () => node.remove());
-  }
+  /** A coin or can was touched. */
+  picked(kind: 'fuel' | 'coin'): void { pop(kind === 'coin' ? this.coins : this.fuel, kind === 'coin' ? 1.14 : 1.1); }
+  bonus(s: Stunt): void { el('b', '', `+${s.coins}`, this.say(s.name)); }
 
-  clearBonuses(): void { this.bonuses.replaceChildren(); }
+  private say(words: string, kind = ''): HTMLElement {
+    const node = el('div', `bonus ${kind}`, words, this.bonuses);
+    node.addEventListener('animationend', () => node.remove());
+    return node;
+  }
 }

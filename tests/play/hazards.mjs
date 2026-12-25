@@ -25,7 +25,7 @@ async function open(address, size, save) {
 const desktop = { viewport: { width: 1280, height: 720 } }, phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 };
 
 async function tour(map, size, seed) {
-  const { page, errors } = await open(`?debug&play&seed=${seed}`, size, { v: 2, coins: 9999, car: 'banger', map, cars: { banger: { engine: 0, suspension: 0, tyres: 0, tank: 0 } }, maps: { country: 0, snow: 0, moon: 0 } });
+  const { page, errors } = await open(`?debug&play&seed=${seed}`, size, { v: 2, coins: 9999, car: 'banger', map, cars: { banger: { engine: 0, suspension: 0, tyres: 0, tank: 0 } }, maps: { country: 0, [map]: 0 } });
   const seen = new Set();
   for (let i = 0; i < 40 && seen.size < 9; i++) {
     // Skips ahead at full physics quality, then lets the game draw where the car ended up.
@@ -77,7 +77,7 @@ async function screens(name, size) {
   check(`${name}: console is clean`, errors.length === 0, errors.join(' | '));
   await page.close();
 }
-const parts = { country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }), upright: () => screens('upright', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) };
+const parts = { country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desert: () => tour('desert', desktop, 5), volcano: () => tour('volcano', phone, 7), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }), upright: () => screens('upright', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) };
 const asked = process.argv.slice(2);
 await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([, run]) => run()));
 await browser.close(); await server.close();

@@ -4,7 +4,7 @@ import { ART_SCALE, px } from './units';
 
 interface Leaving { img: Phaser.GameObjects.Image; age: number }
 
-/** Shows cans and coins, and whisks collected ones into the car. */
+/** Shows cans and coins, and pops collected ones where they were touched. */
 export class PickupView {
   private readonly shown = new Map<number, Phaser.GameObjects.Image>();
   private readonly spare: Phaser.GameObjects.Image[] = [];
@@ -20,7 +20,7 @@ export class PickupView {
     return img;
   }
 
-  update(dt: number, carX: number, carY: number): void {
+  update(dt: number): void {
     this.time += dt;
     for (const p of this.pickups.active.values()) {
       const img = this.shown.get(p.id) ?? this.show(p);
@@ -33,10 +33,10 @@ export class PickupView {
       this.leaving.push({ img, age: 0 });
     }
     this.leaving = this.leaving.filter((l) => {
-      l.age += dt * 5;
+      l.age += dt * 4;
       const k = Math.min(1, l.age);
-      l.img.x += (px(carX) - l.img.x) * k; l.img.y += (px(-carY) - l.img.y) * k;
-      l.img.setScale((1 - k * 0.7) / ART_SCALE).setAlpha(1 - k * k);
+      l.img.y -= px(4.5 * dt * (1 - k));
+      l.img.setScale((1 + 0.5 * Math.sin(k * Math.PI)) / ART_SCALE).setAlpha(1 - k * k);
       if (k < 1) return true;
       this.spare.push(l.img.setVisible(false));
       return false;

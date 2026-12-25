@@ -13,7 +13,7 @@ const css = files.filter((f) => f.fileName.endsWith('.css')).map((f) => f.source
 const folder = new URL('../public/art/', import.meta.url);
 const art = Object.fromEntries(readdirSync(folder).map((f) => [f.replace('.webp', ''), `data:image/webp;base64,${readFileSync(new URL(f, folder)).toString('base64')}`]));
 let html = files.find((f) => f.fileName === 'index.html').source;
-const search = 'A 2.5D hill driving game. Drive over endless bumpy hills with gas and brake pedals or arrow keys, collect coins and fuel, and unlock upgrades, four cars and three maps. Includes a tuning panel of sliders for the physics.';
+const search = 'A 2.5D hill driving game. Drive over endless bumpy hills with gas and brake pedals or arrow keys, collect coins and fuel, and unlock upgrades, four cars and five maps. Includes a tuning panel of sliders for the physics.';
 html = html
   .replace(/<script type="module"[^>]*src=[^>]*><\/script>/, '')
   .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '')

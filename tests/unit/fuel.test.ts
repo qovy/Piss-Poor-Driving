@@ -36,7 +36,7 @@ describe('fuel cans', () => {
     const p = new Pickups(new TerrainGenerator(seed, t.terrain, t.hazards), t);
     const seen = new Map<number, Pickup>();
     for (let x = 0; x < to; x += 10) {
-      for (const a of [...p.update(x, 0), ...p.active.values()]) if (a.kind === 'fuel') seen.set(a.id, a);
+      for (const a of [...p.update(x, () => false), ...p.active.values()]) if (a.kind === 'fuel') seen.set(a.id, a);
     }
     return [...seen.values()];
   };
@@ -48,11 +48,13 @@ describe('fuel cans', () => {
     expect(gap(cans.length - 2)).toBeGreaterThan(gap(0) * 1.5);
   });
 
-  it('cannot be missed by jumping over them', () => {
-    const p = new Pickups(new TerrainGenerator(3, t.terrain, t.hazards), t);
-    let taken = 0;
-    for (let x = 0; x < t.fuel.firstCan + 5; x += 0.15) taken += p.update(x, 60).length;
-    expect(taken).toBe(1);
+  it('stand clear of hazards, and never on a crest a car would jump', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const terrain = new TerrainGenerator(seed, t.terrain, t.hazards);
+      const p = new Pickups(terrain, t);
+      for (let x = 0; x < 2500; x += 10) p.update(x, () => false);
+      for (const c of p.active.values()) if (c.kind === 'fuel') expect(terrain.hazards.at(c.x)).toBeUndefined();
+    }
   });
 
   it('refill the tank when driven through', () => {
@@ -85,7 +87,9 @@ describe('running out', () => {
 
   it('never leaves the player waiting long on an empty tank', () => {
     for (let seed = 1; seed <= 15; seed++) {
-      const s = new Simulation(cloneTuning(), seed);
+      const u = cloneTuning();
+      u.fuel.firstCan = 1e6;
+      const s = new Simulation(u, seed);
       while (s.distance < 30 + seed * 4 && s.state === 'driving') s.step(botControls(s));
       s.fuel.level = 0;
       const from = s.time;

@@ -54,6 +54,22 @@ def logo():
     solid('bolts', join(*[ball((x, -.06, z), .05) for x in (-1.9, 1.9) for z in (-.76, .76)]), (-2, -.15, -.9), (2, 0, .9), chrome(), .008)
     solid('duck', move(melt(.05, ball((0, 0, 0), (.3, .19, .19)), ball((.2, 0, .27), .155), rod((-.24, 0, .06), (-.38, 0, .17), .06, .02)), (2.35, -.06, 1.13)), (1.8, -.4, .9), (2.9, .3, 1.7), Mat('duck', '#f0b000', .25, 0, Coat_Weight=.8).m, .01); solid('beak', ball((2.73, -.06, 1.38), (.09, .07, .03)), (2.6, -.2, 1.3), (2.9, .1, 1.46), Mat('beak', '#d8560c', .3).m, .007); solid('eye', ball((2.62, -.19, 1.45), .025), (2.55, -.25, 1.4), (2.7, -.1, 1.5), Mat('eye', '#080808', .05).m, .004)
     shoot('logo', 6.4, 2.75, (0, 0, .28), 110, pitch=.06, samples=128)
+def studio(): reset(sun=3.4, sky=1.1, warm=False)
+def dial():
+    """The empty face of a dashboard dial; the game draws the scale and needle on top."""
+    studio(); solid('rim', melt(.01, ring((0, 0, 0), .53, .045), ring((0, .02, 0), .56, .04)), (-.62, -.07, -.62), (.62, .08, .62), chrome(), .006); solid('face', disc((0, .05, 0), .52, .03, .01), (-.54, 0, -.54), (.54, .1, .54), plain('face', '#101113', .55, 0, .2, 9), .008); solid('hub', disc((0, .0, 0), .06, .03, .015), (-.1, -.05, -.1), (.1, .05, .1), plain('hub', '#2a2b2e', .4), .005); shoot('dial', 1.24, 1.24, density=210, pitch=.02, samples=128)
+def part_engine():
+    studio(); iron = plain('iron', '#6d7276', .45, .8, .4); solid('block', join(box((0, 0, 0), (.42, .3, .26), .03), box((0, 0, -.32), (.34, .24, .1), .04), *[box((x, -.3, -.02), (.03, .03, .22), .01) for x in (-.3, -.1, .1, .3)]), (-.5, -.4, -.5), (.5, .4, .3), iron, .009); solid('head', join(box((0, 0, .33), (.4, .22, .07), .03), *[rod((x, 0, .4), (x, 0, .45), .035) for x in (-.27, -.09, .09, .27)]), (-.45, -.27, .22), (.45, .27, .5), paint('red', '#b3221a', .25, .3, .2), .007)
+    solid('pipes', join(*[path([(x, -.28, .16), (x + .02, -.44, .12), (x + .1, -.46, -.05), (.42, -.44, -.14)], .042) for x in (-.3, -.1, .1, .3)], rod((.3, -.44, -.14), (.62, -.44, -.18), .055)), (-.4, -.56, -.3), (.68, -.2, .25), steel('#a8876a'), .008); solid('pulley', join(*[cut(disc((x, -.36 if x < -.45 else -.1, z), r, .035, .01), ring((x, -.14, z), r, .02)) for x, z, r in ((-.55, -.12, .19), (-.52, .24, .1))]), (-.8, -.45, -.4), (-.35, .0, .4), steel(), .007)
+    solid('filter', disc((.08, 0, .58), .25, .07, .02, axis=2), (-.2, -.28, .48), (.36, .28, .68), chrome(), .007); shoot('part-engine', 1.5, 1.3, (-.03, 0, .1), 150, pitch=.18, samples=128)
+def part_suspension():
+    studio(); t = np.linspace(0, 6.5 * 2 * np.pi, 180); z = np.linspace(-.38, .3, 180); solid('coil', path(list(zip(np.cos(t) * .2, np.sin(t) * .2, z)), .036), (-.26, -.26, -.44), (.26, .26, .36), paint('yellow', '#e0a412', .15, .2, -.6), .008); solid('rod', join(rod((0, 0, -.6), (0, 0, .0), .085), rod((0, 0, 0), (0, 0, .5), .035), disc((0, 0, -.42), .25, .025, .01, 2), disc((0, 0, .34), .25, .025, .01, 2)), (-.3, -.3, -.65), (.3, .3, .55), steel('#9a9da2'), .007); solid('eyes', join(*[cut(disc((0, 0, q), .1, .07, .02), disc((0, 0, q), .045, 1, .001)) for q in (-.62, .54)]), (-.13, -.1, -.75), (.13, .1, .66), steel('#5b5e62'), .006)
+    for o in bpy.context.scene.collection.objects:
+        if o.type == 'MESH': o.rotation_euler = (0, .45, 0)
+    shoot('part-suspension', 1.5, 1.3, (0, 0, -.03), 150, pitch=.12, samples=128)
+def part_tyres():
+    from cars import wheel, steel_rim
+    k = shoot; globals()['_'] = k; wheel('part-tyres', .43, .13, steel_rim('#c8ccd0', 8, '#d9d9d4'), 1.02)
 SPOTS = {  # wheel x and y, wheel radius, seat x and y: the same numbers as src/config/tuning.ts
     'banger': (-.98, 1.02, -.52, -.2, .12, True), 'trolley': (-.74, .76, -.5, -.2, .1, False), 'bathtub': (-1.08, 1.1, -.62, -.25, .04, False), 'icecream': (-1.02, 1.04, -.5, -.05, .7, True)}
 def assembled(car, size=6.0, face='head', scale=100, folder=OUT):
@@ -68,7 +84,7 @@ def assembled(car, size=6.0, face='head', scale=100, folder=OUT):
 def cards():
     for c in SPOTS:
         a = assembled(c); a = a.crop(a.getbbox()); k = min(340 / a.width, 190 / a.height); a = a.resize((round(a.width * k), round(a.height * k)), Image.LANCZOS); b = Image.new('RGBA', (360, 200)); b.alpha_composite(a, ((360 - a.width) // 2, 198 - a.height)); b.save(os.path.join(OUT, f'card-{c}.webp'), quality=84, method=6)
-    for t in ('country', 'snow', 'moon'): scene(t, 720, 400).resize((360, 200), Image.LANCZOS).convert('RGB').save(os.path.join(OUT, f'card-{t}.webp'), quality=82, method=6)
+    for t in ('country', 'snow', 'moon', 'desert', 'volcano'): scene(t, 960, 540).resize((640, 360), Image.LANCZOS).convert('RGB').save(os.path.join(OUT, f'card-{t}.webp'), quality=82, method=6)
 def bigs():
     """Each car, driver aboard, large and to the same scale, for the garage. Uses the parts made with BIG=1."""
     k = 230
@@ -77,7 +93,7 @@ def bigs():
 def scene(t, W, H, ground=.76, zoom=.6, shift=300):
     """A still of a map, stacked the way the game does it."""
     s = load(t + '-sky'); k = max(W / s.width, H / s.height); s = s.resize((round(s.width * k), round(s.height * k)), Image.LANCZOS); b = Image.new('RGBA', (W, H)); b.paste(s, ((W - s.width) // 2, 0))
-    for n, bottom, high in [(('clouds'), .5, .46)] * (t != 'moon') + [(f'{t}-{i + 1}', *q) for i, q in enumerate(((.7, .42), (.74, .4), (.82, .42), (.88, .38)))]: l = load(n); q = high * H / l.height; l = l.resize((round(l.width * q), round(l.height * q)), Image.LANCZOS); two = Image.new('RGBA', (l.width * 2, l.height)); two.paste(l, (0, 0)); two.paste(l, (l.width, 0)); l = two.crop((shift, 0, shift + W, l.height)); b.alpha_composite(l, (0, max(0, round(bottom * H) - l.height)))
+    for n, bottom, high in [(('clouds'), .5, .46)] * (t not in ('moon', 'volcano', 'desert')) + [(f'{t}-{i + 1}', *q) for i, q in enumerate(((.7, .42), (.74, .4), (.82, .42), (.88, .38)))]: l = load(n); q = high * H / l.height; l = l.resize((round(l.width * q), round(l.height * q)), Image.LANCZOS); two = Image.new('RGBA', (l.width * 2, l.height)); two.paste(l, (0, 0)); two.paste(l, (l.width, 0)); l = two.crop((shift, 0, shift + W, l.height)); b.alpha_composite(l, (0, max(0, round(bottom * H) - l.height)))
     g = load(t + '-ground'); g = g.resize((round(g.width * zoom), round(g.height * zoom)), Image.LANCZOS); y0 = round(ground * H - .85 * 85.3 * zoom); X = np.arange(W)
     for x in range(W): col = g.crop((x + 100, 0, x + 101, g.height)); b.alpha_composite(col, (x, max(0, y0 + round(14 * math.sin(x / W * 5 + 2) * H / 400))))
     return b
@@ -98,4 +114,4 @@ def index():
         out[n] = e
     json.dump(out, open(os.path.join(HERE, '..', 'src', 'render', 'pictures.json'), 'w'), indent=0); print('indexed', len(out), 'pictures', sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, 'KB')
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['fuel', 'coin', 'pedals', 'garage', 'logo', 'cards', 'bigs', 'icons', 'index']: globals()[n]()
+    for n in sys.argv[1:] or ['fuel', 'coin', 'pedals', 'garage', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres', 'cards', 'bigs', 'icons', 'index']: globals()[n]()

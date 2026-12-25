@@ -3,7 +3,7 @@
 A goofy hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
 
 - Nine kinds of trouble on every road: rope bridges, seesaws, rolling logs, crates, rocks, ditches, ramps, steps and rows of mini hills. Each has a warning sign. Holding the gas down does not end well
-- Four cars and three maps to unlock with coins, each with its own handling
+- Four cars and five maps to unlock with coins, each with its own handling
 - Engine, suspension, tyre and fuel tank upgrades for every car
 - Coins for flips and air time, and a floppy driver who regrets everything
 - Works on phones and computers, turns itself sideways on an upright phone, installs like an app and plays offline

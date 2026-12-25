@@ -7,3 +7,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   parent?.append(e);
   return e;
 }
+
+const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+/** A quick bounce, to show that something changed. */
+export function pop(e: Element | undefined, size = 1.12): void {
+  if (!e || calm?.matches) return;
+  e.animate([{ scale: 1 }, { scale: size, offset: 0.35 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
+}

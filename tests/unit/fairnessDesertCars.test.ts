@@ -1,0 +1,13 @@
+import { expect, it } from 'vitest';
+import { CAR_IDS } from '../../src/config/tuning';
+import { cautious, expectDrivable, survivesFlatStart } from './fairness';
+
+const seeds = [1, 2, 3, 4, 5];
+
+it.each(CAR_IDS)('a stock %s can be driven for 1 km on desert', (car) => {
+  for (const seed of seeds) expect(`${seed} ${expectDrivable(seed, 1000, cautious(car, 'desert'), car, 'desert')}`).toBe(`${seed} ok`);
+}, 90000);
+
+it.each(CAR_IDS)('flooring a %s on flat ground never flips it on desert', (car) => {
+  expect(survivesFlatStart(car, 'desert')).toBe('driving');
+});

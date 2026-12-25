@@ -90,7 +90,7 @@ def sign(name, lines, face, ink, tilt, post='#6f7275', snow=False):
         for b in list(set(o) - before - {e}): b.parent = e; b.matrix_parent_inverse = e.matrix_world.inverted()
         e.rotation_euler = (0, tilt, 0)
         if snow: bpy.context.view_layer.update(); solid('snow', bumpy(ball((0, -.03, 2.38), (.75, .06, .05)), .1, .01, 4), (-.9, -.12, 2.3), (.9, .1, 2.47), snow_mat(), .008).rotation_euler = (0, 0, 0)
-        elif 'moon' not in name and name not in ('sign_gravity', 'sign_air'): tuft(rng, 0, 260, .3, .38)
+        elif 'moon' not in name and name not in ('sign_gravity', 'sign_air', 'sign_floor', 'sign_smoke', 'sign_exit'): tuft(rng, 0, 260, .3, .38)
     f.__name__ = name; prop(2.4, 2.7)(f)
 Y, W_, K, R, G, B = '#d9a514', '#e2dfd4', '#17171a', '#a82a1c', '#1f6b45', '#23508a'
 sign('sign_slow', ['TOO LATE', 'TO SLOW DOWN'], Y, K, .03); sign('sign_hill', ['HILL', '(ANOTHER ONE)'], W_, K, -.05); sign('sign_brakes', ['BRAKES?', 'NEVER MET THEM'], R, W_, .06); sign('sign_help', ['HELP: 90 KM', 'BACK THERE'], G, W_, -.02); sign('sign_hope', ['NOW LEAVING', 'DIGNITY'], B, W_, .04); sign('sign_duck', ['DUCK XING'], Y, K, -.07)
@@ -183,6 +183,65 @@ def fg_ski(rng):
 def fg_snowrock(rng): rock('rock', (0, 0, .25), (.62, .45, .45), stone('#6f7480', 0, True), 6, .01); solid('drift', bumpy(ball((0, -.1, -.05), (.7, .5, .16)), .2, .02, 2), (-.75, -.6, -.1), (.75, .5, .2), snow_mat(), .012)
 @prop(1.5, .9, **MOON)
 def fg_moonrock(rng): rock('rock', (0, 0, .25), (.62, .45, .45), regolith(), 26, .01); dust(rng, .7)
+
+# ---------- desert ----------
+DRY = dict(sun=5.2)
+def sandy(w=1.0, seed=1): solid('sand', bumpy(ball((0, 0, -.14), (w, .5, .22)), .3, .02, seed), (-w - .1, -.7, -.14), (w + .1, .7, .15), sand_mat(2), .016)
+for i, s in enumerate((3, 5)):
+    def f(rng, s=s, i=i): cactus_((4.3, 3.2)[i], s, .012); sandy(.8, s); blades('scrub', np.stack([rng.normal(.3, .3, 260), rng.normal(-.2, .1, 260), np.full(260, .04)], -1), rng, .3, .012, leaf_mat('scrub', '#8a7438', '#b59a58', '#d8c48a'), lean=.7)
+    f.__name__ = 'cactus' + ('' if i == 0 else '_2'); prop((3.4, 2.8)[i], (5.0, 3.8)[i], **DRY)(f)
+@prop(2.2, 1.8, **DRY)
+def prickly(rng):
+    pads = [ball((0, 0, .3), (.27, .09, .36)), turn(ball((-.3, .02, .78), (.21, .08, .28)), .5, about=(-.3, 0, .78)), turn(ball((.27, -.02, .82), (.23, .08, .3)), -.45, about=(.27, 0, .82)), turn(ball((.02, .03, .98), (.2, .08, .27)), .05, about=(0, 0, .98)), turn(ball((-.52, 0, 1.16), (.15, .07, .2)), .5, about=(-.52, 0, 1.16)), turn(ball((.5, 0, 1.24), (.16, .07, .22)), -.3, about=(.5, 0, 1.24))]
+    m = Mat('pad', '#6d8a44', .6, 0, Subsurface_Weight=.15); dots = m.node('TexVoronoi', Vector=m.pos(), Scale=11); m.set(Base_Color=m.mix(m.ramp(dots, (.1, 1.0), (.16, 0.0)), m.ramp(m.noise(5, 6), (.3, '#46602a'), (.7, '#8ba35c')), '#e8d9a8')); solid('pads', melt(.02, *pads), (-.85, -.2, -.1), (.85, .2, 1.55), m.m, .009)
+    fruit = [(-.6, 0, 1.38), (-.45, -.02, 1.4), (.42, 0, 1.48), (.58, -.02, 1.47), (.1, 0, 1.27)]; solid('fruit', join(*[ball(p, (.045, .045, .065)) for p in fruit]), (-.7, -.08, 1.15), (.7, .08, 1.6), Mat('fruit', '#b0204a', .35, 0, Coat_Weight=.4).m, .006); sandy(.8, 3)
+@prop(3.0, 2.2, **DRY)
+def desert_rock(rng):
+    for i, (x, z, r, h) in enumerate(((0, .35, 1.0, .42), (.1, .92, .78, .36), (-.08, 1.38, .92, .28), (.05, 1.72, .4, .22))): rock('r', (x, 0, z), (r, r * .7, h), stone(('#a05a32', '#b86f40', '#93502c', '#c08050')[i]), 40 + i, .014)
+    sandy(1.3, 5)
+@prop(1.5, 1.4, **DRY)
+def tumbleweed(rng): weed(rng, .58, .6); sandy(.6, 7)
+def weed(rng, r, z=0.0, n=230, thick=1.0):
+    segs = []
+    for _ in range(n):
+        a = rng.normal(size=3); a /= np.linalg.norm(a); b = np.cross(a, rng.normal(size=3)); b /= np.linalg.norm(b); q = rng.uniform(.6, 1.0) * r; t = np.linspace(0, rng.uniform(.8, 2.4), 9); p = (np.cos(t)[:, None] * a + np.sin(t)[:, None] * b) * q * (1 + .06 * np.sin(t * 7)[:, None]) + [0, 0, z]; segs += [(p[i], p[i + 1], .011 * thick, .009 * thick) for i in range(8)]
+    tubes('weed', segs, bark('#a5804a'), 5)
+@prop(1.8, 2.9, **DRY)
+def gas_pump(rng):
+    red = paint('red', '#a8281c', .6, .6, 0); solid('body', join(box((0, 0, 1.0), (.42, .3, .92), .07), box((0, 0, .06), (.55, .42, .08), .03)), (-.6, -.5, -.06), (.6, .5, 2), red, .011); solid('panel', box((0, -.3, 1.45), (.31, .02, .27), .03), (-.35, -.35, 1.1), (.35, -.25, 1.8), paint('white', '#ddd5c2', .4, .5, 1.1), .007); solid('trim', join(*[box((0, -.31, z), (.36, .012, .014), .005) for z in (.35, .45, .55, 1.12, 1.78)]), (-.4, -.35, .3), (.4, -.28, 1.85), chrome(), .006)
+    ink = plain('ink', '#191615', .5); text('PRICE:', .13, (0, -.33, 1.6), ink, .002); text('DON\'T ASK', .15, (0, -.33, 1.38), ink, .002, .55); solid('globe', melt(.02, ball((0, 0, 2.3), (.33, .15, .33)), rod((0, 0, 1.9), (0, 0, 2.05), .14)), (-.4, -.22, 1.85), (.4, .22, 2.7), glow('#e8dcb8', .35), .009); text('GAS-ISH', .17, (0, -.165, 2.3), plain('red', '#a8281c', .5), .003, .5)
+    solid('hose', path([(.42, 0, 1.55), (.62, -.05, 1.5), (.72, -.05, 1.1), (.66, -.05, .55), (.54, -.05, .5), (.5, -.05, .9), (.46, -.05, 1.25)], .03), (.35, -.12, .4), (.8, .1, 1.65), rubber(), .007); sandy(.75, 9)
+sign('sign_hot', ['IT IS A', 'DRY HEAT'], Y, K, .05); sign('sign_water', ['WATER', 'NO.'], B, W_, -.04); sign('sign_mirage', ['LAKE AHEAD', '(IT IS NOT)'], G, W_, .03)
+@prop(1.6, .9, **DRY)
+def fg_sandrock(rng): rock('rock', (0, 0, .22), (.62, .45, .42), stone('#a5643a'), 61, .01); rock('rock', (.5, -.2, .05), (.22, .2, .16), stone('#a5643a'), 62, .008)
+@prop(1.4, 1.0, **DRY)
+def fg_scrub(rng): sod('grass', -.45, .45, -.2, .2, rng, 700, .75, leaf_mat('g', '#8a7438', '#b59a58', '#d8c48a'), width=.016, lean=.6)
+
+# ---------- volcano ----------
+HOT = dict(sun=3.4, sky=.55)
+def ashy(w=1.0, seed=1): solid('ash', bumpy(ball((0, 0, -.14), (w, .5, .22)), .25, .025, seed), (-w - .1, -.7, -.14), (w + .1, .7, .15), stone(ASH), .016)
+@prop(3.2, 3.0, **HOT)
+def basalt(rng):
+    for i in range(17):
+        x, y = rng.uniform(-1.1, 1.1), rng.uniform(-.4, .5); h = max(.35, 2.6 - abs(x) * 1.5 + rng.normal(0, .3) - .5 * (y < 0)); a = rng.uniform(0, 1); r = rng.uniform(.17, .23); hexa = lambda X, Y, Z, x=x, y=y, h=h, a=a, r=r: np.maximum(np.maximum.reduce([np.abs((X - x) * math.cos(a + k * 1.0472) + (Y - y) * math.sin(a + k * 1.0472)) for k in range(3)]) - r, np.abs(Z - h / 2) - h / 2 - .02 * np.sin(X * 20)); solid('column', bumpy(hexa, .15, .012, i), (x - r * 1.3, y - r * 1.3, -.05), (x + r * 1.3, y + r * 1.3, h + .06), stone('#4c4446' if i % 3 else '#5d5250'), .015)
+    ashy(1.4, 3)
+@prop(5.4, 5.2, **HOT)
+def burnt_tree(rng): burnt(207, 4.3); ashy(.8, 4)
+@prop(2.6, 1.9, **HOT)
+def lava_rock(rng): rock('big', (-.1, 0, .5), (.95, .7, .8), lava_mat(1.3, .03, 8), 71, .014); rock('small', (.85, -.35, .12), (.34, .3, .26), lava_mat(2, .03, 8), 72, .01); ashy(1.15, 5)
+@prop(2.4, 2.0, **HOT)
+def vent(rng):
+    cone = lambda x, y, z: np.maximum(np.maximum(length(x, y * 1.3) - (.98 - z * .6), z - 1.05), .24 - length(x, y * 1.3) - (1.05 - z) * .3 + 0 * z) * .8; solid('cone', bumpy(bumpy(cone, .3, .06, 3), .09, .02, 4), (-1.1, -.9, -.1), (1.1, .9, 1.15), lava_mat(1.5, .035, 8), .015); solid('melt', bumpy(ball((0, 0, .98), (.3, .24, .1)), .12, .03, 2), (-.4, -.35, .8), (.4, .35, 1.15), glow('#ff9a18', 2.6), .012)
+    solid('drip', bumpy(path([(.05, -.27, 1.05), (.12, -.46, .75), (.08, -.6, .4), (.16, -.72, .08)], .06), .1, .02, 6), (-.1, -.9, -.05), (.35, -.15, 1.2), glow('#ff7a00', 2.4), .01)
+@prop(2.6, 1.9, **HOT)
+def grill(rng):
+    solid('legs', join(*[rod((.18 * s, y, .75), (.45 * s, y * 1.8, 0), .02) for s in (-1, 1) for y in (-.12, .14)], rod((-.38, -.2, .2), (.38, -.2, .2), .014)), (-.5, -.35, -.03), (.5, .35, .8), steel('#8b8d90'), .007); solid('bowl', both(shell(ball((0, 0, 1.0), .44), .02), lambda x, y, z: z - 1.0), (-.5, -.5, .5), (.5, .5, 1.05), paint('enamel', '#8f1d14', .4, .5, .5), .009); solid('coal', bumpy(ball((0, 0, .95), (.4, .4, .07)), .07, .03, 3), (-.45, -.45, .8), (.45, .45, 1.08), glow('#ff7a00', 2.2), .01)
+    solid('grate', join(*[rod((x, -.4, 1.05), (x, .4, 1.05), .008) for x in np.arange(-.36, .4, .09)], ring((0, 0, 1.05), .42, .014, axis=2)), (-.46, -.46, 1.02), (.46, .46, 1.08), steel(), .006); solid('sausages', join(*[path([(x - .13, -.3 + .1 * i, 1.1), (x, -.31 + .1 * i, 1.115), (x + .13, -.3 + .1 * i, 1.1)], .035) for i, x in enumerate((-.12, .1, -.05, .14))]), (-.35, -.4, 1.04), (.35, .1, 1.18), plain('sausage', '#7a3318', .35, 0, .5), .006); solid('lid', move(both(shell(ball((0, 0, 0), .45), .02), lambda x, y, z: -z), (.62, .1, .02)), (.1, -.4, -.02), (1.1, .6, .5), paint('enamel', '#8f1d14', .4, .5, -.2), .01); ashy(.8, 8)
+sign('sign_floor', ['THE FLOOR', 'IS LAVA'], Y, K, -.05); sign('sign_smoke', ['NO SMOKING', '(MOUNTAIN EXEMPT)'], W_, K, .04); sign('sign_exit', ['WAY OUT', 'ALSO LAVA'], G, W_, -.03)
+@prop(1.6, .9, **HOT)
+def fg_lavarock(rng): rock('rock', (0, 0, .22), (.62, .45, .44), lava_mat(1.7, .035, 8), 81, .01); rock('rock', (-.52, -.2, .06), (.2, .2, .16), stone(ASH), 82, .008)
+@prop(1.4, .9, **HOT)
+def fg_ashrock(rng): rock('rock', (.05, 0, .2), (.55, .42, .4), stone('#4c4446'), 84, .01); rock('rock', (-.45, -.2, .06), (.2, .2, .16), stone(ASH), 85, .008)
 
 if __name__ == '__main__':
     for n in sys.argv[1:] or ALL: ALL[n]()

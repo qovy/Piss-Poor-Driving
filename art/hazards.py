@@ -23,6 +23,8 @@ def rollers():
     solid('log', bumpy(disc((0, 0, 0), r, .9, .015), .12, .012, 4), (-.32, -.95, -.32), (.32, .95, .32), end.m, .01); shoot('log', .64, .64, (0, -.5, 0), samples=96, pitch=.03)
     reset(**COLD); solid('ball', bumpy(bumpy(ball((0, 0, 0), .265), .18, .025, 2), .07, .012, 3), (-.31,) * 3, (.31,) * 3, snow_mat(), .008); solid('grit', join(*[ball(tuple(.255 * v / np.linalg.norm(v)), .02) for v in np.random.default_rng(4).normal(0, 1, (14, 3)) * [1, 1, 1]]), (-.3,) * 3, (.3,) * 3, stone('#4a4d55'), .007); shoot('snowball', .64, .64, samples=96)
     reset(**MOON); solid('tank', join(disc((0, 0, 0), r, .8, .06)), (-.3, -.85, -.3), (.3, .85, .3), paint('tank', '#b8bcc0', .2, .5, -.3, .6), .009); solid('valve', join(ring((0, -.82, 0), .15, .02), rod((-.15, -.82, 0), (.15, -.82, 0), .018), rod((0, -.82, -.15), (0, -.82, .15), .018), disc((0, -.82, 0), .045, .05, .01)), (-.2, -.9, -.2), (.2, -.75, .2), paint('valve', '#b3221a', .2, .2, 0), .006); shoot('canister', .64, .64, (0, -.5, 0), samples=96, pitch=.03)
+    reset(sun=5.2); props.weed(np.random.default_rng(5), .25, 0, 210, .75); shoot('tumble', .64, .64, samples=96)
+    reset(**props.HOT); solid('ball', bumpy(bumpy(ball((0, 0, 0), .26), .16, .03, 5), .06, .01, 6), (-.31,) * 3, (.31,) * 3, lava_mat(3, .16, 11), .008); shoot('lavaball', .64, .64, samples=96)
 def crates():
     s = .345
     for name, moon in (('crate', False), ('crate-moon', True)):
@@ -33,7 +35,7 @@ def crates():
             solid('frame', bumpy(join(*edge, turn(box((0, -s, 0), (.42, .018, .045), .005), .785)), .2, .004), (-.37, -.38, -.37), (.37, -.3, .37), wood('#8a653b'), .007); text('FRAGILE', .11, (0, -s - .024, .0), plain('ink', '#2a1710', .8), .002)
         shoot(name, .78, .78, (0, 0, 0), samples=96)
 def rocks():
-    for name, k, scene, c, snow in (('rock-road', 21, {}, '#c98a52', False), ('rock-snow', 22, COLD, '#3a3f4a', True), ('rock-moon', 23, MOON, '#d8b98a', False)):
+    for name, k, scene, c, snow in (('rock-road', 21, {}, '#c98a52', False), ('rock-snow', 22, COLD, '#3a3f4a', True), ('rock-moon', 23, MOON, '#d8b98a', False), ('rock-desert', 24, dict(sun=5.2), '#6b2f1c', False), ('rock-lava', 25, dict(sun=4.6, sky=.8), '#cbbcae', False)):
         reset(**scene); t = .25; w = t * 2.1  # As tall as the physics shape is at 0.25 m.
         for i, (x, y, q) in enumerate(((0, 0, 1), (.1, -.6, .8), (-.15, .7, .9))): rock('rock', (x, y, .02), (w * 1.02 * q, .5, t * 1.02 * q), stone(c, 0, snow), k + i, .009)
         shoot(name, 1.24, .56, (0, 0, .12), samples=128)
@@ -41,6 +43,8 @@ def chips():
     reset(); solid('chip', bumpy(slab([(-.17, -.03), (.12, -.045), (.18, .0), (.05, .04), (-.14, .045)], .02, .006), .08, .006), (-.2, -.05, -.07), (.2, .05, .07), wood('#b08a58'), .004); shoot('chip', .4, .16, samples=64)
     reset(**COLD); solid('lump', bumpy(ball((0, 0, 0), (.07, .06, .055)), .06, .014), (-.1,) * 3, (.1,) * 3, snow_mat(), .004); shoot('chip-snow', .2, .16, samples=64)
     reset(**MOON); solid('bit', bumpy(slab([(-.12, -.04), (.1, -.05), (.13, .03), (-.06, .05)], .008, .003), .1, .01), (-.16, -.05, -.07), (.16, .05, .07), steel('#a9adb2'), .004); shoot('chip-moon', .34, .16, samples=64)
+    reset(**props.HOT); solid('bit', bumpy(ball((0, 0, 0), (.1, .05, .05)), .06, .014), (-.14, -.08, -.08), (.14, .08, .08), lava_mat(9, .08, 9), .004); shoot('chip-lava', .26, .16, samples=64)
+    reset(sun=5.2); tubes('twig', [((-.15, 0, -.03), (0, 0, .01), .008, .007), ((0, 0, .01), (.15, 0, -.01), .007, .004), ((0, 0, .01), (.08, 0, .05), .006, .003)], bark('#a5804a')); shoot('chip-twig', .36, .16, samples=64)
 
 circle = lambda x, z, r: [(x + r * math.cos(a), z + r * math.sin(a)) for a in np.arange(18) * .34907]
 def line(points, w=.035): return [slab([(a[0] - n[0], a[1] - n[1]), (b[0] - n[0], b[1] - n[1]), (b[0] + n[0], b[1] + n[1]), (a[0] + n[0], a[1] + n[1])], .004, .001) for a, b in zip(points, points[1:]) for n in [(lambda d: (-d[1] / np.hypot(*d) * w, d[0] / np.hypot(*d) * w))((b[0] - a[0], b[1] - a[1]))]]

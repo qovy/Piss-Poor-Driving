@@ -21,6 +21,7 @@ import { GameOver } from '../ui/GameOver';
 import { Garage } from '../ui/Garage';
 import { Hud } from '../ui/Hud';
 import { el } from '../ui/dom';
+import { MAP_INFO, nextUnlock } from '../ui/names';
 import { PauseMenu } from '../ui/PauseMenu';
 import { Loading } from '../ui/Loading';
 import { updateReady } from '../pwa/updates';
@@ -72,6 +73,7 @@ export class DriveScene extends Phaser.Scene {
     const ui = document.getElementById('ui')!;
     ui.style.setProperty('--coin', `url("${pictureUrl('coin')}")`);
     ui.style.setProperty('--garage', `url("${pictureUrl('garage')}")`);
+    ui.style.setProperty('--dial', `url("${pictureUrl('dial')}")`);
     ui.style.setProperty('--logo', `url("${pictureUrl('logo')}")`);
     this.controls = new InputControls(window);
     this.hud = new Hud(ui, () => this.setPaused(true));
@@ -114,7 +116,7 @@ export class DriveScene extends Phaser.Scene {
 
   private setPaused(on: boolean): void {
     if (!on) this.pause.hide();
-    else if (this.ready && this.sim.state === 'driving' && !this.garage.visible) this.pause.show();
+    else if (this.ready && this.sim.state === 'driving' && !this.garage.visible) this.pause.show(`${Math.floor(this.sim.distance).toLocaleString('en')} m and ${this.sim.coins.toLocaleString('en')} coins so far`);
   }
 
   /** Leaving a run early still counts the distance. */
@@ -141,7 +143,7 @@ export class DriveScene extends Phaser.Scene {
     const names = picturesFor(car, map);
     this.ready = false;
     if (names.every((n) => this.textures.exists(n))) { this.begin(seed); return; }
-    this.loading.show();
+    this.loading.show(MAP_INFO[map][0], pictureUrl(`card-${map}`));
     loadPictures(this.textures, names).then(() => this.begin(seed), () => this.loading.failed(() => this.start(seed)));
   }
 
@@ -162,7 +164,7 @@ export class DriveScene extends Phaser.Scene {
     this.pickupView = new PickupView(this, this.sim.pickups);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
     this.bestBefore = this.save.best;
-    this.hud.clearBonuses();
+    this.hud.begin(this.bestBefore);
     this.crashedFor = 0;
     this.over.hide();
     this.pause.hide();
@@ -207,8 +209,7 @@ export class DriveScene extends Phaser.Scene {
     cam.preRender();
     this.foreground.update(cam);
     this.backdrop.follow(dt, cam.worldView.centerX / PPM, -cam.worldView.centerY / PPM);
-    const c = sim.car.position;
-    this.pickupView.update(dt, c.x, c.y);
+    this.pickupView.update(dt);
     this.pedals.show(sim.state === 'driving');
     this.react();
     this.hud.show(sim.state === 'driving');
@@ -216,6 +217,7 @@ export class DriveScene extends Phaser.Scene {
     this.hud.update({
       distance: sim.distance, best: Math.max(this.bestBefore, Math.floor(sim.distance)),
       coins: this.save.data.coins, fuel: sim.fuel.share, fuelLow: sim.fuel.low,
+      speed: sim.car.forwardSpeed, nextCan: sim.pickups.nextCan(sim.car.position.x),
     });
 
     if (sim.state !== 'driving') {
@@ -224,7 +226,7 @@ export class DriveScene extends Phaser.Scene {
       if (this.crashedFor > wait && !this.over.visible && !this.garage.visible) {
         this.over.show({
           cause: sim.state, culprit: sim.culprit, distance: Math.floor(sim.distance), best: this.save.best,
-          record: this.save.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins,
+          record: this.save.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins, goal: nextUnlock(this.save.data),
         });
       }
     }
@@ -233,7 +235,7 @@ export class DriveScene extends Phaser.Scene {
   /** Turns what happened in the simulation into money and pop-ups. */
   private react(): void {
     for (const e of this.sim.takeEvents()) {
-      if (e.type === 'pickup') this.save.addCoins(e.pickup.value);
+      if (e.type === 'pickup') { this.save.addCoins(e.pickup.value); this.hud.picked(e.pickup.kind); }
       if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); }
       if (e.type === 'end') { this.save.recordDistance(this.sim.distance); this.save.write(); }
     }

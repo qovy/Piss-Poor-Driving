@@ -14,7 +14,7 @@ describe('coins', () => {
     const terrain = new TerrainGenerator(seed, t.terrain, t.hazards);
     const p = new Pickups(terrain, t);
     const seen = new Map<number, Pickup>();
-    for (let x = 0; x < to; x += 10) for (const a of [...p.update(x, -1e5), ...p.active.values()]) if (a.kind === 'coin') seen.set(a.id, a);
+    for (let x = 0; x < to; x += 10) for (const a of [...p.update(x, () => false), ...p.active.values()]) if (a.kind === 'coin') seen.set(a.id, a);
     for (const c of seen.values()) {
       const above = c.y - terrain.surfaceAt(c.x);
       expect(above).toBeGreaterThan(0.5);

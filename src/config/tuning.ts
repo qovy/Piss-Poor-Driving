@@ -118,8 +118,10 @@ export const DEFAULT_TUNING = {
     canGapDistance: 1800,
     canJitter: 0.1,
     canHeight: 0.75,
-    /** Sideways reach. Height is ignored: jumping over a can still collects it. */
-    reach: 2,
+    /** Size of a can. The car has to touch it, so jumping over one misses it. */
+    radius: 0.42,
+    /** A can may move this far either way to a spot where cars have their wheels down. */
+    settle: 18,
     warnBelow: 0.25,
     /** The run ends after being empty and slower than this for a moment. */
     stopSpeed: 0.4,
@@ -128,15 +130,18 @@ export const DEFAULT_TUNING = {
     giveUpTime: 1.2,
   },
   coins: {
-    reach: 1.7,
+    /** Size of a coin. The car has to touch it. */
+    radius: 0.32,
     firstGroup: 24,
     groupGap: 36,
     groupJitter: 0.35,
     perGroup: 6,
     spacing: 1.3,
     height: 0.95,
-    /** Half of the groups arc this much higher, to reward a jump. */
-    arcHeight: 1.7,
+    /** Groups over a crest arc this much higher, to reward a jump. */
+    arcHeight: 1.5,
+    /** How far the road has to fall away over a group for it to count as a crest. */
+    arcCrest: 0.45,
     value: 5,
     /** Coins gain another step of value each time you get this much further. */
     valueStepDistance: 500,
@@ -322,15 +327,25 @@ export const CARS = {
 
 export const MAPS = {
   country: { price: 0 },
+  /** Deep sand: less grip and long rolling dunes, with the petrol stations far apart. */
+  desert: {
+    price: 1000,
+    scale: { tyres: { grip: 0.84 }, engine: { topSpeed: 0.95 }, terrain: { hillLength: 1.25, maxSlopeStart: 1.05 }, fuel: { canGapStart: 1.15, canGapEnd: 1.15 }, coins: { value: 1.2 } },
+  },
   /** Slippery: brake early. Hills are longer and gentler to match the grip. */
   snow: {
     price: 2000,
     scale: { tyres: { grip: 0.56 }, chassis: { friction: 0.3 }, terrain: { maxSlopeStart: 0.85, maxSlopeEnd: 0.78, hillLength: 1.15 }, coins: { value: 1.4 } },
   },
-  /** Low gravity: enormous jumps, and a long wait to regret them. */
+  /** Low gravity: enormous jumps, and a long wait to regret them. Cans are easily floated over, so there are more. */
   moon: {
     price: 7500,
-    scale: { world: { gravity: 0.42 }, engine: { topSpeed: 0.8, torque: 0.52, brakeTorque: 0.35 }, air: { groundTiltShare: 0.25 }, terrain: { hillLength: 1.3, rollLength: 1.3, bumpWeightEnd: 0.6, maxSlopeEnd: 0.95 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, coins: { value: 2 } },
+    scale: { world: { gravity: 0.42 }, engine: { topSpeed: 0.8, torque: 0.52, brakeTorque: 0.35 }, air: { groundTiltShare: 0.25 }, terrain: { hillLength: 1.3, rollLength: 1.3, bumpWeightEnd: 0.6, maxSlopeEnd: 0.95 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, fuel: { gasDrain: 0.75, canGapStart: 0.65, canGapEnd: 0.65 }, coins: { value: 2 } },
+  },
+  /** Everything at once: steeper, bumpier, and hazards nearly touching. */
+  volcano: {
+    price: 15000,
+    scale: { terrain: { maxSlopeStart: 1.12, maxSlopeEnd: 1.04, hillLength: 0.92 }, hazards: { gapStart: 0.8, gapEnd: 0.8 }, coins: { value: 3 } },
   },
 } satisfies Record<string, Variant>;
 

@@ -21,7 +21,7 @@ await page.click('.loading button');
 await page.waitForFunction(() => window.ppd.sim);
 check('trying again starts the game', !await page.locator('.loading').isVisible());
 const has = (k) => page.evaluate((key) => window.ppd.textures.exists(key), k);
-for (const [map, old] of [['snow', 'country'], ['moon', 'snow'], ['country', 'moon']]) {
+for (const [map, old] of [['snow', 'country'], ['moon', 'snow'], ['desert', 'moon'], ['volcano', 'desert'], ['country', 'volcano']]) {
   await page.evaluate((m) => { const { data } = window.ppd.save; data.maps[m] ??= 0; data.map = m; window.ppd.restart(false); }, map);
   await page.waitForFunction(() => window.ppd.ready);
   await page.waitForTimeout(400);

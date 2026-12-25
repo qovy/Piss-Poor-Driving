@@ -100,10 +100,12 @@ export class Simulation {
     this.chunks.update(this.focus.x);
   }
 
+  private readonly touches = (x: number, y: number, r: number): boolean => this.car.touches(x, y, r);
+
   private play(): void {
     const p = this.car.position;
     if (p.x > this.distance) { this.distance = p.x; this.progressAt = this.time; }
-    for (const pickup of this.pickups.update(p.x, p.y)) {
+    for (const pickup of this.pickups.update(p.x, this.touches)) {
       if (pickup.kind === 'fuel') this.fuel.refill();
       else this.coins += pickup.value;
       this.events.push({ type: 'pickup', pickup });

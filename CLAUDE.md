@@ -32,8 +32,9 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Only our own rendered pictures: no outside models, photos, textures or sounds
 - Pictures are 100 px per metre; cars are drawn around the chassis middle, props stand on the bottom edge
 - `src/ui/stage.ts` turns the whole game sideways on an upright phone. In `style.css` use `cqw`/`cqh` and `@container`, never `vw`/`vh` or size `@media`, so the UI follows the game's size and not the phone's
+- Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them
 - Never redraw art every frame. Skip hidden pixels in the backdrop
-- Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`Garage.ts`). Upgrades belong to a car, best distances to a map
+- Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`names.ts`). Upgrades belong to a car, best distances to a map
 - A new car or map must pass the `fairness*Cars` tests
 - Do not add multiplayer or accounts yet, but do not make them hard to add
 - Phaser stays on 3.x. Planck stays on 1.4.2 while the project uses Node 22

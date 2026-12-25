@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 def props(): return subprocess.run([sys.executable, '-c', 'import sys; sys.argv = [""]; import props; print(*props.ALL)'], cwd=HERE, capture_output=True, text=True, check=True).stdout.split('\n')[-2].split()
 def jobs():
-    for t in ('country', 'snow', 'moon'):
+    for t in ('country', 'snow', 'moon', 'desert', 'volcano'):
         for i in ('sky', 1, 2, 3, 4): yield f'scenery:{t}_{i}'
         yield f'ground:{t}-ground'; yield f'ground:{t}-bank'; yield f'ground:{t}-gully'
     yield 'scenery:clouds'
@@ -16,7 +16,7 @@ def jobs():
     for n in ('torso', 'head', 'panic', 'helmet', 'limbs'): yield f'driver:{n}'; yield f'driver+:{n}'
     for n in props(): yield f'props:{n}'
     for n in ('planks', 'seesaw', 'rollers', 'crates', 'rocks', 'chips', 'signs'): yield f'hazards:{n}'
-    for n in ('fuel', 'coin', 'pedals', 'garage', 'logo'): yield f'items:{n}'
+    for n in ('fuel', 'coin', 'pedals', 'garage', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres'): yield f'items:{n}'
 def run(job):
     script, name = job.split(':'); env = {**os.environ, **({'BIG': '1'} if script.endswith('+') else {})}; r = subprocess.run([sys.executable, script.strip('+') + '.py', name], cwd=HERE, env=env, capture_output=True, text=True); ok = r.returncode == 0 and 'Traceback' not in r.stderr
     print('ok  ' if ok else 'FAIL', job, '' if ok else r.stderr[-600:], flush=True); return ok

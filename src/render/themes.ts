@@ -26,6 +26,13 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     foreground: ['fg-grass', 'fg-rock', 'fg-grass', 'fg-mushrooms', 'fg-tyre', 'fg-grass'],
     hazards: { plank: 'plank', rail: 'rail', log: 'log', logChip: 'chip', crate: 'crate', crateChip: 'chip', rock: 'rock-road' },
   },
+  desert: {
+    layers: near('desert', [0.24, 0.34, 0.42, 0.54], [0.44, 0.42, 0.46, 0.4]),
+    deep: '#5c361e', dust: 0xd0a06a,
+    props: ['cactus', 'desert-rock', 'prickly', 'cactus-2', 'gas-pump', 'cactus', 'tumbleweed', 'desert-rock', 'cone', 'sign-hot', 'sign-water', 'sign-mirage', 'sign-help', 'sign-duck'],
+    foreground: ['fg-scrub', 'fg-sandrock', 'fg-scrub', 'fg-tyre'],
+    hazards: { plank: 'plank', rail: 'rail', log: 'tumble', logChip: 'chip-twig', crate: 'crate', crateChip: 'chip', rock: 'rock-desert' },
+  },
   snow: {
     layers: [clouds, ...near('snow', [0.16, 0.34, 0.42, 0.53], [0.52, 0.42, 0.46, 0.4])],
     deep: '#7689a5', dust: 0xf2f6fb,
@@ -39,5 +46,12 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     props: ['crater-rock', 'rover', 'moon-rock', 'moon-flag', 'lander', 'crater-rock', 'cone', 'sign-gravity', 'sign-air', 'sign-help-moon', 'sign-duck'],
     foreground: ['fg-moonrock', 'fg-moonrock', 'fg-moontyre', 'fg-moonrock'],
     hazards: { plank: 'plank-steel', rail: 'rail-steel', log: 'canister', logChip: 'chip-moon', crate: 'crate-moon', crateChip: 'chip-moon', rock: 'rock-moon' },
+  },
+  volcano: {
+    layers: near('volcano', [0.14, 0.34, 0.43, 0.55], [0.5, 0.4, 0.46, 0.4]),
+    deep: '#1a0f0e', dust: 0x5a4d49,
+    props: ['basalt', 'burnt-tree', 'lava-rock', 'vent', 'burnt-tree', 'basalt', 'grill', 'cone', 'lava-rock', 'sign-floor', 'sign-smoke', 'sign-exit', 'sign-brakes'],
+    foreground: ['fg-ashrock', 'fg-lavarock', 'fg-ashrock'],
+    hazards: { plank: 'plank-steel', rail: 'rail-steel', log: 'lavaball', logChip: 'chip-lava', crate: 'crate', crateChip: 'chip', rock: 'rock-lava' },
   },
 };

@@ -11,6 +11,19 @@ export const CAR = 'car';
 
 interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean }
 
+/** Corners run anticlockwise, so inside is left of every edge. */
+function nearPolygon(p: Vec2, corners: readonly Vec2[], r: number): boolean {
+  let inside = true;
+  for (let i = 0; i < corners.length; i++) {
+    const a = corners[i]!, b = corners[(i + 1) % corners.length]!;
+    const ex = b.x - a.x, ey = b.y - a.y, px = p.x - a.x, py = p.y - a.y;
+    if (ex * py - ey * px < 0) inside = false;
+    const k = Math.min(1, Math.max(0, (px * ex + py * ey) / (ex * ex + ey * ey)));
+    if ((px - ex * k) ** 2 + (py - ey * k) ** 2 < r * r) return true;
+  }
+  return inside;
+}
+
 export class Car {
   readonly chassis: TrackedBody;
   readonly rear: Wheel;
@@ -73,6 +86,24 @@ export class Car {
     return Vec2.dot(this.velocity, this.chassis.body.getWorldVector(new Vec2(1, 0)));
   }
   get airborne(): boolean { return this.airTime > 0; }
+
+  /** True when a circle overlaps the bodywork, a wheel or the driver. */
+  touches(x: number, y: number, r: number): boolean {
+    const c = this.position;
+    // Nothing on a car is further out than this, and most pickups are.
+    if ((x - c.x) ** 2 + (y - c.y) ** 2 > (4 + r) ** 2) return false;
+    const point = new Vec2(x, y);
+    let hit = false;
+    this.forEachBody(({ body }) => {
+      const p = body.getLocalPoint(point);
+      for (let f = body.getFixtureList(); f && !hit; f = f.getNext()) {
+        const shape = f.getShape();
+        if (shape instanceof Circle) hit = Vec2.distance(p, shape.getCenter()) < r + shape.getRadius();
+        else if (shape instanceof Polygon) hit = nearPolygon(p, shape.m_vertices, r);
+      }
+    });
+    return hit;
+  }
 
   step(dt: number, controls: Controls, enginePower: number): void {
     for (const w of this.wheels) w.grounded = touchesGround(w.tracked.body);

@@ -14,7 +14,7 @@ import { TerrainGenerator } from '../terrain/TerrainGenerator';
 export type RunState = 'driving' | 'crashed' | 'stopped';
 
 /** Things the drawing and UI code may want to react to. */
-export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'end'; state: RunState };
+export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'roof' } | { type: 'end'; state: RunState };
 
 const NO_INPUT: Controls = { gas: false, brake: false };
 const PARKED: Controls = { gas: false, brake: true };
@@ -60,7 +60,7 @@ export class Simulation {
     this.world.on('begin-contact', (c) => {
       const a = c.getFixtureA().getBody().getUserData();
       const b = c.getFixtureB().getBody().getUserData();
-      if ((a === HEAD && b === GROUND) || (b === HEAD && a === GROUND)) this.headHit = true;
+      if ((a === HEAD && b === GROUND) || (b === HEAD && a === GROUND)) this.headHit ||= this.car.roof === 'none';
     });
   }
 
@@ -84,12 +84,15 @@ export class Simulation {
   step(controls: Controls): void {
     const { velocityIterations, positionIterations } = this.tuning.world;
     this.car.forEachBody((b) => b.remember());
+    this.car.lostRoof?.remember();
     this.hazards.step(this.dt, this.car);
     const driving = this.state === 'driving';
     if (driving) this.fuel.drain(this.dt, controls.gas, controls.brake);
     // An empty car rocking in a valley parks itself instead of rocking forever.
     const parked = this.fuel.empty && this.time - this.progressAt > this.tuning.fuel.giveUpTime && !this.car.airborne;
+    const roofed = this.car.roof !== 'none';
     this.car.step(this.dt, !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0);
+    if (roofed && this.car.roof === 'none') this.events.push({ type: 'roof' });
     this.world.step(this.dt, velocityIterations, positionIterations);
     this.time += this.dt;
     if (driving && !this.headHit) this.play();
@@ -111,6 +114,7 @@ export class Simulation {
       else this.coins += pickup.value;
       this.events.push({ type: 'pickup', pickup });
     }
+    if (this.car.onRoof) this.stunts.spoil(); // Rolling about on the roof is not a stunt.
     for (const stunt of this.stunts.step(this.dt, this.car.airborne, this.car.chassis.body.getAngularVelocity())) {
       this.coins += stunt.coins;
       this.events.push({ type: 'stunt', stunt });

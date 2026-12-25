@@ -29,6 +29,7 @@ export class Driver {
     torso.createFixture({
       shape: new Box(0.17, half), density: cfg.torsoMass / (0.34 * cfg.torsoLength),
       friction: 0.6, restitution: 0.2, filterGroupIndex: group,
+      filterMaskBits: 0, // Hits nothing while seated: in a low car it would drag on the road.
     });
     const neckY = seat.y + cfg.torsoLength;
     const head = world.createBody({
@@ -61,6 +62,7 @@ export class Driver {
     const r = this.t.ragdoll;
     this.world.destroyJoint(this.hip);
     this.neck.setLimits(-1.2, 1.2);
+    this.torso.body.getFixtureList()!.setFilterData({ groupIndex: this.group, categoryBits: 1, maskBits: 0xffff });
 
     const half = this.cfg.torsoLength / 2;
     for (const near of [false, true]) {

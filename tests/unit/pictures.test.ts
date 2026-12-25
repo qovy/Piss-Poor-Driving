@@ -28,6 +28,12 @@ test('every car and map has all of its pictures', () => {
   for (const car of CAR_IDS) for (const map of MAP_IDS) for (const name of [...picturesFor(car, map, defaultLook()), `card-${car}`, `card-${map}`, `big-${car}-back`, `big-${car}-front`, `${car}-gas`, `${car}-brake`]) expect(() => picture(name)).not.toThrow();
 });
 
+test('a car with a roof has it as separate pictures, small and large', () => {
+  for (const n of ['evader-roof', 'evader-roof-back', 'big-evader-roof', 'big-evader-roof-back']) expect(() => picture(n)).not.toThrow();
+  expect(picturesFor('evader', 'country', defaultLook())).toContain('evader-roof');
+  expect(picturesFor('banger', 'country', defaultLook()).join()).not.toContain('roof');
+});
+
 test('every driver and hat has its pictures, small and large, each with a mask of the same size', () => {
   for (const body of BODIES) for (const part of ['torso', 'head', 'head-panic', 'upperArm', 'foreArm'] as const) {
     const name = partPicture(part, { ...defaultLook(), body });

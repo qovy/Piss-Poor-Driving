@@ -34,7 +34,7 @@ def bathtub(): pair('bathtub', lambda: Mat('enamel', '#efece4', .12, 0, Coat_Wei
 def icecream(): pair('icecream', lambda: plain('wafer', '#c98b45', .7, 0, .25), lambda: Mat('pink', '#d9738f', .3, 0, Coat_Weight=.8).m, lambda: Mat('pink', '#d9738f', .3, 0, Coat_Weight=.8).m, 'waffle')
 def roadster(): pair('roadster', lambda: plain('alloy', '#c3c7cb', .3, 1, .15), chrome, None, 'studs', race=True)
 def shark(): pair('shark', lambda: plain('carbon', '#26272b', .3, .4), lambda: gloss('yellow', '#e3a900', .1), lambda: gloss('yellow', '#e3a900', .1), 'holes', race=True)
-def evader(): pair('evader', lambda: plain('gold', '#d9992b', .24, 1, .15), lambda: gloss('violet', '#4a1486', .35), None, 'holes', race=True)
+def evader(): pair('evader', lambda: plain('silver', '#b9bec4', .24, 1, .15), lambda: gloss('red', '#a5121a', .35), None, 'holes', race=True)
 
 if __name__ == '__main__':
     for n in sys.argv[1:] or ['banger', 'trolley', 'bathtub', 'icecream', 'roadster', 'shark', 'evader']: globals()[n]()

@@ -1,4 +1,4 @@
-// The driver's wardrobe, secret codes, every car with its own pedals, and holding a finger down without selecting text.
+// The driver's wardrobe, the roof that falls off, every car with its own pedals, and holding a finger down without selecting text.
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
@@ -67,34 +67,6 @@ async function phone() {
   await context.close();
 }
 
-/** Real codes stay out of the project, so the paying one here is a stand-in. */
-async function codes(name, viewport, touch) {
-  const context = await browser.newContext({ viewport, isMobile: touch, hasTouch: touch, deviceScaleFactor: 2, serviceWorkers: 'block' });
-  const page = await context.newPage(), errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(url);
-  await page.waitForFunction(() => window.ppd?.ready);
-  const says = (text) => page.waitForFunction((t) => document.querySelector('.codes p').textContent.includes(t), text);
-  await page.click('.redeem');
-  check(`${name}: codes page fits`, await page.evaluate(() => { const c = document.querySelector('.codes'); return c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth && [...document.querySelectorAll('.keys button')].every((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height) >= 28 && r.right <= innerWidth && r.bottom <= innerHeight; }); }));
-  for (const k of 'NOPE') await page.click(`.keys button:text-is("${k}")`);
-  await page.click('.entry .buy');
-  await says('not a code');
-  await page.screenshot({ path: `${SHOTS}codes-${name}.png` });
-  check(`${name}: a wrong code pays nothing`, await page.evaluate(() => window.ppd.save.data.coins === 0));
-  await page.click('.keys button:text-is("Clear")');
-  await page.evaluate(() => { const { garage, save } = window.ppd; garage.hooks.redeem = async (c) => { if (c !== 'PRETEND7') return 'wrong'; save.data.coins += 5000; return 5000; }; });
-  await page.keyboard.type('pretend78');
-  await page.keyboard.press('Backspace');
-  check(`${name}: a keyboard types codes and does not start the game`, await page.locator('.codes output').innerText() === 'PRETEND7' && await page.locator('.garage').isVisible());
-  await page.keyboard.press('Enter');
-  await says('5,000 coins');
-  check(`${name}: a good code pays at once`, await page.locator('.purse').innerText() === '5,000' && await page.locator('.garage').isVisible());
-  await page.click('[data-tab=upgrades]');
-  check(`${name}: codes page has no errors`, !await page.locator('.codes').isVisible() && errors.length === 0, errors.join(' | '));
-  await context.close();
-}
-
 async function other(name, viewport, touch) {
   const context = await browser.newContext({ viewport, isMobile: touch, hasTouch: touch, serviceWorkers: 'block' });
   const page = await context.newPage();
@@ -108,7 +80,40 @@ async function other(name, viewport, touch) {
   check(`${name}: wardrobe is inside the screen`, await page.evaluate(() => [...document.querySelectorAll('.looks button, .tabs button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; })));
   await context.close();
 }
-await Promise.all([codes('phone', { width: 844, height: 390 }, true), codes('small', { width: 667, height: 375 }, true), codes('upright', { width: 390, height: 844 }, true), codes('desktop', { width: 1440, height: 900 }, false), codes('narrow', { width: 700, height: 900 }, false)]);
-await Promise.all([phone(), other('desktop', { width: 1440, height: 900 }, false), other('upright', { width: 390, height: 844 }, true), other('narrow', { width: 700, height: 900 }, false)]);
+/** Lands the Tax Evader on its roof, then puts it back on its wheels. */
+async function roof() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(url);
+  await page.waitForFunction(() => window.ppd?.ready);
+  await page.evaluate(() => { const s = window.ppd; s.save.data.cars.evader = { engine: 0, suspension: 0, tyres: 0, tank: 0 }; s.save.data.car = 'evader'; s.garage.open(); });
+  await page.waitForFunction(() => document.querySelector('.ride').dataset.shown.startsWith('evader '));
+  await page.click('[data-tab=driver]');
+  await page.waitForFunction(() => document.querySelector('.ride').dataset.shown.endsWith(' close'));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}roof-wardrobe.png` });
+  await page.click('.garage footer .primary');
+  await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}roof-on.png` });
+  const turn = () => page.evaluate(() => { const { car } = window.ppd.sim, c = { ...car.position }; car.forEachBody(({ body }) => { const p = body.getPosition(); body.setTransform({ x: 2 * c.x - p.x, y: 2 * c.y - p.y + 1 }, body.getAngle() + Math.PI); }); });
+  await turn();
+  await page.waitForFunction(() => window.ppd.sim.car.roof === 'bent');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SHOTS}roof-under.png` });
+  check('landing on the roof is not the end', await page.evaluate(() => window.ppd.sim.state === 'driving' && !window.ppd.sim.car.lostRoof));
+  await turn();
+  await page.waitForFunction(() => window.ppd.sim.car.lostRoof);
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${SHOTS}roof-off.png` });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${SHOTS}roof-gone.png` });
+  check('back on its wheels, only the roof is lost', await page.evaluate(() => window.ppd.sim.state === 'driving' && window.ppd.sim.car.roof === 'none'));
+  await page.keyboard.press('KeyR');
+  await page.waitForFunction(() => window.ppd.sim.car.roof === 'on');
+  check('a new run has a new roof, and no page errors', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+await Promise.all([phone(), roof(), other('desktop', { width: 1440, height: 900 }, false), other('upright', { width: 390, height: 844 }, true), other('narrow', { width: 700, height: 900 }, false)]);
 await browser.close(); await server.close();
 process.exit(bad ? 1 : 0);

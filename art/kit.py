@@ -194,13 +194,14 @@ class Mat:
 def paint(name, colour, rust=0.45, mud=0.5, floor=-0.35, metal=0.0):
     """Old car paint: clear coat, sun fade, rust creeping up and road dirt."""
     m = Mat(name, colour, 0.35, metal, Coat_Weight=0.8, Coat_Roughness=0.06)
+    up = m.node('MapRange', Value=m.node('SeparateXYZ', 2, Vector=m.node('NewGeometry', 'Normal')), From_Min=.4, From_Max=.95, To_Min=1.0, To_Max=.15)  # Less glare on top.
     base = m.mix(m.ramp(m.noise(3.0, 3), (0.35, 0.0), (0.75, 0.5)), colour, '#d8d8cc'); base = m.mix(0.35, colour, base)
     low = m.node('MapRange', Value=m.axis(2), From_Min=floor, From_Max=floor + 0.75, To_Min=1.0, To_Max=0.0)
     r = m.ramp(m.math('ADD', m.noise(6.5, 9, 0.72), m.math('MULTIPLY', low, 0.17)), (0.79 - rust * 0.25, 0.0), (0.815 - rust * 0.25, 1.0))
     rusty = m.mix(m.noise(40, 6), '#3a1a0e', '#a2511f')
     d = m.math('MULTIPLY', m.ramp(m.math('ADD', m.noise(11, 8, 0.7), m.math('MULTIPLY', low, 0.42)), (0.62, 0.0), (0.92, 1.0)), mud)
     m.set(Base_Color=m.mix(d, m.mix(r, base, rusty), '#6d5842'), Roughness=m.math('MAXIMUM', m.math('MULTIPLY', r, 0.9), m.math('MULTIPLY_ADD', d, 0.7, 0.32)),
-          Coat_Weight=m.math('SUBTRACT', 0.8, m.math('MAXIMUM', r, d)))
+          Coat_Weight=m.math('MULTIPLY', m.math('SUBTRACT', 0.8, m.math('MAXIMUM', r, d)), up), Specular_IOR_Level=m.math('MULTIPLY', up, .5))
     return m.bump(m.math('ADD', m.math('MULTIPLY', r, m.noise(70, 4)), m.math('MULTIPLY', m.noise(1.8, 2), 1.2)), 0.35, 0.012).m
 def plain(name, colour, rough=0.5, metal=0.0, wear=0.25, scale=14, **more):
     """A material with uneven colour and shine, as nothing real is uniform."""

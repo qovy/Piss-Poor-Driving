@@ -31,6 +31,8 @@ export const DEFAULT_TUNING = {
   chassis: {
     /** Collision outline, metres from the chassis middle. Convex, 8 points at most. */
     outline: [[-1.4, -0.2], [-1.2, -0.34], [1.25, -0.34], [1.5, -0.15], [1.42, 0.12], [0.75, 0.24], [-1.35, 0.26]],
+    /** The same without the roof, for cars that have one to lose. Empty = nothing to lose. */
+    open: [] as number[][],
     mass: 105,
     /** Centre of mass, relative to the chassis middle. Lower = more stable. */
     comX: 0.04,
@@ -104,6 +106,20 @@ export const DEFAULT_TUNING = {
     slowTime: 0.6,
     /** Seconds to enjoy the crash before the game over card. */
     showTime: 1.7,
+  },
+  /** A closed roof takes the landing instead of the driver's head, once. */
+  roof: {
+    /** Upright-ness (1 = on its wheels, -1 = on its roof) below which touching the ground bends the roof. */
+    bendsBelow: 0.2,
+    /** Back above this, with a wheel down, the bent roof drops off. */
+    dropsAbove: 0.6,
+    /** How much harder the pedals tilt the car while it lies there, so it can rock itself over. */
+    rockBoost: 2.4,
+    mass: 9,
+    /** How it leaves: speed up and backwards, and spin. */
+    popUp: 3.4,
+    popBack: 2.2,
+    popSpin: 3.5,
   },
   stranded: {
     /** Lying on its back or side, wheels off the road and slower than this, a car is not getting up again. */
@@ -321,10 +337,10 @@ export const CARS = {
   /** Quick and tidy, and the first car that punishes a heavy foot. */
   roadster: {
     price: 6500,
-    outline: [[-1.5, -0.2], [-1.3, -0.32], [1.4, -0.32], [1.64, -0.16], [1.3, 0.12], [0.5, 0.24], [-1.3, 0.26], [-1.58, 0.08]],
+    outline: [[-1.5, -0.2], [-1.3, -0.27], [1.4, -0.27], [1.64, -0.13], [1.3, 0.12], [0.5, 0.24], [-1.3, 0.26], [-1.58, 0.08]],
     set: {
       chassis: { mass: 112, inertia: 92, comX: 0.06, comY: -0.24 },
-      wheels: { radius: 0.42, mass: 10, rearX: -1, frontX: 1.04, y: -0.5 },
+      wheels: { radius: 0.42, mass: 10, rearX: -1, frontX: 1.04, y: -0.44 },
       driver: { seatX: -0.3, seatY: 0.04 },
     },
     scale: { engine: { torque: 1.24, reverseTorque: 1.15, brakeTorque: 1.3, topSpeed: 1.2, coastTorque: 1.1 }, tyres: { grip: 1.12 }, air: { tiltTorque: 1.12 }, fuel: { capacity: 1.05, gasDrain: 1.1 } },
@@ -343,26 +359,27 @@ export const CARS = {
   /** Low, sharp and very fast. Great brakes, and it needs them. */
   shark: {
     price: 14000,
-    outline: [[-1.55, -0.18], [-1.35, -0.3], [1.32, -0.3], [1.66, -0.12], [1.56, -0.02], [0.55, 0.24], [-1.5, 0.34], [-1.62, 0.2]],
+    outline: [[-1.55, -0.18], [-1.35, -0.25], [1.32, -0.25], [1.66, -0.1], [1.56, -0.02], [0.55, 0.24], [-1.5, 0.34], [-1.62, 0.2]],
     set: {
       chassis: { mass: 124, inertia: 108, comX: 0.06, comY: -0.28 },
-      wheels: { radius: 0.42, mass: 11, rearX: -1.02, frontX: 1.06, y: -0.5 },
+      wheels: { radius: 0.42, mass: 11, rearX: -1.02, frontX: 1.06, y: -0.44 },
       driver: { seatX: -0.22, seatY: 0 },
     },
     scale: { engine: { torque: 1.5, reverseTorque: 1.3, brakeTorque: 1.6, topSpeed: 1.36, coastTorque: 1.2 }, tyres: { grip: 1.24 }, air: { tiltTorque: 1.35 }, fuel: { capacity: 1.12, gasDrain: 1.15 } },
   },
-  /** The fastest thing here, mostly upwards. */
+  /** A rally saloon. The fastest thing here, and the only one with a roof to land on, once. */
   evader: {
     price: 25000,
-    outline: [[-1.6, -0.16], [-1.4, -0.3], [1.32, -0.3], [1.66, -0.1], [1.45, 0.06], [0.6, 0.22], [-1.2, 0.34], [-1.66, 0.2]],
+    outline: [[-1.71, 0.02], [-1.5, -0.08], [1.5, -0.08], [1.78, 0.05], [1.68, 0.145], [0.41, 0.67], [-0.51, 0.67], [-1.71, 0.26]],
+    open: [[-1.71, 0.02], [-1.5, -0.08], [1.5, -0.08], [1.78, 0.05], [1.68, 0.145], [0.95, 0.24], [-1.28, 0.28], [-1.71, 0.22]],
     set: {
-      chassis: { mass: 130, inertia: 114, comX: 0.08, comY: -0.3 },
-      wheels: { radius: 0.43, mass: 11, rearX: -1.04, frontX: 1.08, y: -0.5 },
-      driver: { seatX: -0.18, seatY: 0 },
+      chassis: { mass: 130, inertia: 130, comX: 0.06, comY: -0.24 },
+      wheels: { radius: 0.36, mass: 11, rearX: -1.17, frontX: 1.197, y: -0.36 },
+      driver: { seatX: 0.24, seatY: -0.36, neckLength: 0.24, headRadius: 0.21, neckLimit: 0.2, leanLimit: 0.15 },
     },
-    scale: { engine: { torque: 1.72, reverseTorque: 1.4, brakeTorque: 1.55, topSpeed: 1.5, coastTorque: 1.2 }, tyres: { grip: 1.36 }, air: { tiltTorque: 1.5 }, fuel: { capacity: 1.25, gasDrain: 1.2 } },
+    scale: { engine: { torque: 1.8, reverseTorque: 1.35, brakeTorque: 1.5, topSpeed: 1.5, coastTorque: 1.2 }, tyres: { grip: 1.36 }, air: { tiltTorque: 1.75 }, fuel: { capacity: 1.25, gasDrain: 1.2 } },
   },
-} satisfies Record<string, Variant & { outline?: number[][] }>;
+} satisfies Record<string, Variant & { outline?: number[][]; open?: number[][] }>;
 
 export const MAPS = {
   country: { price: 0 },

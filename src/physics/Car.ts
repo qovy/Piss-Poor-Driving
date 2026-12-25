@@ -8,6 +8,9 @@ export interface Controls { gas: boolean; brake: boolean }
 
 const CAR_GROUP = -1;
 export const CAR = 'car';
+/** A roof on the road. It hurts nobody. */
+const ROOF = 'roof';
+const polygon = (points: readonly number[][]) => new Polygon(points.map(([a, b]) => new Vec2(a!, b!)));
 
 interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean }
 
@@ -31,12 +34,18 @@ export class Car {
   readonly driver: Driver;
   /** Seconds since both wheels last touched nothing; 0 while on the ground. */
   airTime = 0;
+  /** Whether a roof covers the driver's head, and whether it has been landed on. */
+  roof: 'none' | 'on' | 'bent' = 'none';
+  /** The roof, once it has left. Its middle is where the chassis middle was. */
+  lostRoof: TrackedBody | null = null;
+  /** Lying on the roof right now. */
+  onRoof = false;
   private throttle = 0;
 
-  constructor(world: World, private readonly t: Tuning, x: number, y: number) {
+  constructor(private readonly world: World, private readonly t: Tuning, x: number, y: number) {
     const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: true, userData: CAR });
     body.createFixture({
-      shape: new Polygon(t.chassis.outline.map(([a, b]) => new Vec2(a!, b!))),
+      shape: polygon(t.chassis.outline),
       density: 1, filterGroupIndex: CAR_GROUP,
     });
     this.chassis = new TrackedBody(body);
@@ -44,6 +53,7 @@ export class Car {
     this.front = this.makeWheel(world, t.wheels.frontX);
     this.applyTuning();
     this.driver = new Driver(world, body, t, CAR_GROUP);
+    if (t.chassis.open.length) this.roof = 'on';
   }
 
   private makeWheel(world: World, x: number): Wheel {
@@ -112,6 +122,37 @@ export class Car {
     this.tilt(controls, enginePower);
     this.stiffenAtLimit();
     this.driver.step();
+    if (this.roof !== 'none') this.checkRoof();
+  }
+
+  /** Landing on the roof only bends it. Back on the wheels, it falls off. */
+  private checkRoof(): void {
+    const r = this.t.roof, upright = Math.cos(this.angle);
+    this.onRoof = upright < r.bendsBelow && touchesGround(this.chassis.body);
+    if (this.onRoof) this.roof = 'bent';
+    else if (this.roof === 'bent' && upright > r.dropsAbove && (this.rear.grounded || this.front.grounded)) this.dropRoof();
+  }
+
+  private dropRoof(): void {
+    const { chassis: c, roof: r } = this.t, old = this.chassis.body;
+    this.roof = 'none';
+    old.destroyFixture(old.getFixtureList()!);
+    old.createFixture({ shape: polygon(c.open), density: 1, filterGroupIndex: CAR_GROUP });
+    this.applyTuning(); // A new shape resets the mass.
+    const body = this.world.createBody({ type: 'dynamic', position: old.getPosition(), angle: old.getAngle(), userData: ROOF });
+    // What the two outlines do not share: the cabin.
+    const top = c.outline.filter(([, y]) => y! > 0.4), low = 0.25, high = Math.max(...top.map(([, y]) => y!));
+    const left = Math.min(...top.map(([x]) => x!)), right = Math.max(...top.map(([x]) => x!));
+    const cabin = polygon([[left - 0.6, low], [right + 0.55, low], [right, high], [left, high]]);
+    body.createFixture({ shape: cabin, density: 1, friction: 0.5, restitution: 0.3, filterGroupIndex: CAR_GROUP });
+    const m = { mass: 0, center: new Vec2(), I: 0 };
+    body.getMassData(m);
+    const k = r.mass / m.mass;
+    body.setMassData({ mass: r.mass, center: m.center, I: m.I * k });
+    const v = old.getLinearVelocity(), up = old.getWorldVector(new Vec2(-r.popBack, r.popUp));
+    body.setLinearVelocity(new Vec2(v.x + up.x, v.y + up.y));
+    body.setAngularVelocity(r.popSpin);
+    this.lostRoof = new TrackedBody(body);
   }
 
   private drive(dt: number, { gas, brake }: Controls, power: number): void {
@@ -158,7 +199,7 @@ export class Car {
     // Fade out near the spin limit; full strength when countering a spin.
     const room = Math.min(1, Math.max(0, 1 - (dir * body.getAngularVelocity()) / a.maxSpin) * 2);
     const against = this.airborne ? Math.min(1, Math.max(0, (-dir * body.getAngularVelocity()) / a.maxSpin)) : 0;
-    const boost = 1 + (a.counterSpinBoost - 1) * against;
+    const boost = (1 + (a.counterSpinBoost - 1) * against) * (this.onRoof ? this.t.roof.rockBoost : 1);
     body.applyTorque(dir * a.tiltTorque * blend * room * boost, true);
   }
 

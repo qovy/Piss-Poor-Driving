@@ -28,6 +28,9 @@ export class Stunts {
     return earned;
   }
 
+  /** That was not a landing. */
+  spoil(): void { this.spin = this.air = this.landed = 0; }
+
   private score(): Stunt[] {
     const c = this.cfg;
     const out: Stunt[] = [];

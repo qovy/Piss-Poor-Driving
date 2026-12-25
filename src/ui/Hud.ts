@@ -110,7 +110,7 @@ export class Hud {
 
   /** A coin or can was touched. */
   picked(kind: 'fuel' | 'coin'): void { pop(kind === 'coin' ? this.coins : this.fuel, kind === 'coin' ? 1.14 : 1.1); }
-  bonus(s: Stunt): void { el('b', '', `+${s.coins}`, this.say(s.name)); }
+  bonus(s: Stunt): void { const said = this.say(s.name); if (s.coins) el('b', '', `+${s.coins}`, said); }
 
   private say(words: string, kind = ''): HTMLElement {
     const node = el('div', `bonus ${kind}`, words, this.bonuses);

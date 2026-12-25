@@ -19,15 +19,13 @@ export interface SaveData {
   maps: Partial<Record<MapId, number>>;
   /** How the driver looks. Saves from before this existed get the default. */
   look: Look;
-  /** Fingerprints of the secret codes already used. */
-  codes: string[];
 }
 
 export const SAVE_KEY = 'piss-poor-driving.save';
 const LIMIT = 1e9;
 
 export function emptySave(): SaveData {
-  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 }, look: defaultLook(), codes: [] };
+  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 }, look: defaultLook() };
 }
 
 const whole = (v: unknown, max: number): number =>
@@ -54,7 +52,6 @@ export function readSave(text: string | null, maxLevel: number): SaveData {
   save.car = CAR_IDS.find((id) => id === r.car && save.cars[id]) ?? save.car;
   save.map = MAP_IDS.find((id) => id === r.map && save.maps[id] !== undefined) ?? save.map;
   save.look = readLook(record(r.look));
-  if (Array.isArray(r.codes)) save.codes = [...new Set(r.codes.filter((c): c is string => typeof c === 'string' && /^[0-9a-f]{24}$/.test(c)))].slice(0, 200);
   return save;
 }
 

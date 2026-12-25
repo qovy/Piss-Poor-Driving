@@ -50,8 +50,9 @@ export function chooseMap(save: SaveData, id: MapId): boolean {
 /** Writes base tuning plus car, map and upgrades into `out`, which running cars read live. */
 export function applyLoadout(base: Tuning, levels: UpgradeLevels, out: Tuning, car: CarId = 'banger', map: MapId = 'country'): Tuning {
   for (const k of Object.keys(base) as Array<keyof Tuning>) Object.assign(out[k], base[k]);
-  const spec: Variant & { outline?: number[][] } = CARS[car];
+  const spec: Variant & { outline?: number[][]; open?: number[][] } = CARS[car];
   if (spec.outline) out.chassis.outline = spec.outline;
+  if (spec.open) out.chassis.open = spec.open;
   apply(spec.set, out, (_, v) => v);
   for (const v of [spec, MAPS[map] as Variant]) apply(v.scale, out, (now, by) => now * by);
 

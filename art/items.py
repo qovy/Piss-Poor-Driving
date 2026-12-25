@@ -66,22 +66,26 @@ def part_tyres():
     k = shoot; globals()['_'] = k; wheel('part-tyres', .43, .13, steel_rim('#c8ccd0', 8, '#d9d9d4'), 1.02)
 SPOTS = {  # wheel x and y, wheel radius, seat x and y: the same numbers as src/config/tuning.ts
     'banger': (-.98, 1.02, -.52, -.2, .12, True), 'trolley': (-.74, .76, -.5, -.2, .1, False), 'bathtub': (-1.08, 1.1, -.62, -.25, .04, False), 'icecream': (-1.02, 1.04, -.5, -.05, .7, True),
-    'roadster': (-1, 1.04, -.5, -.3, .04, True), 'shark': (-1.02, 1.06, -.5, -.22, 0, True), 'evader': (-1.04, 1.08, -.5, -.18, 0, True)}
+    'roadster': (-1, 1.04, -.44, -.3, .04, True), 'shark': (-1.02, 1.06, -.44, -.22, 0, True), 'evader': (-1.17, 1.197, -.36, .24, -.42, True)}
 TINT = {'skin': (.80, .68, .60), 'hair': (.33, .20, .13), 'cloth': (.70, .13, .11)}  # Roughly the default driver of src/config/looks.ts.
 def dressed(name, folder=OUT):
     """A driver part in its default colours. The game does the same for the player's own."""
     a = np.array(load(name, folder)).astype(float); m = np.array(load(name + '-mask', folder))[..., :3] / 255
     for i, k in enumerate(('skin', 'hair', 'cloth')): a[..., :3] *= 1 + m[..., i:i + 1] * (np.array(TINT[k]) - 1)
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
-def assembled(car, size=6.0, driver=True, scale=100, folder=OUT, girl='', hat='helmet', half=None):
+def assembled(car, size=6.0, driver=True, scale=100, folder=OUT, girl='', hat='helmet', half=None, roof=True):
     """The whole car, chassis in the middle, with or without its driver. half picks what is behind or in front of the driver."""
     r, f, wy, sx, sy, under = SPOTS[car]; b = Image.new('RGBA', (int(size * scale),) * 2)
     def put(n, x, y, i=None): i = i or load(n, folder); b.alpha_composite(i, (round((size / 2 + x) * scale - i.width / 2), round((size / 2 - y) * scale - i.height / 2)))
-    if half != 'front': put(car + '-back', 0, 0)
+    roof = roof and car == 'evader'  # The only one that closes.
+    if half != 'front':
+        put(car + '-back', 0, 0)
+        if roof: put(car + '-roof-back', 0, 0)
     if driver: put('', sx, sy + .26, dressed(girl + 'torso')); put('', sx, sy + .82, dressed(girl + 'head')); put(hat, sx, sy + .82)
     if half == 'back': return b
     wheels = [(car + '-rear', r, wy), (car + '-front', f, wy)]
     if under: [put(*w) for w in wheels]
+    if roof: put(car + '-roof', 0, 0)
     put(car + '-body', 0, 0)
     if not under: [put(*w) for w in wheels]
     return b
@@ -93,11 +97,15 @@ def postcards():
 def bigs():
     """Each car, large, for the garage, in two layers so the game can seat the player's driver in between.
     3.9 x 3.2 metres, chassis in the middle, wheels on the bottom edge. Uses the parts made with BIG=1."""
-    k = 230; radius = {'banger': .43, 'trolley': .3, 'bathtub': .66, 'icecream': .42, 'roadster': .42, 'shark': .42, 'evader': .43}
+    k = 230; radius = {'banger': .43, 'trolley': .3, 'bathtub': .66, 'icecream': .42, 'roadster': .42, 'shark': .42, 'evader': .36}
     for c in SPOTS:
+        size = 1.08 if c == 'evader' else 1  # Longer than the rest: `big` in src/render/cars.ts.
         for half in ('back', 'front'):
-            a = assembled(c, scale=k, folder=BIG_OUT, driver=False, half=half); low = round((3 - SPOTS[c][2] + radius[c]) * k) + 2; l = round((3 - 1.95) * k)
-            a.crop((l, low - round(3.2 * k), l + round(3.9 * k), low)).save(os.path.join(OUT, f'big-{c}-{half}.webp'), quality=78, method=6)
+            a = assembled(c, scale=k, folder=BIG_OUT, driver=False, half=half, roof=False); low = round((3 - SPOTS[c][2] + radius[c]) * k) + 2; l = round((3 - 1.95 * size) * k)
+            a.crop((l, low - round(3.2 * size * k), l + round(3.9 * size * k), low)).save(os.path.join(OUT, f'big-{c}-{half}.webp'), quality=68, method=6)
+            if c == 'evader':  # Its roof is separate, so the wardrobe can take it off.
+                n = 'evader-roof' + ('-back' if half == 'back' else ''); i = load(n, BIG_OUT); a = Image.new('RGBA', a.size); a.alpha_composite(i, ((a.width - i.width) // 2, (a.height - i.height) // 2))
+                a.crop((l, low - round(3.2 * size * k), l + round(3.9 * size * k), low)).save(os.path.join(OUT, f'big-{n}.webp'), quality=68, method=6)
     for n in sorted(os.listdir(BIG_OUT)):  # The driver, closer still.
         if n[:-5].split('-')[0] in ('torso', 'head', 'girl', 'hat', 'helmet', 'upperArm', 'foreArm') and 'panic' not in n: Image.open(os.path.join(BIG_OUT, n)).save(os.path.join(OUT, 'big-' + n), quality=80, method=6)
 def scene(t, W, H, ground=.76, zoom=.6, shift=300):

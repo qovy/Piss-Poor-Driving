@@ -24,6 +24,8 @@ export class CarView {
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly look: CarLook;
   private ragdoll = false;
+  /** Both halves of the roof while it is still on the car. */
+  private roof: Array<{ body: TrackedBody; art: Phaser.GameObjects.Image }> = [];
 
   constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly wears: Look, private readonly groundAt: (x: number) => number) {
     const look = this.look = CAR_LOOKS[id];
@@ -42,6 +44,11 @@ export class CarView {
     this.part(car.rear.tracked, `${id}-rear`, wheelDepth).setScale(wheelScale / ART_SCALE);
     this.part(car.front.tracked, `${id}-front`, wheelDepth).setScale(wheelScale / ART_SCALE);
     this.part(car.chassis, `${id}-body`, 11);
+    if (look.roof) {
+      const from = this.parts.length;
+      this.part(car.chassis, `${id}-roof-back`, 8.2); this.part(car.chassis, `${id}-roof`, 10.95);
+      this.roof = this.parts.slice(from);
+    }
   }
 
   private image(key: string, depth: number): Phaser.GameObjects.Image {
@@ -61,6 +68,10 @@ export class CarView {
   update(alpha: number): void {
     const { car, pose } = this;
     if (car.driver.limp && !this.ragdoll) this.letGo();
+    if (car.lostRoof && this.roof.length) {
+      this.roof.forEach((p, i) => { p.body = car.lostRoof!; p.art.setDepth(11.4 + i * 0.1); });
+      this.roof = [];
+    }
     for (const { body, art } of this.parts) {
       const p = body.pose(alpha, pose);
       art.setPosition(px(p.x), px(-p.y)).setRotation(-p.angle);

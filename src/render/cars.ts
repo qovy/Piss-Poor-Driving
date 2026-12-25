@@ -8,6 +8,10 @@ export interface CarLook {
   shadow: number;
   /** Wheels bolted to the outside, so they cover the body. */
   outerWheels?: boolean;
+  /** Has a roof that can come off, drawn as `<car>-roof-back` behind the driver and `<car>-roof` in front. */
+  roof?: boolean;
+  /** Its garage picture covers this much more than the others. */
+  big?: number;
 }
 
 export const CAR_LOOKS: Readonly<Record<CarId, CarLook>> = {
@@ -17,5 +21,5 @@ export const CAR_LOOKS: Readonly<Record<CarId, CarLook>> = {
   icecream: { wheelRadius: 0.42, hands: { x: 0.31, y: 1.05 }, shadow: 1.05 },
   roadster: { wheelRadius: 0.42, hands: { x: 0.07, y: 0.42 }, shadow: 1.05 },
   shark: { wheelRadius: 0.42, hands: { x: 0.15, y: 0.38 }, shadow: 1.1 },
-  evader: { wheelRadius: 0.43, hands: { x: 0.19, y: 0.38 }, shadow: 1.1 },
+  evader: { wheelRadius: 0.36, hands: { x: 0.56, y: 0.2 }, shadow: 1.15, roof: true, big: 1.08 },
 };

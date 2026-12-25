@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { PPM } from '../render/units';
 import { TUNING, cloneTuning } from '../config/tuning';
 import { applyLoadout, buyUpgrade, chooseCar, chooseMap, currentUpgrades } from '../game/Upgrades';
-import { redeem } from '../game/codes';
 import { Simulation } from '../game/Simulation';
 import { InputControls } from '../input/Controls';
 import { CarView } from '../render/CarView';
@@ -89,7 +88,6 @@ export class DriveScene extends Phaser.Scene {
       chooseCar: (id) => keep(chooseCar(data, id)),
       chooseMap: (id) => keep(chooseMap(data, id)),
       changeLook: () => this.save.write(),
-      redeem: async (code) => { const won = await redeem(data, code); if (typeof won === 'number') this.save.write(); return won; },
       drive: () => this.restart(false),
       picture: pictureUrl,
     });
@@ -243,6 +241,7 @@ export class DriveScene extends Phaser.Scene {
     for (const e of this.sim.takeEvents()) {
       if (e.type === 'pickup') { this.save.addCoins(e.pickup.value); this.hud.picked(e.pickup.kind); }
       if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); }
+      if (e.type === 'roof') this.hud.bonus({ name: 'Convertible!', coins: 0 });
       if (e.type === 'end') { this.save.recordDistance(this.sim.distance); this.save.write(); }
     }
   }

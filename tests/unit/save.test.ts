@@ -59,12 +59,6 @@ describe('save data', () => {
     expect(readSave('{"look":7}', 8).look).toEqual(emptySave().look);
   });
 
-  it('remembers used codes and drops anything that is not one', () => {
-    const id = 'a1'.repeat(12);
-    expect(readSave(JSON.stringify({ codes: [id, id, 7, 'junk'] }), 8).codes).toEqual([id]);
-    expect(readSave('{"codes":"no"}', 8).codes).toEqual([]);
-  });
-
   it('never selects a car or map the player does not own, or that does not exist', () => {
     expect(readSave('{"car":"icecream","map":"moon"}', 8)).toEqual(emptySave());
     expect(readSave('{"car":"tank","map":"sea","cars":{"tank":{}},"maps":{"sea":3}}', 8)).toEqual(emptySave());

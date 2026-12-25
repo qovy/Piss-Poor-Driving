@@ -36,23 +36,24 @@ export class Portrait {
     const get = (name: string) => load(this.url(`big-${name}`));
     const part = async (p: DriverPart) => { const n = partPicture(p, look); return tinted(...await Promise.all([get(n), get(`${n}-mask`)]), look); };
     const hat = hatPicture(look);
-    const [back, front, torso, head, upper, fore, cap] = await Promise.all([get(`${car}-back`), get(`${car}-front`), part('torso'), part('head'), part('upperArm'), part('foreArm'), hat ? get(hat) : null]);
+    const roofed = CAR_LOOKS[car].roof && !close; // Off while picking clothes, so the driver can be seen.
+    const [back, front, torso, head, upper, fore, cap, roofBack, roof] = await Promise.all([get(`${car}-back`), get(`${car}-front`), part('torso'), part('head'), part('upperArm'), part('foreArm'), hat ? get(hat) : null, roofed ? get(`${car}-roof-back`) : null, roofed ? get(`${car}-roof`) : null]);
     if (turn !== this.turn) return; // Something else was picked meanwhile.
 
     const t = applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), car), d = t.driver;
-    const pen = this.canvas.getContext('2d')!, w = this.canvas.width, h = this.canvas.height;
-    const k = close ? w / CLOSE : CAR_PPM;
+    const pen = this.canvas.getContext('2d')!, w = this.canvas.width, h = this.canvas.height, big = CAR_LOOKS[car].big ?? 1;
+    const k = close ? w / CLOSE : CAR_PPM / big;
     /** The chassis middle on the canvas. */
     const at = close ? { x: w / 2 - (d.seatX + 0.08) * k, y: h * 0.5 + (d.seatY + 0.62) * k } : { x: w / 2, y: h - (t.wheels.radius - t.wheels.y) * k };
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, w, h);
     pen.imageSmoothingQuality = 'high';
-    const put = (img: HTMLImageElement | HTMLCanvasElement, ppm: number, p: Point, angle = 0) => {
-      pen.setTransform(k / ppm, 0, 0, k / ppm, at.x + p.x * k, at.y - p.y * k);
+    const put = (img: HTMLImageElement | HTMLCanvasElement, ppm: number, p: Point, angle = 0, size = 1) => {
+      pen.setTransform(k * size / ppm, 0, 0, k * size / ppm, at.x + p.x * k, at.y - p.y * k);
       pen.rotate(-angle);
       pen.drawImage(img, -img.width / 2, -img.height / 2);
     };
-    const body = { x: 0, y: HIGH / 2 - (t.wheels.radius - t.wheels.y) };
+    const body = { x: 0, y: HIGH * big / 2 - (t.wheels.radius - t.wheels.y) };
     const chest = { x: d.seatX, y: d.seatY + d.torsoLength / 2 }, face = { x: d.seatX, y: d.seatY + d.torsoLength + d.neckLength };
     const arm = (i: number) => {
       const s = shoulder(i, d.torsoLength), from = { x: chest.x + s.x, y: chest.y + s.y };
@@ -61,10 +62,13 @@ export class Portrait {
       bone(upper, from, elbow); bone(fore, elbow, hand);
     };
     put(back, CAR_PPM, body);
+    if (roofBack) put(roofBack, CAR_PPM, body);
     arm(0);
-    put(torso, DRIVER_PPM, chest); put(head, DRIVER_PPM, face);
-    if (cap) put(cap, DRIVER_PPM, face);
+    const size = d.headRadius / DEFAULT_TUNING.driver.headRadius;
+    put(torso, DRIVER_PPM, chest); put(head, DRIVER_PPM, face, 0, size);
+    if (cap) put(cap, DRIVER_PPM, face, 0, size);
     arm(1);
+    if (roof) put(roof, CAR_PPM, body);
     put(front, CAR_PPM, body);
     this.canvas.dataset.shown = `${car} ${Object.values(look).join(' ')}${close ? ' close' : ''}`;
   }

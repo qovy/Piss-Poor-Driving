@@ -48,7 +48,8 @@ async function desktop() {
   const air = await until(page, (s) => s.air > 0.15 || s.state === 'crashed', 25000);
   await page.screenshot({ path: `${SHOTS}desktop-air.png` });
   check('gets airborne', air.air > 0.15, JSON.stringify(air));
-  // Holding gas over hills must eventually end in a crash.
+  // Holding gas over hills must eventually end in a crash. Plenty of fuel, as flying over a can would end it first.
+  await page.evaluate(() => { window.ppd.sim.fuel.level = 1e4; });
   const crash = await until(page, (s) => s.state === 'crashed', 45000);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}ragdoll-1.png` });

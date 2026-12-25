@@ -92,7 +92,8 @@ export class Hud {
     this.set('p', s.best > 0 ? Math.min(1, metres / s.best).toFixed(2) : '0', (v) => { this.progress.style.transform = `scaleX(${v})`; this.progress.classList.toggle('done', v === '1.00'); });
     this.set('c', s.coins.toLocaleString('en'), (v) => { this.coins.textContent = v; });
     this.set('f', ((s.fuel - 0.5) * SWEEP).toFixed(0), (v) => { this.needle.style.transform = `rotate(${v}deg)`; });
-    const kmh = Math.round(Math.abs(s.speed) * 3.6);
+    // Steps of 2: a needle that trembles over every km/h costs a repaint each frame.
+    const kmh = Math.round(Math.abs(s.speed) * 1.8) * 2;
     this.set('s', ((Math.min(1, kmh / TOP) - 0.5) * SWEEP).toFixed(0), (v) => { this.speedNeedle.style.transform = `rotate(${v}deg)`; });
     this.set('k', String(kmh), (v) => { this.kmh.textContent = v; });
     this.set('l', String(s.fuelLow), () => { this.fuel.classList.toggle('low', s.fuelLow); });

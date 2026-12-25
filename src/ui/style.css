@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .to-best i { display: block; height: 100%; background: var(--white); transform: scaleX(0); transform-origin: 0 50%; }
 .to-best .done { background: var(--amber); }
 .hud-dials { position: absolute; left: calc(26px + var(--safe-l) + clamp(136px, 34cqh, 186px)); top: calc(5px + var(--safe-t)); display: flex; gap: 4px; }
-.dial { position: relative; width: clamp(88px, 24cqh, 136px); aspect-ratio: 1; background: var(--dial) center / contain no-repeat; filter: drop-shadow(0 4px 6px #0009); }
+.dial { position: relative; width: clamp(88px, 24cqh, 136px); aspect-ratio: 1; background: var(--dial) center / contain no-repeat; border-radius: 50%; contain: layout; }
 .dial svg { display: block; width: 100%; overflow: visible; }
 .dial path { stroke: var(--white); stroke-width: 1.7; fill: none; }
 .dial .red { stroke: #ff5136; stroke-width: 3; }
@@ -201,7 +201,7 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
   .garage header { justify-content: space-between; }
   .logo { width: min(56cqw, 340px); }
   .ride { width: min(100%, 38cqh); bottom: 42%; max-height: 58%; }
-  .postcard { width: min(70%, 19cqh); }
+  .scenic .postcard { display: none; }
   .upgrades p { display: none; }
   .nameplate h2 { font-size: 30px; }
   .bay:not(.scenic)::before { bottom: 39%; width: min(94%, 35cqh); }

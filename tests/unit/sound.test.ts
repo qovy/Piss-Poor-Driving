@@ -7,7 +7,7 @@ import { Simulation } from '../../src/game/Simulation';
 import { applyLoadout } from '../../src/game/Upgrades';
 import { noUpgrades, readSave } from '../../src/save/SaveStore';
 
-const LOOPS = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire'];
+const LOOPS = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire', 'spool'];
 const tuned = (car: CarId = 'banger', map: MapId = 'country') => applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), car, map);
 const peak = (s: Float32Array) => s.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const loudness = (s: Float32Array) => Math.sqrt(s.reduce((m, v) => m + v * v, 0) / s.length);
@@ -88,6 +88,25 @@ describe('what a run sounds like', () => {
       for (let i = 0; i < 40; i++) { go(0.05, i < 30, i >= 30); skid = Math.max(skid, r.loops.skid!); wind = Math.max(wind, r.loops.wind!); }
       expect(wind > 0).toBe(map !== 'moon');
       if (map === 'snow' || map === 'moon') expect(skid).toBe(0);
+    }
+  });
+
+  it('only the Tax Evader whistles, cracks and bangs', () => {
+    for (const car of CAR_IDS) {
+      const t = tuned(car);
+      t.terrain.flatStart = 1e6; t.hazards.density = 0;
+      const { r, go } = ride(t), turbo = car === 'evader', did = (n: string) => r.played.filter((p) => p === n).length;
+      go(3, true);
+      expect((r.loops.spool ?? 0) > 0.05).toBe(turbo);
+      expect(did('shift') >= 2).toBe(turbo);
+      expect(did('bang')).toBe(0);
+      go(3, false);
+      expect(did('turbo')).toBe(turbo ? 1 : 0);
+      expect(did('bang') >= 4).toBe(turbo);
+      const bangs = did('bang');
+      go(2, false);
+      expect(did('bang')).toBe(bangs);
+      expect(r.loops.spool ?? 0).toBeLessThan(0.01);
     }
   });
 

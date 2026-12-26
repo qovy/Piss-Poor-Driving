@@ -12,6 +12,12 @@ export class DriveSounds {
   private flight = 0;
   private fall = 0;
   private lastGas = false;
+  private lastGear = 0;
+  /** How fast the turbo spins, 0 to 1. */
+  private boost = 0;
+  /** Seconds of anti-lag left, and until its next bang. */
+  private lag = 0;
+  private nextBang = 0;
   private hadFuel = true;
   private lowFor = 0;
   private streak = 0;
@@ -34,8 +40,8 @@ export class DriveSounds {
     if (sim.fuel.started && !this.started) { this.started = true; if (v.jingle) sound.play('jingle', 0.45); }
 
     // Gears: the engine climbs, drops a bit, and climbs again.
-    const place = Math.min(0.999, speed / t.engine.topSpeed) * m.gears, gear = Math.floor(place);
-    const inGear = Math.min(1, 0.2 + gear * 0.13 + (place - gear) * (0.75 - gear * 0.1));
+    const place = Math.min(0.999, speed / t.engine.topSpeed) * v.gears, gear = Math.floor(place);
+    const inGear = Math.min(1, 0.2 + (gear / v.gears) * 0.52 + (place - gear) * (0.75 - (gear / v.gears) * 0.4));
     const target = !running ? 0 : ground ? inGear * (gas ? 1 : 0.75) + (gas ? 0.08 : 0) : gas ? 1 : 0.15;
     this.revs += (target - this.revs) * Math.min(1, dt * (target > this.revs ? 6 : 4));
     this.throttle += ((gas ? 1 : 0) - this.throttle) * Math.min(1, dt * 10);
@@ -44,8 +50,7 @@ export class DriveSounds {
     const hurt = car.parts.engine > t.damage.smokeFrom ? car.parts.engine : 0;
     if (this.misfire < -0.05 && Math.random() < hurt * dt * 9) this.misfire = 0.05 + Math.random() * 0.06;
     sound.rev(running ? (0.42 + 0.58 * this.throttle) * (this.misfire > 0 ? 0.15 : 1) : 0, v.idle + (v.top - v.idle) * this.revs, 1500 + 2200 * this.revs + v.bright * this.throttle);
-    if (v.turbo && this.lastGas && !gas && this.revs > 0.45) sound.play('turbo', 0.55, 1, 0.5);
-    this.lastGas = gas;
+    this.forced(dt, gas, gear, ground);
 
     const quick = Math.min(1, speed / 16);
     sound.set('wind', v.air * Math.min(1, car.velocity.length() / 20) ** 2 * (ground ? 0.7 : 1), 0.8 + quick * 0.5);
@@ -78,6 +83,29 @@ export class DriveSounds {
     this.hadFuel = !sim.fuel.empty;
     this.lowFor = driving && sim.fuel.low && !sim.fuel.empty ? this.lowFor + dt : 0;
     if (this.lowFor > m.lowFuelEvery) { this.lowFor = 0; sound.play('low', 0.3); }
+  }
+
+  /** Turbo cars only: whistle, sneeze, cracking upshifts, and bangs that keep the turbo spinning off the gas. */
+  private forced(dt: number, gas: boolean, gear: number, ground: boolean): void {
+    const { sound, t: { voice: v } } = this, running = this.sim.state === 'driving' && !this.sim.fuel.empty;
+    const lifted = this.lastGas && !gas, up = gas && ground && gear > this.lastGear;
+    this.lastGas = gas;
+    if (ground) this.lastGear = gear;
+    if (!v.turbo) return;
+    if (up) sound.play('shift', 0.5 * v.turbo, 0.95 + Math.random() * 0.1, 0.4);
+    if (lifted && this.boost > 0.3) {
+      sound.play('turbo', v.turbo * (0.35 + 0.45 * this.boost), 1.1 - 0.2 * this.boost, 0.4);
+      this.lag = v.antiLagFor * this.boost;
+      this.nextBang = 0.09;
+    }
+    this.lag = gas || !running ? 0 : this.lag - dt;
+    const target = !running ? 0 : gas ? 0.25 + 0.75 * this.revs : this.lag > 0 ? 0.45 : 0;
+    this.boost += (target - this.boost) * Math.min(1, dt * (gas ? 2.6 : 4));
+    sound.set('spool', v.turbo * 0.3 * this.boost ** 2, 0.45 + 0.75 * this.boost);
+    if (this.lag <= 0 || v.antiLag <= 0 || (this.nextBang -= dt) > 0) return;
+    // Uneven on purpose: a burst, a gap, another burst.
+    this.nextBang = (0.35 + Math.random() * 1.3) / v.antiLag;
+    sound.play('bang', 0.35 + Math.random() * 0.45, 0.8 + Math.random() * 0.45, 0.04);
   }
 
   heard(e: GameEvent): void {

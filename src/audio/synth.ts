@@ -29,12 +29,12 @@ function shot(seconds: number, wave: Wave, peak = 0.9): Float32Array {
   return level(out, peak);
 }
 
-/** A sound that repeats without a seam: the end is blended into the beginning. */
-function loop(seconds: number, wave: Wave, peak = 0.8): Float32Array {
+/** A sound that repeats without a seam: the end is blended into the beginning. Steady tones need a blendPower of 1. */
+function loop(seconds: number, wave: Wave, peak = 0.8, blendPower = 0.5): Float32Array {
   const n = Math.round(seconds * RATE), blend = Math.round(n * 0.15), raw = new Float32Array(n + blend);
   for (let i = 0; i < raw.length; i++) raw[i] = wave(i / RATE, i);
   const out = raw.slice(0, n);
-  for (let i = 0; i < blend; i++) { const k = i / blend; out[i] = raw[i]! * Math.sqrt(k) + raw[n + i]! * Math.sqrt(1 - k); }
+  for (let i = 0; i < blend; i++) { const k = i / blend; out[i] = raw[i]! * k ** blendPower + raw[n + i]! * (1 - k) ** blendPower; }
   return level(out, peak);
 }
 
@@ -131,10 +131,16 @@ export const SOUNDS = {
   }, 0.7); },
   sputter: () => { const n = rumble(15, 700); const at = [0, 0.13, 0.31, 0.56, 0.72]; return shot(1, (t) => at.reduce((s, a, i) => (t < a ? s : s + (Math.sin(TAU * 74 * (t - a)) + n() * 3) * fade(t - a, 0.04) * (1 - i * 0.14)), 0)); },
   low: () => shot(0.14, (t) => Math.sin(TAU * 880 * t) + 0.3 * Math.sin(TAU * 1760 * t), 0.5),
-  turbo: () => { const n = band(17, 3200, 2600); return shot(0.38, (t) => n() * fade(t, 0.09) * (1 + 0.6 * Math.sin(TAU * 31 * t)), 0.7); },
+  /** The gas let go: a sneeze of air that ends in a flutter. */
+  turbo: () => { const n = band(17, 2900, 2200), low = band(18, 1300, 700); return shot(0.55, (t) => Math.tanh(7 * (n() + 0.8 * low())) * fade(t, 0.15) * (1 - Math.min(0.85, t * 6) * (0.5 + 0.5 * Math.sin(TAU * (30 - 14 * t) * t))), 0.8); },
+  /** Fuel going off in the exhaust. */
+  bang: () => { const n = band(35, 1150, 1300), low = rumble(36, 380); return shot(0.24, (t) => Math.tanh(3 * (n() * 5 * fade(t, 0.022) + low() * 8 * fade(t, 0.035) + 0.8 * Math.sin(TAU * (190 * t - 260 * t * t)) * fade(t, 0.04)))); },
+  /** A quick upshift: a crack and a short brap. */
+  shift: () => { const n = band(37, 800, 900), low = rumble(38, 500); return shot(0.26, (t) => Math.tanh(2.5 * (n() * 5 + low() * 7) * fade(t, 0.055) * (0.45 + 0.55 * Math.sin(TAU * 62 * t) ** 2))); },
   jingle: () => { const beat = 0.21, notes = tune(JINGLE, beat); return shot(3.4, (t) => notes.reduce((s, [n, at]) => (t < at || t > at + 0.8 ? s : s + bell(t - at, note(n, 1046.5), 0.17, [[1, 1], [2.76, 0.3], [5.4, 0.1]])), 0), 0.6); },
   click: () => { const n = band(19, 1700, 1500); return shot(0.05, (t) => n() * 4 * fade(t, 0.006) + Math.sin(TAU * 340 * t) * fade(t, 0.01), 0.6); },
   buy: () => shot(0.75, (t) => bell(t, 520, 0.03, METAL) + bell(t - 0.09, 1568, 0.2, CHIME) + 0.8 * bell(t - 0.13, 2093, 0.22, CHIME)),
+  spool: () => { const n = band(39, 2400, 260); return loop(1, (t) => 0.55 * Math.sin(TAU * 2400 * t) + 0.12 * Math.sin(TAU * 4800 * t) + 2.2 * n(), 0.6, 1); },
   wind: () => { const n = band(21, 420, 500), m = band(22, 900, 700); return loop(3, (t) => n() * (1 + 0.35 * Math.sin((TAU * t) / 1.5)) + 0.4 * m()); },
   roll: () => { const n = rumble(23, 170), g = dice(24); let stone = 0; return loop(1.5, () => { const r = g(); if (r > 0.997) stone = r; stone *= 0.93; return n() + 0.05 * stone * g(); }); },
   skid: () => { const a = band(25, 1050, 60), b = band(26, 1390, 90), c = band(27, 2300, 900); return loop(1.2, (t) => (a() + 0.7 * b()) * (1 + 0.3 * Math.sin((TAU * t) / 0.05)) + 0.8 * c()); },

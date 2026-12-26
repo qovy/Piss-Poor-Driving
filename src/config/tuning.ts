@@ -325,8 +325,6 @@ export const DEFAULT_TUNING = {
     engine: 0.42,
     effects: 0.8,
     road: 0.5,
-    /** How often the engine drops back and climbs again on the way to top speed. */
-    gears: 4,
     /** Tyres sliding faster than this, in m/s, are heard. */
     slipFrom: 1.6,
     lowFuelEvery: 1.3,
@@ -345,8 +343,13 @@ export const DEFAULT_TUNING = {
     hiss: 0.2,
     /** How much opening the throttle brightens it, in Hz. */
     bright: 1600,
-    /** 1 = has one. */
+    /** How often the engine drops back and climbs again on the way to top speed. */
+    gears: 4,
+    /** Loudness of the turbo: its whistle, and the sneeze when the gas is let go. 0 = has none. */
     turbo: 0,
+    /** Bangs per second from the exhaust off the gas, and seconds they go on for. */
+    antiLag: 0,
+    antiLagFor: 1.5,
     jingle: 0,
     /** Tyres on this ground: 1 = squeal, 0 = crunch. */
     squeal: 1,
@@ -484,7 +487,7 @@ export const CARS = {
       chassis: { mass: 130, inertia: 130, comX: 0.06, comY: -0.24 },
       wheels: { radius: 0.36, mass: 11, rearX: -1.17, frontX: 1.197, y: -0.36 },
       damage: { engineX: 1.2, engineY: 0.15 },
-      voice: { cylinders: 4, idle: 42, top: 215, boom: 122, lumpy: 0.28, bark: 0.55, hiss: 0.2, bright: 2600, turbo: 1 },
+      voice: { cylinders: 4, idle: 32, top: 208, boom: 96, lumpy: 0.24, bark: 0.4, hiss: 0.28, bright: 2100, gears: 6, turbo: 1, antiLag: 11 },
       driver: { seatX: 0.24, seatY: -0.36, neckLength: 0.24, headRadius: 0.21, neckLimit: 0.2, leanLimit: 0.15 },
     },
     scale: { engine: { torque: 1.8, reverseTorque: 1.35, brakeTorque: 1.5, topSpeed: 1.5, coastTorque: 1.2 }, tyres: { grip: 1.36 }, air: { tiltTorque: 1.75 }, fuel: { capacity: 1.25, gasDrain: 1.2 } },

@@ -42,7 +42,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - The Tax Evader has a closed roof (`chassis.open` in `tuning.ts`). It stays on until the run ends: landing on it is a wreck, and it comes off then (`Car.wreck`). Its roof is a separate picture (`<car>-roof`, `-roof-back`)
 - Every car sheds parts (`Parts.ts`): a knock loosens one, it hangs, it drops. They are cut out of the model by `layers(..., parts=...)` in `art/cars.py`, which also writes `src/config/parts.json`. Never edit that file by hand
 - Bodywork is soft (`Crumple.ts`): dents move both the picture (`SoftPicture.ts`) and the collision outline. Damage and smoke are for show and never slow the car
-- Each car's engine note is its `voice` in `tuning.ts`; maps set the wind and tyre noise there too. Phone speakers play almost nothing below 400 Hz, so every sound needs something above that. Nothing may play before the first tap, when paused or when muted
+- Each car's engine note is its `voice` in `tuning.ts` (the Tax Evader also has a turbo and anti-lag); maps set the wind and tyre noise there too. Phone speakers play almost nothing below 400 Hz, so every sound needs something above that. Nothing may play before the first tap, when paused or when muted
 - The dials sit in one dashboard between the pedals; `camera.dashboard` keeps the road above it
 - No real car makers' names, badges or copied shapes
 - Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`names.ts`). Upgrades belong to a car, best distances to a map

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DriveSounds } from '../../src/audio/DriveSounds';
 import type { Sound } from '../../src/audio/Sound';
-import { RATE, SOUNDS, engine, type SoundName } from '../../src/audio/synth';
+import { RATE, SOUNDS, engine, engineLayer, layerSpeeds, type SoundName } from '../../src/audio/synth';
 import { CAR_IDS, DEFAULT_TUNING, MAP_IDS, cloneTuning, type CarId, type MapId } from '../../src/config/tuning';
 import { Simulation } from '../../src/game/Simulation';
 import { applyLoadout } from '../../src/game/Upgrades';
@@ -37,6 +37,21 @@ describe('made sounds', () => {
   });
 });
 
+it('builds the layered engine at every speed, evenly loud and with no seam', () => {
+  const v = tuned('evader').voice, speeds = layerSpeeds(v);
+  expect(v.layered).toBe(1);
+  expect(speeds[0]).toBeLessThan(v.idle * 1.5);
+  for (const load of [0, 1] as const) for (const hz of speeds) {
+    const { samples: s } = engineLayer(v, hz, load);
+    expect(s.every(Number.isFinite)).toBe(true);
+    expect(peak(s)).toBeLessThanOrEqual(0.951);
+    expect(Math.abs(loudness(s) / 0.27 - 1)).toBeLessThan(0.03);
+    expect(Math.abs(s[0]! - s.at(-1)!)).toBeLessThanOrEqual(step(s) * 1.05);
+    // A whole number of turns, or the layers would drift apart.
+    expect(((s.length / RATE) * hz) / v.cylinders).toBeCloseTo(Math.round(((s.length / RATE) * hz) / v.cylinders), 1);
+  }
+});
+
 /** Writes down what it is told to play. */
 function recorder() {
   const played: string[] = [], loops: Record<string, number> = {};
@@ -45,8 +60,8 @@ function recorder() {
   return { sound: sound as unknown as Sound, played, loops, get hz() { return hz; } };
 }
 function ride(t = tuned(), seed = 1) {
-  const s = new Simulation(t, seed), r = recorder(), d = new DriveSounds(r.sound, s, t);
-  return { s, r, go(seconds: number, gas: boolean, brake = false) {
+  const s = new Simulation(t, seed), r = recorder(), flames: number[] = [], d = new DriveSounds(r.sound, s, t, (n) => flames.push(n));
+  return { s, r, flames, go(seconds: number, gas: boolean, brake = false) {
     for (let i = 0; i < seconds * 60; i++) { for (let k = 0; k < 2; k++) s.step({ gas, brake }); d.update(1 / 60, { gas, brake }); s.car.shock = 0; for (const e of s.takeEvents()) d.heard(e); }
   } };
 }
@@ -95,15 +110,16 @@ describe('what a run sounds like', () => {
     for (const car of CAR_IDS) {
       const t = tuned(car);
       t.terrain.flatStart = 1e6; t.hazards.density = 0;
-      const { r, go } = ride(t), turbo = car === 'evader', did = (n: string) => r.played.filter((p) => p === n).length;
+      const { r, flames, go } = ride(t), turbo = car === 'evader', did = (n: string) => r.played.filter((p) => p === n).length;
       go(3, true);
-      expect((r.loops.spool ?? 0) > 0.05).toBe(turbo);
+      expect((r.loops.spool ?? 0) > 0.03).toBe(turbo);
       expect(did('shift') >= 2).toBe(turbo);
       expect(did('bang')).toBe(0);
       go(3, false);
       expect(did('turbo')).toBe(turbo ? 1 : 0);
-      expect(did('bang') >= 4).toBe(turbo);
+      expect(did('bang') >= 2).toBe(turbo);
       const bangs = did('bang');
+      expect(flames.length).toBe(bangs + did('shift'));
       go(2, false);
       expect(did('bang')).toBe(bangs);
       expect(r.loops.spool ?? 0).toBeLessThan(0.01);

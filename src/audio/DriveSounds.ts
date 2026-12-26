@@ -26,7 +26,7 @@ export class DriveSounds {
   private started = false;
   private readonly states: string[];
 
-  constructor(private readonly sound: Sound, private readonly sim: Simulation, private readonly t: Tuning) {
+  constructor(private readonly sound: Sound, private readonly sim: Simulation, private readonly t: Tuning, private readonly backfire: (strength: number) => void = () => {}) {
     this.states = sim.car.parts.all.map((p) => p.state);
   }
 
@@ -49,7 +49,7 @@ export class DriveSounds {
     this.misfire -= dt;
     const hurt = car.parts.engine > t.damage.smokeFrom ? car.parts.engine : 0;
     if (this.misfire < -0.05 && Math.random() < hurt * dt * 9) this.misfire = 0.05 + Math.random() * 0.06;
-    sound.rev(running ? (0.42 + 0.58 * this.throttle) * (this.misfire > 0 ? 0.15 : 1) : 0, v.idle + (v.top - v.idle) * this.revs, 1500 + 2200 * this.revs + v.bright * this.throttle);
+    sound.rev(running ? (0.42 + 0.58 * this.throttle) * (this.misfire > 0 ? 0.15 : 1) : 0, v.idle + (v.top - v.idle) * this.revs, 1500 + 2200 * this.revs + v.bright * this.throttle, this.throttle);
     this.forced(dt, gas, gear, ground);
 
     const quick = Math.min(1, speed / 16);
@@ -92,7 +92,7 @@ export class DriveSounds {
     this.lastGas = gas;
     if (ground) this.lastGear = gear;
     if (!v.turbo) return;
-    if (up) sound.play('shift', 0.5 * v.turbo, 0.95 + Math.random() * 0.1, 0.4);
+    if (up) { sound.play('shift', 0.4 * v.turbo, 0.95 + Math.random() * 0.1, 0.4); this.backfire(0.5); }
     if (lifted && this.boost > 0.3) {
       sound.play('turbo', v.turbo * (0.35 + 0.45 * this.boost), 1.1 - 0.2 * this.boost, 0.4);
       this.lag = v.antiLagFor * this.boost;
@@ -105,7 +105,9 @@ export class DriveSounds {
     if (this.lag <= 0 || v.antiLag <= 0 || (this.nextBang -= dt) > 0) return;
     // Uneven on purpose: a burst, a gap, another burst.
     this.nextBang = (0.35 + Math.random() * 1.3) / v.antiLag;
-    sound.play('bang', 0.35 + Math.random() * 0.45, 0.8 + Math.random() * 0.45, 0.04);
+    const strength = 0.5 + Math.random() * 0.5;
+    sound.play('bang', strength * v.antiLagBang, 1.2 - strength * 0.4 + Math.random() * 0.1, 0.04);
+    this.backfire(strength);
   }
 
   heard(e: GameEvent): void {

@@ -90,6 +90,59 @@ export function engine(v: Voice): Float32Array {
   return level(out, 0.85);
 }
 
+/** One layer of an engine, and the strokes per second it was made at. */
+export interface Layer { hz: number; load: 0 | 1; samples: Float32Array }
+export const LAYER_SPEEDS = 4;
+
+/** The strokes per second a layered engine is made at, spread evenly over what it can do. */
+export function layerSpeeds(v: Voice): number[] {
+  const low = v.idle * 1.2, high = v.top * 0.85;
+  return Array.from({ length: LAYER_SPEEDS }, (_, i) => low * (high / low) ** (i / (LAYER_SPEEDS - 1)));
+}
+
+/**
+ * An engine at one speed. Every stroke is a push of gas into the same pipes, and the pipes ring at their own
+ * pitches whatever the engine does. That is what a sped-up recording gets wrong.
+ */
+export function engineLayer(v: Voice, hz: number, load: 0 | 1): Layer {
+  const strokes = v.cylinders * Math.max(4, Math.round((0.9 * hz) / v.cylinders)), n = Math.round((strokes * RATE) / hz), gap = n / strokes;
+  const roll = dice(v.cylinders * 31 + Math.round(hz)), habit = dice(v.cylinders * 77 + 5), gas = new Float32Array(n);
+  const own = Array.from({ length: v.cylinders }, () => [1 + habit() * v.lumpy, habit() * v.lumpy * 0.1] as const);
+  // A valve opens about as sharply at any speed.
+  const width = Math.min(gap * 0.16, RATE * (load ? 0.0004 : 0.0008)), long = Math.ceil(gap * 1.8);
+  for (let s = 0; s < strokes; s++) {
+    // Two turbos, each fed by every other stroke, and no two pipes alike: that is the growl under the howl.
+    const [loud, late] = own[s % v.cylinders]!, power = loud * (s % 2 ? 0.8 : 1.12) * (1 + roll() * 0.06), from = (s + late) * gap + n, first = Math.ceil(from);
+    for (let i = 0; i < long; i++) {
+      const x = (first + i - from) / width, push = x * Math.exp(1 - x);
+      gas[(first + i) % n]! += power * push * (1 + v.hiss * (load ? 1.6 : 0.8) * roll());
+    }
+  }
+  let mean = 0;
+  for (const x of gas) mean += x / n;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = 0.3 * (gas[i]! - mean);
+  // [pitch, sharpness, loudness] of each pipe. More gas wakes up the high ones.
+  const pipes = [[v.boom, 1.6, 0.8], [v.boom * 2.2, 2, 0.9], [v.boom * 4.6, 2.4, 1.1 + 0.6 * load], [v.boom * 9.3, 2.6, (0.7 + 0.7 * load) * (0.6 + v.bark)], [v.boom * 18, 2.2, (0.35 + 0.8 * load) * (0.6 + v.bark)], [v.boom * 31, 2, (0.12 + 0.5 * load) * (0.6 + v.bark)]] as const;
+  for (const [f, q, loud] of pipes) {
+    const w = (TAU * f) / RATE, a = Math.sin(w) / (2 * q), k = a / (1 + a), c1 = (2 * Math.cos(w)) / (1 + a), c2 = (1 - a) / (1 + a);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    // The first lap only gets the pipe ringing, so that the end runs into the beginning.
+    for (let i = -n; i < n; i++) {
+      const x = gas[i < 0 ? i + n : i]! - mean, y = k * (x - x2) + c1 * y1 - c2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      if (i >= 0) out[i]! += 1.6 * loud * y;
+    }
+  }
+  level(out, load ? 3.4 : 1.8);
+  let power = 0;
+  for (let i = 0; i < n; i++) { out[i] = Math.tanh(out[i]!); power += out[i]! ** 2 / n; }
+  // All layers equally loud, or gliding between them would be heard.
+  const even = 0.27 / Math.sqrt(power);
+  for (let i = 0; i < n; i++) out[i] = Math.max(-0.95, Math.min(0.95, out[i]! * even));
+  return { hz, load, samples: out };
+}
+
 /** Notes of the ice cream van, in half steps from C and beats. Our own tune. */
 const JINGLE = [[7, 1], [4, 1], [9, 1], [7, 1], [12, 1.5], [11, 0.5], [9, 1], [5, 1], [7, 1], [2, 1], [4, 2]] as const;
 const note = (steps: number, base = 523.25) => base * 2 ** (steps / 12);

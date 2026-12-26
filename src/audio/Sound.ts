@@ -1,5 +1,5 @@
 import type { Tuning } from '../config/tuning';
-import { ENGINE_HZ, RATE, SOUNDS, engine, type SoundName } from './synth';
+import { ENGINE_HZ, LAYER_SPEEDS, RATE, SOUNDS, engine, engineLayer, layerSpeeds, type Layer, type SoundName } from './synth';
 
 /** Something that plays all the time, turned up and down. */
 class Loop {
@@ -8,7 +8,8 @@ class Loop {
   private readonly filter: BiquadFilterNode;
   private readonly now: Record<'gain' | 'pitch' | 'tone', number> = { gain: 0, pitch: 1, tone: 9000 };
 
-  constructor(private readonly ctx: AudioContext, out: AudioNode, buffer: AudioBuffer) {
+  constructor(private readonly ctx: AudioContext, out: AudioNode, buffer: AudioBuffer, pitch = 1) {
+    this.now.pitch = pitch;
     this.gain = ctx.createGain();
     this.gain.gain.value = 0;
     this.filter = ctx.createBiquadFilter();
@@ -27,6 +28,15 @@ class Loop {
     this.source.playbackRate.value = this.now.pitch;
     this.source.connect(this.filter);
     this.source.start();
+  }
+
+  stop(): void { this.source?.stop(); this.source?.disconnect(); this.gain.disconnect(); }
+
+  /** For layers that must keep step with each other: no change of pitch is too small. */
+  follow(gain: number, pitch: number, tone: number, when: number): void {
+    this.move('gain', gain, this.gain.gain, 0.002);
+    this.source!.playbackRate.setTargetAtTime(pitch, when, 0.035);
+    this.move('tone', tone, this.filter.frequency, 20);
   }
 
   set(gain: number, pitch = 1, tone = 9000): void {
@@ -61,6 +71,11 @@ export class Sound {
   private readonly last = new Map<SoundName, number>();
   private voice: Tuning['voice'] | null = null;
   private silent = true;
+  /** A layered engine: all layers turn together, and only the nearest are heard. */
+  private layers: Array<{ loop: Loop; hz: number; load: 0 | 1 }> = [];
+  /** Layers still to be made, one per frame. */
+  private wanted: Array<() => Layer> = [];
+  private made: Layer[] = [];
 
   constructor(private readonly volume: Tuning['sound'], private on: boolean) {
     const wake = () => this.wake();
@@ -107,6 +122,8 @@ export class Sound {
   /** Call every frame. Makes one sound at a time, so that no frame waits for all of them. */
   prepare(): void {
     if (!this.ctx) return;
+    const layer = this.wanted.shift();
+    if (layer) { this.made.push(layer()); if (!this.wanted.length) this.assemble(); return; }
     const next = this.queue.pop();
     if (next) this.buffer(next);
   }
@@ -131,6 +148,11 @@ export class Sound {
     const v = this.voice, same = v && (Object.keys(voice) as Array<keyof typeof voice>).every((k) => v[k] === voice[k]);
     if (!this.ctx || same) return;
     this.voice = { ...voice };
+    for (const l of this.layers) l.loop.stop();
+    this.layers = [];
+    this.made = [];
+    this.wanted = voice.layered ? ([0, 1] as const).flatMap((load) => layerSpeeds(voice).map((hz) => () => engineLayer(this.voice!, hz, load))) : [];
+    // Also stands in for the layers until they are ready.
     const b = this.wrap(engine(voice)), old = this.loops.get('engine');
     if (old) old.play(b); else this.loops.set('engine', new Loop(this.ctx, this.out!, b));
   }
@@ -142,13 +164,30 @@ export class Sound {
     if (gain > 0) this.silent = false;
   }
 
-  /** Engine speed as strokes per second. */
-  rev(gain: number, hz: number, tone: number): void { this.set('engine', gain, hz / ENGINE_HZ, tone); }
+  /** Starts every layer at the same moment and the same engine speed, so that their strokes line up for good. */
+  private assemble(): void {
+    const start = this.voice!.idle;
+    this.layers = this.made.map((l) => ({ hz: l.hz, load: l.load, loop: new Loop(this.ctx!, this.out!, this.wrap(l.samples), start / l.hz) }));
+    this.made = [];
+  }
+
+  /** Engine speed as strokes per second. load: 0 = off the gas, 1 = flat out. */
+  rev(gain: number, hz: number, tone: number, load: number): void {
+    this.set('engine', this.layers.length ? 0 : gain, hz / ENGINE_HZ, tone);
+    if (!this.layers.length) return;
+    if (gain > 0) this.silent = false;
+    const speeds = this.layers.slice(0, LAYER_SPEEDS).map((l) => l.hz), at = Math.max(0, Math.min(1, Math.log(hz / speeds[0]!) / Math.log(speeds.at(-1)! / speeds[0]!))) * (LAYER_SPEEDS - 1), now = this.ctx!.currentTime;
+    this.layers.forEach((l, i) => {
+      const near = Math.max(0, 1 - Math.abs((i % LAYER_SPEEDS) - at));
+      l.loop.follow(gain * this.volume.engine * near * (l.load ? load : 1 - load), hz / l.hz, tone, now);
+    });
+  }
 
   /** Stops everything that plays all the time: paused, or in the garage. */
   quiet(): void {
     if (this.silent) return;
     for (const l of this.loops.values()) l.set(0);
+    for (const l of this.layers) l.loop.set(0);
     this.silent = true;
   }
 }

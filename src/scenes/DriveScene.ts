@@ -187,7 +187,7 @@ export class DriveScene extends Phaser.Scene {
     this.damage = new DamageView(this, this.sim.car, this.tuned);
     this.foreground = new ForegroundView(this, theme, seed, groundAt);
     this.pickupView = new PickupView(this, this.sim.pickups);
-    this.sounds = new DriveSounds(this.speaker, this.sim, this.tuned);
+    this.sounds = new DriveSounds(this.speaker, this.sim, this.tuned, (strength) => this.damage.backfire(strength));
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
     this.bestBefore = this.save.best;
     this.hud.begin(this.bestBefore);

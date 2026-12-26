@@ -54,4 +54,25 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     foreground: ['fg-ashrock', 'fg-lavarock', 'fg-ashrock'],
     hazards: { plank: 'plank-steel', rail: 'rail-steel', log: 'lavaball', logChip: 'chip-lava', crate: 'crate', crateChip: 'chip', rock: 'rock-lava' },
   },
+  canyon: {
+    layers: near('canyon', [0.24, 0.34, 0.42, 0.54], [0.44, 0.42, 0.46, 0.4]),
+    deep: '#3a1a10', dust: 0xc0704a,
+    props: ['cactus', 'desert-rock', 'prickly', 'cactus-2', 'gas-pump', 'cactus', 'tumbleweed', 'cone', 'sign-hot', 'sign-water', 'sign-mirage', 'sign-duck'],
+    foreground: ['fg-scrub', 'fg-sandrock', 'fg-scrub', 'fg-tyre'],
+    hazards: { plank: 'plank', rail: 'rail', log: 'tumble', logChip: 'chip-twig', crate: 'crate', crateChip: 'chip', rock: 'rock-desert' },
+  },
+  bog: {
+    layers: [clouds, ...near('bog', [0.27, 0.34, 0.41, 0.52], [0.4, 0.42, 0.46, 0.4])],
+    deep: '#141c0e', dust: 0x7f8a5c,
+    props: ['tree-orange', 'bush', 'fence', 'tree-red', 'hay', 'pole', 'bush', 'scarecrow', 'cone', 'sign-slow', 'sign-hill', 'sign-brakes', 'sign-duck'],
+    foreground: ['fg-grass', 'fg-mushrooms', 'fg-grass', 'fg-rock', 'fg-grass'],
+    hazards: { plank: 'plank', rail: 'rail', log: 'log', logChip: 'chip', crate: 'crate', crateChip: 'chip', rock: 'rock-road' },
+  },
+  aurora: {
+    layers: [clouds, ...near('aurora', [0.16, 0.34, 0.42, 0.53], [0.52, 0.42, 0.46, 0.4])],
+    deep: '#101a2c', dust: 0xbcd0ea,
+    props: ['pine', 'pine-2', 'snowman', 'fence-snow', 'pine', 'igloo', 'pine-2', 'cone', 'sign-ice', 'sign-cold', 'sign-duck'],
+    foreground: ['fg-drift', 'fg-snowrock', 'fg-drift', 'fg-ski'],
+    hazards: { plank: 'plank', rail: 'rail', log: 'snowball', logChip: 'chip-snow', crate: 'crate', crateChip: 'chip', rock: 'rock-snow' },
+  },
 };

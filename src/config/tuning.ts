@@ -249,6 +249,27 @@ export const DEFAULT_TUNING = {
     tyreBraking: 0.02,
     tankCapacity: 0.15,
   },
+  /** Hill-climb style extras: bought per car, unlike the four upgrades above. */
+  boosts: {
+    maxLevel: 10,
+    baseCost: 300,
+    costGrowth: 1.5,
+    /** Magnet: how far it reaches, and how fast it pulls coins in, per level (metres, metres per second). */
+    magnetRadius: 1.5,
+    magnetPull: 11,
+    /** Nitro: extra pull and top speed per level while boosting, seconds per burst, charge burnt and refilled per second. */
+    nitroPower: 0.14,
+    nitroTopSpeed: 0.04,
+    nitroBaseTime: 0.8,
+    nitroTime: 0.12,
+    nitroBurn: 0.4,
+    nitroRefill: 0.03,
+    /** Extra share of air-time coins, and of every coin picked up, per level. */
+    airTime: 0.15,
+    coinBonus: 0.08,
+    /** Share of every knock the roll cage soaks up, per level. */
+    armour: 0.06,
+  },
   pickups: {
     spawnAhead: 60,
     keepBehind: 40,
@@ -499,6 +520,48 @@ export const CARS = {
     },
     scale: { engine: { torque: 1.8, reverseTorque: 1.35, brakeTorque: 1.5, topSpeed: 1.5, coastTorque: 1.2 }, tyres: { grip: 1.36 }, air: { tiltTorque: 1.75 }, fuel: { capacity: 1.25, gasDrain: 1.2 } },
   },
+  /** A sturdy green truck: more pull, bigger wheels, no hurry. */
+  truck: {
+    price: 1800,
+    outline: [[-1.45, -0.2], [-1.25, -0.36], [1.3, -0.36], [1.55, -0.16], [1.46, 0.14], [0.78, 0.26], [-1.4, 0.28]],
+    set: {
+      chassis: { mass: 128, inertia: 105, comX: 0.04, comY: -0.16 },
+      wheels: { radius: 0.47, mass: 12, rearX: -1, frontX: 1.04, y: -0.56 },
+      suspension: { travel: 0.34, frequency: 2.9, damping: 0.55, bumpStop: 8 },
+      damage: { engineX: 1.05, engineY: 0.15 },
+      voice: { cylinders: 4, idle: 26, top: 112, boom: 88, lumpy: 0.7, bark: 0.32, hiss: 0.22, bright: 1250, gears: 3 },
+      driver: { seatX: -0.2, seatY: 0.12 },
+    },
+    scale: { engine: { torque: 1.38, reverseTorque: 1.3, brakeTorque: 1.15, topSpeed: 0.9, coastTorque: 1.3 }, tyres: { grip: 1.12 }, air: { tiltTorque: 1.25 }, fuel: { capacity: 1.18, gasDrain: 1.08 } },
+  },
+  /** A tall blue ice cream van: heavy, thirsty, surprisingly quick. */
+  van: {
+    price: 5600,
+    outline: [[-1.55, -0.3], [1.48, -0.3], [1.66, -0.05], [1.28, 0.34], [0.92, 0.96], [-1.55, 1]],
+    set: {
+      chassis: { mass: 175, inertia: 160, comX: 0.05, comY: -0.26 },
+      wheels: { radius: 0.44, mass: 14, rearX: -1.04, frontX: 1.06, y: -0.52 },
+      suspension: { travel: 0.4, frequency: 2.6, damping: 0.58 },
+      damage: { engineX: 1.2, engineY: 0.2 },
+      voice: { cylinders: 3, idle: 30, top: 118, boom: 100, lumpy: 0.55, bark: 0.3, hiss: 0.3, bright: 1400, gears: 4 },
+      driver: { seatX: 0, seatY: 0.72 },
+    },
+    scale: { engine: { torque: 1.85, reverseTorque: 1.6, brakeTorque: 1.45, topSpeed: 1.08, coastTorque: 1.4 }, air: { tiltTorque: 1.95 }, fuel: { capacity: 1.35, gasDrain: 1.02 } },
+  },
+  /** A light bubblegum bathtub with big wheels: bouncy, quick, faintly ridiculous. */
+  bubble: {
+    price: 11000,
+    outline: [[-1.02, -0.36], [0.97, -0.36], [1.33, -0.1], [1.45, 0.3], [-1.53, 0.36], [-1.38, -0.1]],
+    set: {
+      chassis: { mass: 126, inertia: 108, comX: 0.02, comY: -0.3 },
+      wheels: { radius: 0.6, mass: 14, rearX: -1.05, frontX: 1.08, y: -0.58, bounce: 0.16 },
+      suspension: { travel: 0.42, frequency: 3.1, damping: 0.52 },
+      damage: { landingFrom: 0.32, engineX: -0.9, engineY: 0.25 },
+      voice: { cylinders: 6, idle: 36, top: 150, boom: 92, lumpy: 0.45, bark: 0.3, hiss: 0.18, bright: 1600, gears: 4 },
+      driver: { seatX: -0.22, seatY: 0.06 },
+    },
+    scale: { engine: { torque: 1.9, reverseTorque: 1.7, brakeTorque: 1.6, topSpeed: 1.28, coastTorque: 1.3 }, tyres: { grip: 1.16 }, air: { tiltTorque: 1.75 }, fuel: { gasDrain: 1.08 } },
+  },
 } satisfies Record<string, Variant & { outline?: number[][]; open?: number[][] }>;
 
 export const MAPS = {
@@ -522,6 +585,21 @@ export const MAPS = {
   volcano: {
     price: 15000,
     scale: { terrain: { maxSlopeStart: 1.12, maxSlopeEnd: 1.04, hillLength: 0.92 }, hazards: { gapStart: 0.8, gapEnd: 0.8 }, coins: { value: 3 } },
+  },
+  /** Red rock at sunset: long climbs, deeper ravines and more of them. */
+  canyon: {
+    price: 3500,
+    scale: { voice: { squeal: 0.3, air: 1.05 }, tyres: { grip: 0.9 }, engine: { topSpeed: 0.97 }, terrain: { hillLength: 1.15, rollLength: 1.1, maxSlopeStart: 0.98, maxSlopeEnd: 1.02, bumpWeightEnd: 0.6 }, hazards: { gapStart: 0.9, gapEnd: 0.88, ravineDepth: 1.12, ditchSlopeEnd: 0.96, whoopSlopeEnd: 0.95 }, fuel: { canGapStart: 1.08, canGapEnd: 1.08 }, coins: { value: 1.5 } },
+  },
+  /** A murky bog: little grip, soft going and long boggy dips. */
+  bog: {
+    price: 6000,
+    scale: { voice: { squeal: 0.25, air: 0.9 }, tyres: { grip: 0.74 }, chassis: { friction: 0.34 }, engine: { topSpeed: 0.94, torque: 1.06 }, terrain: { hillLength: 1.08, rollLength: 1.12, maxSlopeStart: 0.92, maxSlopeEnd: 0.96, bumpWeightEnd: 0.62 }, hazards: { gapStart: 0.92, gapEnd: 0.9, growDistance: 0.9, whoopSlopeEnd: 0.96, ditchSlopeEnd: 0.96 }, fuel: { gasDrain: 1.08, canGapStart: 1.08, canGapEnd: 1.08 }, coins: { value: 1.6 } },
+  },
+  /** A frozen night under the lights: long glassy hills, slippery, and bridges hang low. */
+  aurora: {
+    price: 9500,
+    scale: { voice: { squeal: 0, air: 1.35 }, tyres: { grip: 0.64 }, chassis: { friction: 0.3 }, terrain: { hillLength: 1.32, rollLength: 1.2, maxSlopeStart: 0.86, maxSlopeEnd: 0.84, bumpWeightEnd: 0.45 }, hazards: { gapStart: 1.05, gapEnd: 1.02, bridgeSag: 1.2, ravineDepth: 1.08, kickerLength: 1.05 }, fuel: { canGapStart: 1.12, canGapEnd: 1.12 }, coins: { value: 2 } },
   },
 } satisfies Record<string, Variant>;
 

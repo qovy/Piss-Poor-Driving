@@ -1,8 +1,14 @@
 import { PARTS, CARS, MAPS, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
-import { noUpgrades, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
+import { noBoosts, noUpgrades, type BoostId, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 
 /** Price of the next level, or null when fully upgraded. */
 export function upgradeCost(cfg: Tuning['upgrades'], level: number): number | null {
+  if (level >= cfg.maxLevel) return null;
+  return Math.round((cfg.baseCost * cfg.costGrowth ** level) / 5) * 5;
+}
+
+/** Price of the next boost level, or null when fully upgraded. */
+export function boostCost(cfg: Tuning['boosts'], level: number): number | null {
   if (level >= cfg.maxLevel) return null;
   return Math.round((cfg.baseCost * cfg.costGrowth ** level) / 5) * 5;
 }
@@ -27,11 +33,21 @@ export function buyUpgrade(save: SaveData, id: UpgradeId, cfg: Tuning['upgrades'
   return true;
 }
 
+/** Spends coins on one boost level for the current car. False if not possible. */
+export function buyBoost(save: SaveData, id: BoostId, cfg: Tuning['boosts']): boolean {
+  const levels = save.boosts[save.car] ?? (save.boosts[save.car] = noBoosts());
+  const cost = boostCost(cfg, levels[id]);
+  if (cost === null || !pay(save, cost)) return false;
+  levels[id]++;
+  return true;
+}
+
 /** Switches to a car, buying it first if needed. False if it costs too much. */
 export function chooseCar(save: SaveData, id: CarId): boolean {
   if (!save.cars[id]) {
     if (!pay(save, CARS[id].price)) return false;
     save.cars[id] = noUpgrades();
+    save.boosts[id] = noBoosts();
   }
   save.car = id;
   return true;

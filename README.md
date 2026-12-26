@@ -3,9 +3,11 @@
 A goofy hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
 
 - Nine kinds of trouble on every road: rope bridges, seesaws, rolling logs, crates, rocks, ditches, ramps, steps and rows of mini hills. Each has a warning sign. Holding the gas down does not end well
-- Seven cars and five maps to unlock with coins, each with its own handling. Every car has its own pedals
+- Ten cars and eight maps to unlock with coins, each with its own handling. Every car has its own pedals
 - A driver to dress: guy or girl, skin, hair, shirt and hat
-- Engine, suspension, tyre and fuel tank upgrades for every car
+- A Customise tab: paint colours and finishes, built-in decals or your own drawing, wheels, tyres, bumpers and spoilers, plus pedal size, spacing, position and opacity
+- Engine, suspension, tyre and fuel tank upgrades for every car, in the Upgrades tab
+- A Boost kit tab in Upgrades with magnets, nitro, air time bonus, coin bonus and a roll cage. One kit per car
 - Coins for flips and air time, and a floppy driver who regrets everything
 - Every car has its own engine note. All sound is made by the game's own code, with no recordings
 - Works on phones and computers, turns itself sideways on an upright phone, installs like an app and plays offline
@@ -16,6 +18,7 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 |---|---|---|
 | Gas (nose up in the air) | Right arrow or D | Right pedal |
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
+| Nitro (once bought) | N, Shift or the Nitro button | Nitro button |
 | New run | R, or Enter after a crash | Go again button |
 | Pause | Escape or P | Pause button |
 | Sound on or off | M | Speaker button in the garage or on the pause screen |
@@ -47,6 +50,7 @@ python3.13 -m venv art/.venv
 art/.venv/bin/pip install bpy numpy scipy scikit-image pillow
 art/.venv/bin/python art/make.py                 # everything, up to an hour
 art/.venv/bin/python art/make.py cars:banger     # one thing
+art/.venv/bin/python art/extras.py               # extra cars, maps and the paint masks
 ```
 
 ## Dependencies

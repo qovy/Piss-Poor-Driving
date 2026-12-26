@@ -13,6 +13,7 @@ export class DamageView {
   private readonly pose = { x: 0, y: 0, angle: 0 };
   private wait = 0;
   private scrape = 0;
+  private nitroWait = 0;
 
   constructor(scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning) {
     this.smoke = scene.add.particles(0, 0, 'smoke', {
@@ -62,6 +63,21 @@ export class DamageView {
         const at = c.contact.isTouching() ? c.contact.getWorldManifold(null)?.points[0] : null;
         if (at) { this.spray(at, 2); break; }
       }
+    }
+  }
+
+  /** Blue flames out of the exhaust while nitro is burning. */
+  nitro(dt: number): void {
+    this.nitroWait -= dt;
+    if (this.nitroWait > 0) return;
+    this.nitroWait = 0.022;
+    const { voice: v } = this.t, { body } = this.car.chassis, c = body.getPosition();
+    for (let i = 0; i < 2; i++) {
+      const back = body.getWorldVector({ x: -(3.6 + Math.random() * 2.4), y: (Math.random() - 0.5) * 0.7 + 0.12 });
+      const p = body.getWorldPoint({ x: v.exhaustX - i * 0.22, y: v.exhaustY + (Math.random() - 0.5) * 0.05 });
+      this.exhaust.setParticleSpeed(px(back.x), px(-back.y));
+      this.exhaust.setParticleTint(i ? 0xa8e8ff : 0x4fb8ff);
+      this.exhaust.emitParticleAt(px(p.x - c.x), px(c.y - p.y), 1);
     }
   }
 

@@ -192,6 +192,13 @@ export const SOUNDS = {
   shift: () => { const n = band(37, 800, 900), low = rumble(38, 500); return shot(0.26, (t) => Math.tanh(2.5 * (n() * 5 + low() * 7) * fade(t, 0.055) * (0.45 + 0.55 * Math.sin(TAU * 62 * t) ** 2))); },
   jingle: () => { const beat = 0.21, notes = tune(JINGLE, beat); return shot(3.4, (t) => notes.reduce((s, [n, at]) => (t < at || t > at + 0.8 ? s : s + bell(t - at, note(n, 1046.5), 0.17, [[1, 1], [2.76, 0.3], [5.4, 0.1]])), 0), 0.6); },
   click: () => { const n = band(19, 1700, 1500); return shot(0.05, (t) => n() * 4 * fade(t, 0.006) + Math.sin(TAU * 340 * t) * fade(t, 0.01), 0.6); },
+  /** Nitro kicked in: a rising whoosh with a hard edge of flame. */
+  nitro: () => { const n = band(41, 1500, 1300), low = rumble(42, 240); let turn = 0; return shot(0.95, (t) => {
+    const hz = 150 + 950 * Math.min(1, t / 0.28) + 90 * Math.sin(TAU * 11 * t);
+    turn += hz / RATE;
+    const env = Math.min(1, t / 0.05) * fade(Math.max(0, t - 0.16), 0.26);
+    return Math.tanh(1.8 * ((Math.sin(TAU * turn) * 0.5 + 0.45 * Math.sin(TAU * turn * 2.01)) * 0.7 + Math.tanh(4 * (n() + 0.8 * low())) * 0.7)) * env;
+  }, 0.82); },
   buy: () => shot(0.75, (t) => bell(t, 520, 0.03, METAL) + bell(t - 0.09, 1568, 0.2, CHIME) + 0.8 * bell(t - 0.13, 2093, 0.22, CHIME)),
   spool: () => { const n = band(39, 2400, 260); return loop(1, (t) => 0.55 * Math.sin(TAU * 2400 * t) + 0.12 * Math.sin(TAU * 4800 * t) + 2.2 * n(), 0.6, 1); },
   wind: () => { const n = band(21, 420, 500), m = band(22, 900, 700); return loop(3, (t) => n() * (1 + 0.35 * Math.sin((TAU * t) / 1.5)) + 0.4 * m()); },

@@ -28,12 +28,20 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 
 /* Hangs from a hinge at the top of the picture, so it swings away when pressed. */
 .pedal {
+  /* The garage can change these four. With the defaults the pedals sit exactly where they always did. */
+  --pedal-base: clamp(106px, 31cqh, 168px);
+  --pedal-h: calc(var(--pedal-base) * var(--pedal-size, 1));
+  --pedal-w: calc(var(--pedal-h) * 1.6 / 1.7);
+  --pedal-inset: calc((100cqw - var(--safe-l) - var(--safe-r) - 2 * (var(--pedal-w) + 6px)) * var(--pedal-inward, 0) / 2);
+  --pedal-room: max(0px, (100cqw - var(--safe-l) - var(--safe-r) - 2 * (var(--pedal-w) + 6px)) * (1 - var(--pedal-inward, 0)));
+  --pedal-slide-r: min(var(--pedal-shift-pos, 0) * 18cqw, var(--pedal-room));
+  --pedal-slide-l: min(var(--pedal-shift-neg, 0) * 18cqw, var(--pedal-room));
   pointer-events: auto; position: absolute; bottom: calc(8px + var(--safe-b));
-  height: clamp(106px, 31cqh, 168px); aspect-ratio: 1.6 / 1.7; padding: 0; background: center bottom / contain no-repeat;
-  opacity: .95; filter: drop-shadow(0 6px 7px #0009); transform-origin: 50% 0; transition: transform .06s;
+  height: var(--pedal-h); aspect-ratio: 1.6 / 1.7; padding: 0; background: center bottom / contain no-repeat;
+  opacity: var(--pedal-opacity, .95); filter: drop-shadow(0 6px 7px #0009); transform-origin: 50% 0; transition: transform .06s, opacity .15s;
 }
-.pedal.gas { right: calc(6px + var(--safe-r)); }
-.pedal.brake { left: calc(6px + var(--safe-l)); }
+.pedal.gas { right: calc(6px + var(--safe-r) + var(--pedal-inset) - var(--pedal-slide-r) + var(--pedal-slide-l)); }
+.pedal.brake { left: calc(6px + var(--safe-l) + var(--pedal-inset) + var(--pedal-slide-r) - var(--pedal-slide-l)); }
 .pedal.down { transform: perspective(420px) rotateX(-24deg); opacity: 1; filter: brightness(.82) drop-shadow(0 2px 2px #000b); }
 
 @keyframes nudge { 0%, 55%, 100% { transform: none; } 75% { transform: perspective(420px) rotateX(-20deg); } }
@@ -42,6 +50,14 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 /* Dashboard */
 .hud { position: absolute; inset: 0; transition: opacity .25s; font-variant-numeric: tabular-nums; }
 .hud.faded { opacity: 0; }
+.hud.faded .nitro-button { pointer-events: none; }
+.nitro-button { pointer-events: auto; position: absolute; left: calc(14px + var(--safe-l)); top: calc(10px + var(--safe-t)); display: grid; justify-items: center; gap: 3px; min-width: 78px; padding: 5px 10px 7px; border-radius: 10px; background: #0b0c0ed9; outline: 2px solid #8d8f8c; outline-offset: -1px; box-shadow: 0 3px 9px #0008; font-size: 18px; font-weight: 700; line-height: 1; text-transform: uppercase; letter-spacing: .04em; color: #bfe9ff; touch-action: none; }
+.nitro-button .nitro-gauge { display: block; width: 56px; height: 7px; border-radius: 4px; background: #ffffff24; overflow: hidden; }
+.nitro-gauge i { display: block; height: 100%; background: linear-gradient(90deg, #2b63b8, #7fd4ff); transform-origin: 0 50%; transform: scaleX(0); }
+.nitro-button.ready { outline-color: #7fd4ff; color: #e6f7ff; }
+.nitro-button.active { background: #123a5cd9; color: #fff; }
+.nitro-button.active .nitro-gauge i { background: #fff; }
+.nitro-button.down { filter: brightness(1.2); }
 .hud-distance { text-align: center; }
 .hud-distance span { display: block; margin-top: 3px; white-space: nowrap; font-size: 18px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 8px #000a; }
 .odometer { --h: clamp(34px, 8.4cqh, 46px); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 7px; background: #0b0c0e; border: 1px solid #000; outline: 2px solid #8d8f8c; box-shadow: 0 3px 9px #0009; font-weight: 700; font-size: calc(var(--h) * .86); }
@@ -154,11 +170,17 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .stats .more { background: #6fd08c; }
 .card { grid-area: card; min-height: 0; display: flex; flex-direction: column; background: #14161af2; border-radius: 14px; box-shadow: 0 14px 40px #000a, inset 0 0 0 1px #ffffff1c; overflow: hidden; }
 .tabs { display: flex; flex: none; background: #0b0c0e; }
-.tabs button { flex: 1; min-height: clamp(44px, 12cqh, 58px); font-size: clamp(20px, 5.6cqh, 25px); font-weight: 700; background: none; color: #a5a398; }
+.tabs button { flex: 1; min-width: 0; padding: 0 3px; min-height: clamp(44px, 12cqh, 58px); font-size: clamp(15px, 4.7cqh, 23px); font-weight: 700; white-space: nowrap; background: none; color: #a5a398; }
 .tabs [aria-pressed=true] { background: #1c1f24; color: var(--white); box-shadow: inset 0 4px 0 var(--amber); }
 .tabs button:focus-visible { outline-offset: -4px; }
 .upgrades, .picks, .looks { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-x pan-y; padding: clamp(6px, 1.8cqh, 16px) clamp(10px, 1.6cqw, 20px); }
-.upgrades { display: grid; align-content: space-evenly; }
+.upgrades { display: flex; flex-direction: column; overflow: hidden; }
+.subtabs { display: flex; flex: none; gap: 6px; padding: 0 0 5px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs button { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border-radius: 18px; background: #ffffff12; color: #bbb8ac; font-size: clamp(15px, 3.4cqh, 19px); font-weight: 700; white-space: nowrap; }
+.subtabs button[aria-pressed=true] { background: var(--amber); color: #1c1503; }
+.upgrade-list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-x pan-y; display: grid; align-content: space-evenly; }
+.upgrades .boost-icon { height: clamp(40px, 10cqh, 72px); padding: 2px; }
 .upgrades section { display: grid; grid-template-columns: clamp(58px, 15cqh, 92px) minmax(0, 1fr) auto; gap: clamp(10px, 1.4cqw, 18px); align-items: center; padding: clamp(3px, 1.4cqh, 14px) 0; }
 .upgrades section + section { border-top: 1px solid #ffffff17; }
 .part { display: block; width: 100%; height: clamp(48px, 13.5cqh, 84px); object-fit: contain; filter: drop-shadow(0 3px 3px #000a); }
@@ -175,7 +197,11 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .buy.maxed::before { display: none; }
 .picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(clamp(104px, 27cqh, 150px), 1fr); gap: clamp(6px, 1cqw, 12px); }
 .picks section { position: relative; grid-column: span 3; border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #41474f, #1e2125 75%); box-shadow: 0 2px 8px #0008; }
-.picks.maps section:nth-child(n + 3) { grid-column: span 2; }
+.picks.maps { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.picks.maps section { grid-column: auto; }
+.picks.maps .face h3 { left: 6px; right: 4px; top: 5px; font-size: clamp(13px, 3.4cqh, 18px); }
+.picks.maps .buy { min-width: 0; min-height: 34px; padding: 0 7px; font-size: 16px; right: 5px; bottom: 5px; }
+.picks.maps .chosen .buy { min-height: 0; padding: 2px 7px 3px; font-size: 14px; right: 5px; bottom: 5px; }
 .face { position: absolute; inset: 0; width: 100%; padding: 0; background: none; text-align: left; }
 .face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(#0b0c0ed0, #0b0c0e00 42%); }
 .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .25s; }
@@ -210,10 +236,66 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .where span { font-size: clamp(15px, 4.2cqh, 18px); }
 .garage footer .big { flex: 1.15; min-height: clamp(48px, 13cqh, 64px); font-size: clamp(26px, 7.4cqh, 36px); }
 
+
+/* Customising: paint, decals, wheels, bolt-ons, pedals and the drawing pad */
+.customise { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: clamp(6px, 1.8cqh, 16px) clamp(10px, 1.6cqw, 20px); touch-action: pan-x pan-y; }
+.cust-tabs { flex-wrap: wrap; overflow: visible; row-gap: 5px; padding-bottom: 6px; }
+.cust-tabs button { padding: 0 10px; min-height: 34px; font-size: clamp(14px, 3.1cqh, 18px); }
+.cust-body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-x pan-y; padding: 2px 2px 4px; }
+.cust-panel h3 { margin: 0 0 2px; font-size: clamp(20px, 4.4cqh, 28px); line-height: 1; }
+.cust-panel h3 + .cust-note { margin-top: 3px; }
+.cust-note { margin: 0 0 8px; font-size: clamp(14px, 2.6cqh, 17px); color: #bbb8ac; }
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: clamp(6px, .9cqw, 10px); }
+.options button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 58px; padding: 6px 4px; border-radius: 10px; background: #23272d; box-shadow: inset 0 0 0 1px #ffffff26; font-size: 16px; font-weight: 700; line-height: 1.05; text-align: center; }
+.options button[aria-pressed=true] { background: #2e333a; box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--amber); }
+.options button:disabled { opacity: .42; }
+.options canvas { display: block; width: auto; max-width: 100%; height: 40px; margin: 0 auto; }
+.options.paints { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.options.paints button { min-height: 68px; }
+.paint-option .dot { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffff55, 0 2px 4px #0008; }
+.options.finishes { margin-top: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.options.finishes button { min-height: 44px; }
+.options.decals { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); }
+.decal-option { min-height: 78px !important; }
+.decal-option canvas { height: 38px; }
+.options.wheels, .options.tyres { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.wheel-option canvas, .tyre-option canvas { height: 54px; background: #1a1d21; border-radius: 8px; }
+.options.bumpers, .options.spoilers { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.bolt-option canvas { height: 48px; }
+.draw-open { margin-top: 10px; min-height: 46px; padding: 0 18px; border-radius: 8px; background: #30343a; box-shadow: 0 3px 0 #15171a; font-size: 19px; font-weight: 700; color: var(--white); }
+.draw-open:active { translate: 0 2px; box-shadow: none; }
+.reset-car, .reset-pedals { margin-top: 10px; min-height: 42px; padding: 0 16px; border-radius: 8px; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff2e; font-size: 17px; font-weight: 700; color: #ddd9cc; }
+.pedal-preview { position: relative; height: clamp(74px, 19cqh, 112px); margin: 2px 0 8px; border-radius: 10px; overflow: hidden; background: linear-gradient(#3a4048, #20242a 62%, #14161a 62%, #101216); box-shadow: inset 0 0 0 1px #ffffff1c; }
+.pedal-preview span { position: absolute; bottom: 4px; aspect-ratio: 1.6 / 1.7; background: center bottom / contain no-repeat; filter: drop-shadow(0 3px 4px #0009); }
+.sliders { display: grid; gap: 4px; }
+.slider { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) 3.4em; align-items: center; gap: 8px; font-size: clamp(16px, 3.2cqh, 19px); font-weight: 700; }
+.slider input { width: 100%; height: 34px; accent-color: var(--amber); touch-action: pan-x; }
+.slider output { text-align: right; font-variant-numeric: tabular-nums; color: #d8d4c7; }
+.draw-pad { position: absolute; inset: 0; z-index: 7; pointer-events: auto; display: grid; place-items: center; padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l)); background: #07080ac4; }
+.draw-card { width: min(560px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-x pan-y; display: grid; gap: clamp(6px, 1.6cqh, 10px); padding: clamp(10px, 2.4cqh, 18px) clamp(12px, 2.4cqw, 20px); border-radius: 14px; background: #1b1e23; box-shadow: 0 14px 40px #000c, inset 0 0 0 1px #ffffff22; }
+.draw-card h3 { margin: 0; font-size: clamp(22px, 5.4cqh, 30px); line-height: 1; }
+.draw-card p { margin: 0; font-size: clamp(14px, 3cqh, 17px); color: #bbb8ac; }
+.draw-area { display: block; height: clamp(96px, 30cqh, 190px); width: auto; max-width: 100%; aspect-ratio: 480 / 156; margin: 0 auto; border-radius: 10px; background: #2b3038 repeating-linear-gradient(45deg, #ffffff08 0 2px, #0000 2px 12px); box-shadow: inset 0 0 0 2px #ffffff30; touch-action: none; cursor: crosshair; }
+.draw-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.draw-inks, .draw-brushes { display: flex; gap: 6px; }
+.draw-inks button { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffff66; }
+.draw-inks button[aria-pressed=true] { box-shadow: 0 0 0 2px #1b1e23, 0 0 0 4px var(--amber); }
+.draw-brushes button { min-height: 38px; padding: 0 12px; border-radius: 8px; background: #2b3038; box-shadow: inset 0 0 0 1px #ffffff30; font-size: 16px; font-weight: 700; }
+.draw-brushes button[aria-pressed=true] { background: var(--amber); color: #1c1503; }
+.draw-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.draw-actions .big { min-height: 44px; padding: 0 16px; font-size: 19px; }
+
 @container (max-height: 480px) {
   .upgrades section { padding: 1px 0; }
   .upgrades p { display: none; }
   .upgrades h3 { margin-bottom: 7px; }
+  .subtabs button { min-height: 32px; }
+  .part { height: clamp(44px, 13cqh, 84px); }
+  .upgrades .boost-icon { height: 36px; }
+  .upgrades section[data-boost] h3 { margin-bottom: 2px; }
+  .upgrades section[data-boost] .pips i { height: 6px; }
+  .boost-list .buy { min-height: 36px; }
+  .picks.maps { grid-auto-rows: minmax(0, 1fr); }
   .buy { min-height: 40px; }
   .picks { grid-auto-rows: minmax(100px, 1fr); }
   .picks .buy { min-width: 0; min-height: 40px; padding: 0 9px; font-size: 18px; right: 6px; bottom: 6px; }
@@ -257,12 +339,12 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 @container (max-width: 780px) and (min-height: 420px) {
   .hud-dash { --dial-size: clamp(76px, 13cqw, 100px); gap: 6px; }
   .odometer { --h: 34px; }
-  .pedal { height: clamp(106px, min(31cqh, 22cqw), 168px); }
+  .pedal { --pedal-base: clamp(106px, min(31cqh, 22cqw), 168px); }
 }
 /* Tall and too narrow even for that: it sits just above the pedals. */
 @container (max-width: 560px) and (max-aspect-ratio: 4/5) {
-  .hud-dash { bottom: calc(14px + clamp(106px, 20cqh, 168px) + var(--safe-b)); }
-  .pedal { height: clamp(106px, 20cqh, 168px); }
+  .hud-dash { bottom: calc(14px + clamp(106px, 20cqh, 168px) * var(--pedal-size, 1) + var(--safe-b)); }
+  .pedal { --pedal-base: clamp(106px, 20cqh, 168px); }
 }
 @media (prefers-reduced-motion: reduce) { .pedal.nudge:not(.down), .low .pump, .board, .report, .stamp { animation: none; } }
 .loading { position: absolute; inset: 0; z-index: 8; pointer-events: auto; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: linear-gradient(#0b0c0e99, #0b0c0ecc), var(--view, none) center / cover no-repeat var(--ink); font-size: 21px; text-shadow: 0 1px 3px #000; }

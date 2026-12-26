@@ -12,6 +12,9 @@ export const CAR_INFO: Record<CarId, Info> = {
   roadster: ['The Midlife', 'Red, loud, and fooling absolutely nobody.'],
   shark: ['Loan Shark', 'All corners. 84 easy payments remaining.'],
   evader: ['Tax Evader', 'Outruns everything except the paperwork.'],
+  truck: ['Mud Mule', 'Half truck, half rust, all pull.'],
+  van: ['Brain Freeze', 'Chilly, heavy and quicker than it looks.'],
+  bubble: ['Bubble Trouble', 'Big wheels, soft springs, zero dignity.'],
 };
 export const DRIVER_INFO: Record<Look['body'], Info> = {
   guy: ['This Guy', 'Full licence. Partial attention.'],
@@ -24,6 +27,9 @@ export const MAP_INFO: Record<MapId, Info> = {
   snow: ['Mount Nope', 'Ice everywhere. Brakes are a suggestion.'],
   moon: ['Moon, Probably', 'Low gravity, lower standards.'],
   volcano: ['Hot Mess', 'Steep, crowded, and technically on fire.'],
+  canyon: ['Sunset Canyon', 'Red rock, long climbs and deeper drops.'],
+  bog: ['The Squelch', 'Little grip, long boggy dips, wet socks.'],
+  aurora: ['Aurora Ice', 'A frozen night of long glassy hills.'],
 };
 
 /** The cheapest thing still locked, as something to drive for. */

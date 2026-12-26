@@ -6,7 +6,7 @@ import { GROUND, LOOSE } from './TerrainBodies';
 import { Parts, SCRAP } from './Parts';
 import { TrackedBody } from './TrackedBody';
 
-export interface Controls { gas: boolean; brake: boolean }
+export interface Controls { gas: boolean; brake: boolean; nitro?: boolean }
 
 const CAR_GROUP = -1;
 export const CAR = 'car';
@@ -47,6 +47,8 @@ export class Car {
   shockAt = new Vec2();
   private readonly knocks: Array<{ x: number; y: number; nx: number; ny: number; speed: number }> = [];
   private readonly lastVelocity = new Vec2();
+  /** Share of every knock soaked up by the roll cage, 0 to 1. */
+  armour = 0;
   /** How far the springs settle under the car's own weight. */
   private readonly droop: number;
   private throttle = 0;
@@ -130,10 +132,11 @@ export class Car {
     return hit;
   }
 
-  step(dt: number, controls: Controls, enginePower: number): void {
+  /** nitroPower and nitroSpeed are extra shares of pull and top speed while boosting; 0 = none. */
+  step(dt: number, controls: Controls, enginePower: number, nitroPower = 0, nitroSpeed = 0): void {
     for (const w of this.wheels) w.grounded = touchesGround(w.tracked.body);
     this.airTime = this.rear.grounded || this.front.grounded ? 0 : this.airTime + dt;
-    this.drive(dt, controls, enginePower);
+    this.drive(dt, controls, enginePower, nitroPower, nitroSpeed);
     this.tilt(controls, enginePower);
     this.stiffenAtLimit();
     this.driver.step();
@@ -159,9 +162,10 @@ export class Car {
   private suffer(dt: number): void {
     let bent = false;
     for (const k of this.knocks) {
-      this.parts.hit(k.x, k.y, k.speed);
-      if (this.bodywork.hit(k.x, k.y, k.nx, k.ny, k.speed)) bent = true;
-      if (k.speed > this.shock) { this.shock = k.speed; this.shockAt = this.chassis.body.getWorldPoint(new Vec2(k.x, k.y)); }
+      const speed = k.speed * (1 - this.armour);
+      this.parts.hit(k.x, k.y, speed);
+      if (this.bodywork.hit(k.x, k.y, k.nx, k.ny, speed)) bent = true;
+      if (speed > this.shock) { this.shock = speed; this.shockAt = this.chassis.body.getWorldPoint(new Vec2(k.x, k.y)); }
     }
     this.knocks.length = 0;
     if (bent) this.reshape();
@@ -200,7 +204,7 @@ export class Car {
     this.lostRoof = new TrackedBody(body);
   }
 
-  private drive(dt: number, { gas, brake }: Controls, power: number): void {
+  private drive(dt: number, { gas, brake }: Controls, power: number, nitroPower = 0, nitroSpeed = 0): void {
     const e = this.t.engine;
     const speed = this.forwardSpeed;
     // Pressing both pedals brakes.
@@ -213,10 +217,11 @@ export class Car {
       let target = 0;
       let torque = e.coastTorque * w.share;
       if (wantGas) {
-        target = -e.topSpeed / this.t.wheels.radius;
-        // Strong pull at low speed, tapering off near the top.
-        const fade = 1 - 0.55 * Math.min(1, Math.max(0, speed / e.topSpeed)) ** 2;
-        torque = e.torque * w.share * fade * this.throttle;
+        const top = e.topSpeed * (1 + nitroSpeed);
+        target = -top / this.t.wheels.radius;
+        // Strong pull at low speed, tapering off near the top. Nitro adds pull all the way up.
+        const fade = 1 - 0.55 * Math.min(1, Math.max(0, speed / top)) ** 2;
+        torque = e.torque * (1 + nitroPower) * w.share * fade * this.throttle;
       } else if (reversing) {
         target = e.reverseSpeed / this.t.wheels.radius;
         torque = e.reverseTorque * w.share * this.throttle;

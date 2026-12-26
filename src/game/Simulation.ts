@@ -10,6 +10,7 @@ import { Stunts, type Stunt } from './Stunts';
 import { ChunkManager } from '../terrain/ChunkManager';
 import type { HazardKind } from '../terrain/hazards';
 import { TerrainGenerator } from '../terrain/TerrainGenerator';
+import { noBoosts, type BoostLevels } from '../save/SaveStore';
 
 export type RunState = 'driving' | 'crashed' | 'stopped';
 
@@ -35,6 +36,9 @@ export class Simulation {
   time = 0;
   /** Coins earned this run, from pickups and stunts. */
   coins = 0;
+  /** Nitro charge, 0 to 1, and seconds of boost left. */
+  nitroCharge = 1;
+  nitroLeft = 0;
   private readonly stunts: Stunts;
   private crashTime = 0;
   private progressAt = 0;
@@ -43,8 +47,9 @@ export class Simulation {
   private events: GameEvent[] = [];
   private headHit = false;
   private spare = 0;
+  private nitroHeld = false;
 
-  constructor(readonly tuning: Tuning, readonly seed: number) {
+  constructor(readonly tuning: Tuning, readonly seed: number, readonly boosts: BoostLevels = noBoosts()) {
     this.world = new World({ gravity: new Vec2(0, -tuning.world.gravity) });
     this.terrain = new TerrainGenerator(seed, tuning.terrain, tuning.hazards);
     this.chunks = new ChunkManager(this.terrain, tuning.terrain);
@@ -55,7 +60,10 @@ export class Simulation {
     const w = tuning.wheels;
     this.car = new Car(this.world, tuning, 0, w.radius - w.y + Car.droop(tuning) + 0.02);
     this.fuel = new Fuel(tuning.fuel);
-    this.stunts = new Stunts(tuning.stunts);
+    // Air time pays more with the air-time bonus.
+    const stunts = { ...tuning.stunts };
+    stunts.airCoinsPerSecond *= 1 + tuning.boosts.airTime * boosts.airTime;
+    this.stunts = new Stunts(stunts);
     this.pickups = new Pickups(this.terrain, tuning);
     this.world.on('begin-contact', (c) => {
       const a = c.getFixtureA().getBody().getUserData();
@@ -74,6 +82,10 @@ export class Simulation {
   }
 
   get dt(): number { return 1 / this.tuning.world.stepsPerSecond; }
+
+  /** How many nitro levels this run's car has. */
+  get nitroLevel(): number { return this.boosts.nitro; }
+  get nitroActive(): boolean { return this.nitroLeft > 0 && this.nitroLevel > 0; }
 
   applyTuning(): void {
     this.world.setGravity(new Vec2(0, -this.tuning.world.gravity));
@@ -100,7 +112,9 @@ export class Simulation {
     if (driving) this.fuel.drain(this.dt, controls.gas, controls.brake);
     // An empty car rocking in a valley parks itself instead of rocking forever.
     const parked = this.fuel.empty && this.time - this.progressAt > this.tuning.fuel.giveUpTime && !this.car.airborne;
-    this.car.step(this.dt, !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0);
+    const nitro = this.nitro(driving && !this.fuel.empty, !!controls.nitro);
+    this.car.armour = Math.max(0, Math.min(0.85, this.tuning.boosts.armour * this.boosts.armour));
+    this.car.step(this.dt, !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0, nitro.power, nitro.speed);
     this.world.step(this.dt, velocityIterations, positionIterations);
     this.time += this.dt;
     this.headHit ||= this.car.roofHit;
@@ -114,14 +128,38 @@ export class Simulation {
     this.chunks.update(this.focus.x);
   }
 
+  /** Nitro on tap: a press uses a burst while there is charge, which refills while it is off. */
+  private nitro(running: boolean, pressed: boolean): { power: number; speed: number } {
+    const b = this.tuning.boosts, level = this.boosts.nitro;
+    if (level > 0 && running) {
+      if (pressed && !this.nitroHeld && this.nitroLeft <= 0 && this.nitroCharge >= 0.2) this.nitroLeft = b.nitroBaseTime + b.nitroTime * level;
+      if (this.nitroLeft > 0) {
+        this.nitroLeft = Math.max(0, this.nitroLeft - this.dt);
+        this.nitroCharge = Math.max(0, this.nitroCharge - this.dt * b.nitroBurn);
+        if (this.nitroCharge <= 0) this.nitroLeft = 0;
+      } else {
+        this.nitroCharge = Math.min(1, this.nitroCharge + this.dt * b.nitroRefill * level);
+      }
+    }
+    this.nitroHeld = pressed;
+    if (!running || level <= 0 || this.nitroLeft <= 0) return { power: 0, speed: 0 };
+    return { power: b.nitroPower * level, speed: b.nitroTopSpeed * level };
+  }
+
   private readonly touches = (x: number, y: number, r: number): boolean => this.car.touches(x, y, r);
 
   private play(): void {
-    const p = this.car.position;
+    const p = this.car.position, b = this.tuning.boosts;
     if (p.x > this.distance) { this.distance = p.x; this.progressAt = this.time; }
+    const magnet = this.boosts.magnet;
+    if (magnet > 0) this.pickups.attract(p.x, p.y, b.magnetRadius * magnet, b.magnetPull * magnet, this.dt);
+    const bonus = 1 + b.coinBonus * this.boosts.coinBonus;
     for (const pickup of this.pickups.update(p.x, this.touches)) {
       if (pickup.kind === 'fuel') this.fuel.refill();
-      else this.coins += pickup.value;
+      else {
+        pickup.value = Math.round(pickup.value * bonus);
+        this.coins += pickup.value;
+      }
       this.events.push({ type: 'pickup', pickup });
     }
     for (const stunt of this.stunts.step(this.dt, this.car.airborne, this.car.chassis.body.getAngularVelocity())) {

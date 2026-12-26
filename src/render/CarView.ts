@@ -1,11 +1,13 @@
 import type Phaser from 'phaser';
 import type { Look } from '../config/looks';
 import type { CarId, Tuning } from '../config/tuning';
+import type { CarStyle } from '../config/customise';
 import type { Car } from '../physics/Car';
 import type { LimbKind } from '../physics/Driver';
 import type { Pose, TrackedBody } from '../physics/TrackedBody';
 import { bendArm, grip, shoulder } from './arms';
 import { CAR_LOOKS, type CarLook } from './cars';
+import { preparePlayCar, type PlayCarArt } from './carArt';
 import { hatPicture } from './driverLook';
 import { drawEffects } from './effects';
 import { SoftPicture, type Bendy } from './SoftPicture';
@@ -22,6 +24,8 @@ export class CarView {
   private readonly soft: SoftPicture[] = [];
   /** Bumpers and such, where they sit on the car. */
   private readonly bits: Phaser.GameObjects.Image[];
+  /** Player bolt-ons: bumper and spoiler, with where they sit on the chassis. */
+  private readonly bolted: Array<{ img: Phaser.GameObjects.Image; at: { x: number; y: number } }> = [];
   private readonly pose: Pose = { x: 0, y: 0, angle: 0 };
   private readonly arms: Arm[];
   private readonly head: Phaser.GameObjects.Image;
@@ -32,12 +36,15 @@ export class CarView {
   /** Both halves of the roof while it is still on the car. */
   private roof: Array<{ body: TrackedBody; art: Bendy }> = [];
 
-  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly wears: Look, private readonly groundAt: (x: number) => number) {
+  private readonly art: PlayCarArt;
+
+  constructor(private readonly scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning, id: CarId, private readonly wears: Look, private readonly groundAt: (x: number) => number, style?: CarStyle) {
     const look = this.look = CAR_LOOKS[id];
+    this.art = preparePlayCar(scene.textures, id, style ?? { paint: 'stock', finish: 'gloss', decal: 'none', drawing: null, wheel: 'stock', tyre: 'stock', bumper: 'stock', spoiler: 'stock' });
     drawEffects(scene);
     const d = car.driver;
     this.shadow = this.image('shadow', 6);
-    this.bodywork(`${id}-back`, 8);
+    this.bodywork(this.art.key(`${id}-back`), 8);
     this.arms = [this.arm(8.5), this.arm(10.5)];
     this.part(d.torso, 'driver-torso', 9);
     const headScale = t.driver.headRadius / 0.24;
@@ -46,13 +53,16 @@ export class CarView {
     this.hat = hat ? this.part(d.head, hat, 10.1).setScale(headScale / ART_SCALE) : null;
     const wheelScale = t.wheels.radius / look.wheelRadius;
     const wheelDepth = look.outerWheels ? 11.2 : 10.8;
-    this.part(car.rear.tracked, `${id}-rear`, wheelDepth).setScale(wheelScale / ART_SCALE);
-    this.part(car.front.tracked, `${id}-front`, wheelDepth).setScale(wheelScale / ART_SCALE);
-    this.bodywork(`${id}-body`, 11);
+    // A player's wheel design uses one texture for both axles; stock keeps the car's own pair.
+    this.part(car.rear.tracked, this.art.wheelKey ?? `${id}-rear`, wheelDepth).setScale(wheelScale / ART_SCALE);
+    this.part(car.front.tracked, this.art.wheelKey ?? `${id}-front`, wheelDepth).setScale(wheelScale / ART_SCALE);
+    this.bodywork(this.art.key(`${id}-body`), 11);
     this.bits = car.parts.all.map((p) => this.image(`${id}-part-${p.spec.name}`, 11.05));
+    if (this.art.spoilerKey) this.bolted.push({ img: this.image(this.art.spoilerKey, 11.1), at: look.tail });
+    if (this.art.bumperKey) this.bolted.push({ img: this.image(this.art.bumperKey, 11.12), at: look.nose });
     if (look.roof) {
       const from = this.parts.length;
-      this.bodywork(`${id}-roof-back`, 8.2); this.bodywork(`${id}-roof`, 10.95);
+      this.bodywork(this.art.key(`${id}-roof-back`), 8.2); this.bodywork(this.art.key(`${id}-roof`), 10.95);
       this.roof = this.parts.slice(from);
     }
   }
@@ -94,6 +104,10 @@ export class CarView {
       const p = (tracked ?? car.chassis).pose(alpha, pose), at = tracked ? p : local(p, ...this.seat(spec.x, spec.y));
       art.setPosition(px(at.x), px(-at.y)).setRotation(-p.angle);
     });
+    for (const { img, at: where } of this.bolted) {
+      const p = car.chassis.pose(alpha, pose), at = local(p, ...this.seat(where.x, where.y));
+      img.setPosition(px(at.x), px(-at.y)).setRotation(-p.angle);
+    }
     const face = car.driver.limp || car.airTime > 0.45 ? 'driver-head-panic' : 'driver-head';
     if (this.head.texture.key !== face) this.head.setTexture(face);
     if (!this.ragdoll) this.holdWheel(alpha);
@@ -144,6 +158,7 @@ export class CarView {
   destroy(): void {
     for (const p of this.parts) p.art.destroy();
     for (const b of this.bits) b.destroy();
+    for (const b of this.bolted) b.img.destroy();
     for (const a of this.arms) { a.upper.destroy(); a.fore.destroy(); }
     this.shadow.destroy();
   }

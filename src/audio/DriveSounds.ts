@@ -23,6 +23,7 @@ export class DriveSounds {
   private streak = 0;
   private sinceCoin = 9;
   private misfire = 0;
+  private nitroOn = false;
   private started = false;
   private readonly states: string[];
 
@@ -49,7 +50,9 @@ export class DriveSounds {
     this.misfire -= dt;
     const hurt = car.parts.engine > t.damage.smokeFrom ? car.parts.engine : 0;
     if (this.misfire < -0.05 && Math.random() < hurt * dt * 9) this.misfire = 0.05 + Math.random() * 0.06;
-    sound.rev(running ? (0.42 + 0.58 * this.throttle) * (this.misfire > 0 ? 0.15 : 1) : 0, v.idle + (v.top - v.idle) * this.revs, 1500 + 2200 * this.revs + v.bright * this.throttle, this.throttle);
+    sound.rev(running ? (0.42 + 0.58 * this.throttle + (sim.nitroActive ? 0.14 : 0)) * (this.misfire > 0 ? 0.15 : 1) : 0, v.idle + (v.top - v.idle) * Math.min(1.12, this.revs + (sim.nitroActive ? 0.12 : 0)), 1500 + 2200 * this.revs + v.bright * this.throttle + (sim.nitroActive ? 900 : 0), this.throttle);
+    if (sim.nitroActive && !this.nitroOn) sound.play('nitro', 0.75);
+    this.nitroOn = sim.nitroActive;
     this.forced(dt, gas, gear, ground);
 
     const quick = Math.min(1, speed / 16);

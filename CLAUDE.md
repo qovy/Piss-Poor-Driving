@@ -19,6 +19,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/game/Simulation.ts`: one run, with no Phaser or browser code, so tests can drive it
 - `art/`: Python models rendered with Blender into `public/art/*.webp`. `art/make.py` renders all or some; `QUICK=1` gives fast drafts (never commit those). See the README for setup
 - `src/render/`: drawing only, reads the simulation. `pictures.ts` loads the current map's pictures and frees the last map's; `themes.ts` lists what each map uses; `pictures.json` is written by `art/items.py index`. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
+- `src/audio/`: `synth.ts` works out every sound from sums (no audio files), `Sound.ts` plays them, `DriveSounds.ts` listens to a run and changes nothing in it
 - `src/pwa/` and `scripts/offline.ts`: service worker. Its file list is made at build time
 - `src/scenes/DriveScene.ts`: wires the parts together; holds no rules. `BackdropScene.ts`: parallax sky, skips hidden pixels
 - `.github/workflows/deploy.yml`: builds and deploys `main` to GitHub Pages, nothing else. Ask the owner before changing it
@@ -41,6 +42,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - The Tax Evader has a closed roof (`chassis.open` in `tuning.ts`). It stays on until the run ends: landing on it is a wreck, and it comes off then (`Car.wreck`). Its roof is a separate picture (`<car>-roof`, `-roof-back`)
 - Every car sheds parts (`Parts.ts`): a knock loosens one, it hangs, it drops. They are cut out of the model by `layers(..., parts=...)` in `art/cars.py`, which also writes `src/config/parts.json`. Never edit that file by hand
 - Bodywork is soft (`Crumple.ts`): dents move both the picture (`SoftPicture.ts`) and the collision outline. Damage and smoke are for show and never slow the car
+- Each car's engine note is its `voice` in `tuning.ts`; maps set the wind and tyre noise there too. Phone speakers play almost nothing below 400 Hz, so every sound needs something above that. Nothing may play before the first tap, when paused or when muted
 - The dials sit in one dashboard between the pedals; `camera.dashboard` keeps the road above it
 - No real car makers' names, badges or copied shapes
 - Cars and maps are unlocked with coins. Each is a price plus differences from the base values in `CARS` and `MAPS` (`tuning.ts`), pictures (`art/cars.py`, `art/scenery.py`, `art/ground.py`) listed in `cars.ts` or `themes.ts` and a name (`names.ts`). Upgrades belong to a car, best distances to a map

@@ -19,13 +19,14 @@ export interface SaveData {
   maps: Partial<Record<MapId, number>>;
   /** How the driver looks. Saves from before this existed get the default. */
   look: Look;
+  sound: boolean;
 }
 
 export const SAVE_KEY = 'piss-poor-driving.save';
 const LIMIT = 1e9;
 
 export function emptySave(): SaveData {
-  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 }, look: defaultLook() };
+  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 }, look: defaultLook(), sound: true };
 }
 
 const whole = (v: unknown, max: number): number =>
@@ -52,6 +53,7 @@ export function readSave(text: string | null, maxLevel: number): SaveData {
   save.car = CAR_IDS.find((id) => id === r.car && save.cars[id]) ?? save.car;
   save.map = MAP_IDS.find((id) => id === r.map && save.maps[id] !== undefined) ?? save.map;
   save.look = readLook(record(r.look));
+  save.sound = r.sound !== false;
   return save;
 }
 

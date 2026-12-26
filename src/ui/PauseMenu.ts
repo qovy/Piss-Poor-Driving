@@ -1,6 +1,7 @@
 import { el } from './dom';
+import type { SoundSwitch } from './SoundButton';
 
-export interface PauseHooks { resume(): void; restart(): void; garage(): void }
+export interface PauseHooks { resume(): void; restart(): void; garage(): void; soundSwitch: SoundSwitch }
 
 export class PauseMenu {
   private readonly root: HTMLElement;
@@ -11,6 +12,7 @@ export class PauseMenu {
     this.root = el('div', 'screen pause', '', parent);
     this.root.hidden = true;
     const card = el('div', 'board', '', this.root);
+    hooks.soundSwitch.add(card);
     el('h2', '', 'Parked', card);
     el('p', '', 'Nothing can go wrong while you are here.', card);
     this.so = el('p', 'so-far', '', card);

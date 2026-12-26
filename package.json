@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "secrets": "node scripts/check-secrets.mjs",
-    "play": "node tests/play/drive.mjs && node tests/play/view.mjs && node tests/play/hazards.mjs && node tests/play/pictures.mjs && node tests/play/looks.mjs && node tests/play/perf.mjs && node tests/play/offline.mjs",
+    "play": "node tests/play/drive.mjs && node tests/play/view.mjs && node tests/play/hazards.mjs && node tests/play/pictures.mjs && node tests/play/looks.mjs && node tests/play/sound.mjs && node tests/play/perf.mjs && node tests/play/offline.mjs",
     "playtest-page": "node scripts/single-file.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run secrets"
   },

@@ -4,6 +4,7 @@ import { hatPicture } from '../render/driverLook';
 import { Portrait } from '../render/portrait';
 import { applyLoadout, currentUpgrades, upgradeCost } from '../game/Upgrades';
 import { noUpgrades, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
+import type { SoundSwitch } from './SoundButton';
 import { el, pop } from './dom';
 import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO } from './names';
 
@@ -20,6 +21,7 @@ type Tab = 'upgrades' | 'cars' | 'driver' | 'maps';
 interface Pick { tile: HTMLElement; face: HTMLButtonElement; button: HTMLButtonElement; tab: Tab; id: string; name: string; price: number; owned: () => boolean; chosen: () => boolean; choose: () => boolean }
 
 export interface GarageHooks {
+  soundSwitch: SoundSwitch;
   buyUpgrade(id: UpgradeId): boolean;
   chooseCar(id: CarId): boolean;
   chooseMap(id: MapId): boolean;
@@ -81,6 +83,7 @@ export class Garage {
     const logo = el('h1', 'logo', 'Piss Poor Driving', top);
     logo.setAttribute('aria-label', 'Piss Poor Driving');
     this.coins = el('div', 'price purse', '', top);
+    hooks.soundSwitch.add(top);
 
     this.bay = el('div', 'bay', '', this.root);
     this.ride = new Portrait(el('canvas', 'ride', '', this.bay), hooks.picture);

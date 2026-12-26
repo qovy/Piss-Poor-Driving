@@ -1,0 +1,146 @@
+import type { Tuning } from '../config/tuning';
+
+/**
+ * Every sound in the game, worked out from sums. No recordings, and no browser code, so tests can check them.
+ * Each function returns samples between -1 and 1 at RATE.
+ */
+export const RATE = 24000;
+
+type Voice = Tuning['voice'];
+type Wave = (t: number, i: number) => number;
+
+/** The same "random" numbers every time, so a sound is always the same sound. */
+function dice(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 31 - 1; };
+}
+
+function level(out: Float32Array, peak: number): Float32Array {
+  let most = 1e-9;
+  for (const v of out) most = Math.max(most, Math.abs(v));
+  for (let i = 0; i < out.length; i++) out[i]! *= peak / most;
+  return out;
+}
+
+/** A one-off sound. The ends are eased so that it never clicks. */
+function shot(seconds: number, wave: Wave, peak = 0.9): Float32Array {
+  const n = Math.round(seconds * RATE), out = new Float32Array(n), ease = RATE * 0.002, tail = Math.min(n / 3, RATE * 0.03);
+  for (let i = 0; i < n; i++) out[i] = wave(i / RATE, i) * Math.min(1, i / ease, (n - 1 - i) / tail);
+  return level(out, peak);
+}
+
+/** A sound that repeats without a seam: the end is blended into the beginning. */
+function loop(seconds: number, wave: Wave, peak = 0.8): Float32Array {
+  const n = Math.round(seconds * RATE), blend = Math.round(n * 0.15), raw = new Float32Array(n + blend);
+  for (let i = 0; i < raw.length; i++) raw[i] = wave(i / RATE, i);
+  const out = raw.slice(0, n);
+  for (let i = 0; i < blend; i++) { const k = i / blend; out[i] = raw[i]! * Math.sqrt(k) + raw[n + i]! * Math.sqrt(1 - k); }
+  return level(out, peak);
+}
+
+/** Noise with everything above `hz` softened away. */
+function rumble(seed: number, hz: number): () => number {
+  const roll = dice(seed), k = 1 - Math.exp((-2 * Math.PI * hz) / RATE);
+  let a = 0, b = 0;
+  return () => { a += (roll() - a) * k; b += (a - b) * k; return b; };
+}
+
+/** Noise around one pitch: scrapes, squeals and hisses. */
+function band(seed: number, hz: number, width: number): () => number {
+  const roll = dice(seed), r = Math.exp((-Math.PI * width) / RATE), c = 2 * r * Math.cos((2 * Math.PI * hz) / RATE);
+  let a = 0, b = 0;
+  return () => { const v = roll() * (1 - r) + c * a - r * r * b; b = a; a = v; return v; };
+}
+
+const TAU = 2 * Math.PI;
+const fade = (t: number, seconds: number) => Math.exp(-t / seconds);
+/** A struck note: a few overtones, the high ones dying first. */
+const bell = (t: number, hz: number, ring: number, tones: ReadonlyArray<readonly [number, number]>): number =>
+  t < 0 ? 0 : tones.reduce((sum, [k, v]) => sum + Math.sin(TAU * hz * k * t) * v * fade(t, ring / Math.sqrt(k)), 0);
+const CHIME = [[1, 1], [2, 0.35], [3.01, 0.18]] as const;
+const METAL = [[1, 1], [1.52, 0.8], [2.31, 0.7], [3.17, 0.5], [4.63, 0.35], [6.2, 0.2]] as const;
+
+/** Firing strokes per second in the engine loop. Playing it faster is revving. */
+export const ENGINE_HZ = 60;
+
+/**
+ * Some turns of an engine: one thump of exhaust per cylinder, no two quite alike.
+ * That unevenness is what makes it an engine and not a buzz.
+ */
+export function engine(v: Voice): Float32Array {
+  const strokes = v.cylinders * 6, gap = RATE / ENGINE_HZ, n = Math.round(strokes * gap), out = new Float32Array(n);
+  const roll = dice(v.cylinders * 77 + 5), hiss = dice(9);
+  const habit = Array.from({ length: v.cylinders }, () => [1 + roll() * v.lumpy, roll() * v.lumpy * 0.16] as const);
+  const long = Math.round(gap * 5);
+  for (let s = 0; s < strokes; s++) {
+    const [loud, late] = habit[s % v.cylinders]!, from = Math.round((s + late) * gap) + n, power = loud * (1 + roll() * v.lumpy * 0.25);
+    for (let i = 0; i < long; i++) {
+      const t = i / RATE;
+      const boom = Math.sin(TAU * v.boom * t) * fade(t, 0.014) + 0.8 * Math.sin(TAU * v.boom * 2.7 * t) * fade(t, 0.01);
+      // Small speakers play no bass at all, so the higher rattle has to carry the engine there.
+      const bark = (0.5 + v.bark) * (Math.sin(TAU * v.boom * 7.3 * t) * fade(t, 0.007) + 0.7 * Math.sin(TAU * v.boom * 12.6 * t) * fade(t, 0.005));
+      out[(from + i) % n]! += power * Math.min(1, i / 10) * (boom + bark + v.hiss * hiss() * fade(t, 0.006));
+    }
+  }
+  // Overdriving it a little, as a rusty exhaust would.
+  let mean = 0;
+  for (const x of out) mean += x / n;
+  level(out, 2.2);
+  for (let i = 0; i < n; i++) out[i] = Math.tanh(out[i]! - mean);
+  return level(out, 0.85);
+}
+
+/** Notes of the ice cream van, in half steps from C and beats. Our own tune. */
+const JINGLE = [[7, 1], [4, 1], [9, 1], [7, 1], [12, 1.5], [11, 0.5], [9, 1], [5, 1], [7, 1], [2, 1], [4, 2]] as const;
+const note = (steps: number, base = 523.25) => base * 2 ** (steps / 12);
+const tune = (notes: ReadonlyArray<readonly [number, number]>, beat: number) => { let at = 0; return notes.map(([n, b]) => { const from = at; at += b * beat; return [n, from] as const; }); };
+
+/** How each one-off and loop is made. Worked out the first time it is needed. */
+export const SOUNDS = {
+  coin: () => shot(0.4, (t) => bell(t, 988, 0.05, CHIME) + bell(t - 0.06, 1319, 0.14, CHIME)),
+  fuel: () => { const n = rumble(3, 900); return shot(0.75, (t) => {
+    const g = t % 0.13, on = t < 0.4 ? 1 : 0; // Three glugs, then a chime.
+    return on * Math.sin(TAU * (190 * g + 900 * g * g)) * fade(g, 0.05) + on * n() * 2 * fade(g, 0.03) + 0.7 * bell(t - 0.38, 660, 0.14, CHIME) + 0.7 * bell(t - 0.46, 880, 0.14, CHIME);
+  }); },
+  stunt: () => shot(0.7, (t) => [0, 4, 7, 12].reduce((s, n, i) => s + bell(t - i * 0.07, note(n), 0.16, CHIME), 0)),
+  record: () => shot(1.5, (t) => ([[0, 0], [0, 0.14], [0, 0.28], [5, 0.42], [4, 0.7], [9, 0.84]] as const).reduce((s, [n, at], i) => {
+    const u = t - at; if (u < 0) return s;
+    let brass = 0; for (let k = 1; k < 7; k++) brass += Math.sin(TAU * note(n, 349) * k * u) / k;
+    return s + brass * Math.min(1, u / 0.02) * fade(u, i === 5 ? 0.3 : 0.09);
+  }, 0)),
+  thud: () => { const n = rumble(5, 1100); return shot(0.32, (t) => Math.sin(TAU * (95 * t - 70 * t * t)) * fade(t, 0.07) + n() * 5 * fade(t, 0.035) + 0.6 * Math.sin(TAU * 430 * t) * fade(t, 0.025)); },
+  crunch: () => { const n = band(6, 1500, 1400), low = rumble(7, 500), r = dice(8); let grain = 1;
+    return shot(0.45, (t, i) => { if (i % 260 === 0) grain = 0.25 + Math.abs(r()); return Math.tanh(2 * (grain * n() * 6 * fade(t, 0.1) + low() * 4 * fade(t, 0.06))) + 0.25 * bell(t, 310, 0.1, METAL); }); },
+  clang: () => shot(0.8, (t) => bell(t, 420, 0.16, METAL) + 0.6 * bell(t - 0.17, 455, 0.12, METAL) + 0.35 * bell(t - 0.29, 440, 0.12, METAL)),
+  smash: () => { const n = band(11, 900, 1500), low = rumble(12, 260), glass = dice(13); let grain = 1;
+    const bits = Array.from({ length: 16 }, () => [0.12 + Math.abs(glass()) * 0.8, 1800 + Math.abs(glass()) * 3200] as const);
+    return shot(1.5, (t, i) => { if (i % 420 === 0) grain = 0.2 + Math.abs(glass());
+      return Math.tanh(2.5 * (low() * 9 * fade(t, 0.16) + grain * n() * 9 * fade(t, 0.26))) + 0.35 * bell(t - 0.05, 260, 0.2, METAL) + bits.reduce((s, [at, hz]) => s + (t > at && t < at + 0.25 ? 0.09 * Math.sin(TAU * hz * (t - at)) * fade(t - at, 0.04) : 0), 0); }); },
+  /** The driver leaving. */
+  whistle: () => { let turn = 0; return shot(1.3, (t) => {
+    const hz = t < 0.35 ? 700 + 1500 * (t / 0.35) : 2200 * (0.16 ** ((t - 0.35) / 0.95));
+    turn += (hz * (1 + 0.012 * Math.sin(TAU * 7 * t))) / RATE;
+    return (Math.sin(TAU * turn) + 0.12 * Math.sin(2 * TAU * turn)) * Math.min(1, (1.3 - t) / 0.4);
+  }, 0.8); },
+  /** Out of fuel. A sad horn. */
+  womp: () => { let turn = 0; const steps = [3, 2, 1, 0]; return shot(2.1, (t) => {
+    const i = Math.min(3, Math.floor(t / 0.36)), u = t - i * 0.36, wah = i === 3 ? Math.sin(TAU * 5.5 * u) : 0;
+    turn += (note(steps[i]!, 185) * (1 + 0.02 * wah - (i === 3 ? 0.03 * u : 0))) / RATE;
+    let s = 0; for (let k = 1; k < 8; k++) s += Math.sin(TAU * turn * k) / k ** (1.3 - 0.3 * wah);
+    return s * Math.min(1, u / 0.03) * (i === 3 ? Math.min(1, (2.1 - t) / 0.5) : Math.min(1, (0.36 - u) / 0.05));
+  }, 0.7); },
+  sputter: () => { const n = rumble(15, 700); const at = [0, 0.13, 0.31, 0.56, 0.72]; return shot(1, (t) => at.reduce((s, a, i) => (t < a ? s : s + (Math.sin(TAU * 74 * (t - a)) + n() * 3) * fade(t - a, 0.04) * (1 - i * 0.14)), 0)); },
+  low: () => shot(0.14, (t) => Math.sin(TAU * 880 * t) + 0.3 * Math.sin(TAU * 1760 * t), 0.5),
+  turbo: () => { const n = band(17, 3200, 2600); return shot(0.38, (t) => n() * fade(t, 0.09) * (1 + 0.6 * Math.sin(TAU * 31 * t)), 0.7); },
+  jingle: () => { const beat = 0.21, notes = tune(JINGLE, beat); return shot(3.4, (t) => notes.reduce((s, [n, at]) => (t < at || t > at + 0.8 ? s : s + bell(t - at, note(n, 1046.5), 0.17, [[1, 1], [2.76, 0.3], [5.4, 0.1]])), 0), 0.6); },
+  click: () => { const n = band(19, 1700, 1500); return shot(0.05, (t) => n() * 4 * fade(t, 0.006) + Math.sin(TAU * 340 * t) * fade(t, 0.01), 0.6); },
+  buy: () => shot(0.75, (t) => bell(t, 520, 0.03, METAL) + bell(t - 0.09, 1568, 0.2, CHIME) + 0.8 * bell(t - 0.13, 2093, 0.22, CHIME)),
+  wind: () => { const n = band(21, 420, 500), m = band(22, 900, 700); return loop(3, (t) => n() * (1 + 0.35 * Math.sin((TAU * t) / 1.5)) + 0.4 * m()); },
+  roll: () => { const n = rumble(23, 170), g = dice(24); let stone = 0; return loop(1.5, () => { const r = g(); if (r > 0.997) stone = r; stone *= 0.93; return n() + 0.05 * stone * g(); }); },
+  skid: () => { const a = band(25, 1050, 60), b = band(26, 1390, 90), c = band(27, 2300, 900); return loop(1.2, (t) => (a() + 0.7 * b()) * (1 + 0.3 * Math.sin((TAU * t) / 0.05)) + 0.8 * c()); },
+  gravel: () => { const a = band(28, 1500, 1800), g = dice(29); let k = 1; return loop(1.2, (_, i) => { if (i % 110 === 0) k = Math.abs(g()); return a() * (0.3 + k); }); },
+  scrape: () => { const a = band(30, 2100, 500), b = band(31, 3300, 700), g = rumble(32, 45); return loop(1.2, () => (a() + 0.6 * b()) * (0.3 + 9 * Math.abs(g()))); },
+  fire: () => { const n = rumble(33, 260), g = dice(34); let pop = 0; return loop(2, () => { if (g() > 0.9985) pop = 1; pop *= 0.985; return n() * 1.4 + pop * g() * 0.3; }); },
+} satisfies Record<string, () => Float32Array>;
+
+export type SoundName = keyof typeof SOUNDS;

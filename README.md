@@ -7,6 +7,7 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 - A driver to dress: guy or girl, skin, hair, shirt and hat
 - Engine, suspension, tyre and fuel tank upgrades for every car
 - Coins for flips and air time, and a floppy driver who regrets everything
+- Every car has its own engine note. All sound is made by the game's own code, with no recordings
 - Works on phones and computers, turns itself sideways on an upright phone, installs like an app and plays offline
 
 ## Controls
@@ -17,6 +18,7 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
 | New run | R, or Enter after a crash | Go again button |
 | Pause | Escape or P | Pause button |
+| Sound on or off | M | Speaker button in the garage or on the pause screen |
 
 Add `?debug` to the address for live physics sliders, or `?play` to skip the garage.
 

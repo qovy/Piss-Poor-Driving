@@ -28,6 +28,9 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { Loading } from '../ui/Loading';
 import { updateReady } from '../pwa/updates';
 import { Pedals } from '../ui/Pedals';
+import { SoundSwitch } from '../ui/SoundButton';
+import { Sound } from '../audio/Sound';
+import { DriveSounds } from '../audio/DriveSounds';
 
 /** The tuning panel is for development and playtest builds: add ?debug to the address. */
 const SHOW_TUNING = import.meta.env.DEV || import.meta.env.VITE_PLAYTEST === '1' || new URLSearchParams(location.search).has('debug');
@@ -66,6 +69,8 @@ export class DriveScene extends Phaser.Scene {
   private readonly save = new SaveStore(browserStorage(), TUNING.upgrades.maxLevel);
   /** Base tuning plus bought upgrades. This is what the car actually uses. */
   private readonly tuned = cloneTuning();
+  private readonly speaker = new Sound(TUNING.sound, this.save.data.sound);
+  private sounds!: DriveSounds;
   private garage!: Garage;
   private bestBefore = 0;
   private over!: GameOver;
@@ -87,7 +92,14 @@ export class DriveScene extends Phaser.Scene {
     this.over = new GameOver(ui, () => this.restart(false));
     const { data } = this.save;
     /** Saves straight away whenever a purchase or choice went through. */
-    const keep = (done: boolean) => { if (done) this.save.write(); return done; };
+    let purse = 0;
+    const keep = (done: boolean) => { if (done) this.save.write(); if (data.coins < purse) this.speaker.play('buy', 0.6); return done; };
+    const soundSwitch = new SoundSwitch(data.sound, (on) => { this.speaker.enabled = data.sound = on; this.save.write(); });
+    // Before the button's own action, so that a purchase can be told from a look around.
+    ui.addEventListener('click', (e) => {
+      purse = data.coins;
+      if (e.target instanceof Element && e.target.closest('button:not(.pedal)')) this.speaker.play('click', 0.35);
+    }, true);
     this.garage = new Garage(ui, data, TUNING.upgrades, {
       buyUpgrade: (id) => keep(buyUpgrade(data, id, TUNING.upgrades)),
       chooseCar: (id) => keep(chooseCar(data, id)),
@@ -95,14 +107,16 @@ export class DriveScene extends Phaser.Scene {
       changeLook: () => this.save.write(),
       drive: () => this.restart(false),
       picture: pictureUrl,
+      soundSwitch,
     });
     const visit = () => { this.retire(); this.over.hide(); this.pause.hide(); this.hud.show(false); this.pedals.show(false); this.garage.open(); };
     const button = el('button', 'big', 'Garage', this.over.buttons);
     button.type = 'button';
     button.addEventListener('click', visit);
-    this.pause = new PauseMenu(ui, { resume: () => this.setPaused(false), restart: () => this.restart(false), garage: visit });
+    this.pause = new PauseMenu(ui, { resume: () => this.setPaused(false), restart: () => this.restart(false), garage: visit, soundSwitch });
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (e.code === 'KeyM') { soundSwitch.toggle(); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') { this.setPaused(!this.pause.visible); return; }
       const confirm = (this.over.visible || this.garage.visible) && !(e.target instanceof HTMLButtonElement) && (e.code === 'Enter' || e.code === 'Space');
       if (e.code === 'KeyR' || confirm) { e.preventDefault(); this.restart(false); }
@@ -173,6 +187,7 @@ export class DriveScene extends Phaser.Scene {
     this.damage = new DamageView(this, this.sim.car, this.tuned);
     this.foreground = new ForegroundView(this, theme, seed, groundAt);
     this.pickupView = new PickupView(this, this.sim.pickups);
+    this.sounds = new DriveSounds(this.speaker, this.sim, this.tuned);
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
     this.bestBefore = this.save.best;
     this.hud.begin(this.bestBefore);
@@ -202,7 +217,8 @@ export class DriveScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    if (!this.ready || this.pause.visible || this.garage.visible) return;
+    this.speaker.prepare();
+    if (!this.ready || this.pause.visible || this.garage.visible) { this.speaker.quiet(); return; }
     if (updateReady() && !this.sim.fuel.started && !this.garage.visible) { leaveResume(); location.reload(); return; }
     const dt = delta / 1000;
     const { sim } = this;
@@ -218,6 +234,7 @@ export class DriveScene extends Phaser.Scene {
       groundAt: (x) => sim.terrain.surfaceAt(x),
     });
     this.damage.update(dt, alpha);
+    this.sounds.update(dt, this.controls);
     sim.car.shock = 0;
     this.dust.update(dt, sim.state === 'driving' && (this.controls.gas || this.controls.brake));
     const cam = this.cameras.main;
@@ -238,6 +255,7 @@ export class DriveScene extends Phaser.Scene {
       this.crashedFor += dt;
       const wait = sim.state === 'crashed' ? TUNING.ragdoll.showTime : 0;
       if (this.crashedFor > wait && !this.over.visible && !this.garage.visible) {
+        if (this.save.best > this.bestBefore && this.bestBefore > 0) this.speaker.play('record', 0.5);
         this.over.show({
           cause: sim.state, culprit: sim.culprit, distance: Math.floor(sim.distance), best: this.save.best,
           record: this.save.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins, goal: nextUnlock(this.save.data),
@@ -249,6 +267,7 @@ export class DriveScene extends Phaser.Scene {
   /** Turns what happened in the simulation into money and pop-ups. */
   private react(): void {
     for (const e of this.sim.takeEvents()) {
+      this.sounds.heard(e);
       if (e.type === 'pickup') { this.save.addCoins(e.pickup.value); this.hud.picked(e.pickup.kind); }
       if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); }
       if (e.type === 'end') { this.save.recordDistance(this.sim.distance); this.save.write(); }

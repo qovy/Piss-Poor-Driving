@@ -15,6 +15,8 @@ export const CAR_INFO: Record<CarId, Info> = {
   truck: ['Mud Mule', 'Half truck, half rust, all pull.'],
   van: ['Brain Freeze', 'Chilly, heavy and quicker than it looks.'],
   frank: ['Fast Frank', 'Extra mustard. No speed limiter.'],
+  chiron: ['Bugatti Chiron', 'Sixteen cylinders. One very expensive shortcut.'],
+  jesko: ['Koenigsegg Jesko', 'Runs out of road before it runs out of gears.'],
   skipper: ['Ship Happens', 'Won a boat race. On a mountain.'],
   bubble: ['Bubble Trouble', 'Big wheels, soft springs, zero dignity.'],
 };

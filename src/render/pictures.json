@@ -1572,5 +1572,101 @@
 "warn-whoops": {
 "w": 150,
 "h": 260
+},
+"big-chiron-back": {
+"w": 897,
+"h": 736
+},
+"big-chiron-front": {
+"w": 897,
+"h": 736
+},
+"big-jesko-back": {
+"w": 897,
+"h": 736
+},
+"big-jesko-front": {
+"w": 897,
+"h": 736
+},
+"card-chiron": {
+"w": 360,
+"h": 200
+},
+"card-jesko": {
+"w": 360,
+"h": 200
+},
+"chiron-back": {
+"w": 420,
+"h": 360
+},
+"chiron-body": {
+"w": 420,
+"h": 360
+},
+"chiron-brake": {
+"w": 272,
+"h": 289
+},
+"chiron-front": {
+"w": 90,
+"h": 90
+},
+"chiron-gas": {
+"w": 272,
+"h": 289
+},
+"chiron-part-lip": {
+"w": 32,
+"h": 12
+},
+"chiron-part-mirror": {
+"w": 28,
+"h": 24
+},
+"chiron-part-tail": {
+"w": 48,
+"h": 14
+},
+"chiron-rear": {
+"w": 90,
+"h": 90
+},
+"jesko-back": {
+"w": 420,
+"h": 360
+},
+"jesko-body": {
+"w": 420,
+"h": 360
+},
+"jesko-brake": {
+"w": 272,
+"h": 289
+},
+"jesko-front": {
+"w": 90,
+"h": 90
+},
+"jesko-gas": {
+"w": 272,
+"h": 289
+},
+"jesko-part-lip": {
+"w": 32,
+"h": 12
+},
+"jesko-part-mirror": {
+"w": 28,
+"h": 24
+},
+"jesko-part-wing": {
+"w": 62,
+"h": 48
+},
+"jesko-rear": {
+"w": 90,
+"h": 90
 }
 }

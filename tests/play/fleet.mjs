@@ -14,17 +14,17 @@ try {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   const url = `http://localhost:4194${server.config.base}?debug&seed=3`;
-  for (const [i, car] of ['truck','van','bubble','frank','skipper'].entries()) {
+  for (const [i, car] of ['truck','van','bubble','frank','skipper','chiron','jesko'].entries()) {
     await page.goto(url);
     await page.waitForFunction(() => window.ppd?.ready);
-    await page.evaluate(() => { window.ppd.save.data.coins = 50000; window.ppd.garage.open(); });
+    await page.evaluate(price => { window.ppd.save.data.coins = price; window.ppd.garage.open(); }, car === "jesko" ? 125000 : car === "chiron" ? 100000 : 50000);
     await page.tap('[data-tab=cars]');
     await page.tap(`[data-pick=car-${car}] .buy`);
     await page.waitForFunction(c => document.querySelector('.ride').dataset.shown?.startsWith(c+' '), car);
     if (i >= 3) assert.equal(await page.evaluate(() => window.ppd.save.data.coins), 0);
     await page.tap('[data-tab=customise]');
     for (const [key, choice] of Object.entries({
-      wheel: ['alloy','neon','steel','dish','stock'][i], tyre: ['chunky','snow','slick','rally','snow'][i],
+      wheel: ['alloy','neon','steel','dish','stock'][i%5], tyre: ['chunky','snow','slick','rally','snow'][i%5],
       bumper: ['bull','chrome','plough'][i%3], spoiler: ['big','ducktail','wing'][i%3],
     })) {
       await page.tap(`[data-cust=${key}s]`);

@@ -17,6 +17,8 @@ SIZE = (420*K, 360*K)
 STEEL, DARK, RUBBER, WHITE = '#abb6bb', '#303841', '#202126', '#f6f3e4'
 # Axles, height, radius, enamel, trim.
 FLEET = {
+    'chiron': (-119,120,-44,40,'#167edd','#66dbff'),
+    'jesko': (-119,120,-44,40,'#e2e8ed','#bbfa26'),
     'truck': (-100,104,-56,47,'#608533','#f3af21'),
     'van': (-104,106,-52,44,'#198bc5','#a0faff'),
     'bubble': (-105,108,-58,60,'#dd4187','#5ce1d6'),
@@ -194,10 +196,50 @@ def skipper(b,f,p,c,t):
         p['buoy'].line('#ef5421',9,*[(-97+r*cos(a),8+r*sin(a)) for r in (12,22)])
     p['rail'].line(STEEL,3,(104,39),(114,59),(162,65),(168,46))
 
+def hypercar(b,f,p,c,t,wing):
+    cockpit(b,-15,8,24,46,t)
+    carbon = '#141c29'
+    b.shape('#50869b',[(-102,25),(-48,65),(11,66),(90,18)],alpha=165)
+    b.line(carbon,6,(-103,24),(-50,65),(10,66),(90,18))
+    b.line(WHITE,2,(20,57),(61,33))
+    f.shape(c,[(-176,16),(-143,29),(-97,32),(-61,22),(32,19),(113,21),
+               (157,9),(177,-9),(170,-29),(-159,-29),(-177,-7)],paint=True)
+    for x in (-119,120):
+        f.oval(carbon,x,-39,45,49)
+    f.shape(carbon,[(-76,-23),(78,-23),(84,-34),(-85,-34)])
+    f.line(t,3,(-80,-28),(75,-28))
+    if wing:
+        f.shape(carbon,[(-83,20),(-27,10),(-59,-21),(-77,-23)])
+        f.line(t,4,(-78,-22),(-26,10),(56,16))
+        f.shape(c,[(-60,-23),(64,8),(78,3),(66,-21)],paint=True)
+        for x in (-144,-133,-122): f.line(carbon,4,(x,19),(x+7,25))
+        p['wing'].line(carbon,7,(-145,23),(-164,57))
+        p['wing'].shape(carbon,[(-189,66),(-132,57),(-137,50),(-184,54)])
+        p['wing'].line(t,3,(-188,63),(-139,55))
+        f.line(t,4,(100,18),(140,11),(157,5))
+        f.line(WHITE,6,(145,7),(171,-6))
+    else:
+        f.shape('#112442',[(-177,16),(-138,30),(-95,32),(-51,25),(-72,-5),(-154,3),(-175,-11)])
+        f.shape(carbon,[(-74,22),(-36,16),(-58,-18),(-75,-21)])
+        f.line(STEEL,5,(5,66),(-32,66),(-59,57),(-76,36),(-80,9),(-74,-11),(-58,-23),(10,-24))
+        f.line('#54ccff',3,(-53,15),(91,18))
+        for x in range(141,169,7): f.box(WHITE,x,7-(x-141)*.38,6,6,1)
+        p['tail'].box(carbon,-155,24,43,6)
+        p['tail'].box('#ff2344',-170,19,15,4)
+    f.box(STEEL,-19,10,11,3)
+    f.box('#ff283f',-169,9,15,6)
+    f.shape(carbon,[(153,-9),(175,-10),(174,-26),(162,-26)])
+    p['lip'].shape(carbon,[(159,-25),(184,-25),(183,-30),(157,-32)])
+    p['mirror'].line(carbon,4,(47,17),(36,30))
+    p['mirror'].box(t,34,32,18,8)
+
+def chiron(b,f,p,c,t): hypercar(b,f,p,c,t,False)
+def jesko(b,f,p,c,t): hypercar(b,f,p,c,t,True)
+
 def wheel(name,r,c,t):
     a = Layer()
     a.oval(RUBBER,0,0,r*.96)
-    count = dict(truck=16,van=26,bubble=12,frank=34,skipper=20)[name]
+    count = dict(chiron=36,jesko=32,truck=16,van=26,bubble=12,frank=34,skipper=20)[name]
     for i in range(count):
         u = tau*i/count
         a.line('#343538',r*4/count,*[(d*r*cos(q),d*r*sin(q)) for d,q in [(.82,u),(.99,u+.07)]])
@@ -214,6 +256,9 @@ def wheel(name,r,c,t):
         elif name=='van':
             a.line(t,4,(0,0),(x*1.5,y*1.5))
             for k in (-1,1): a.line(WHITE,3,(x,y),(x*1.25-y*k*.32,y*1.25+x*k*.32))
+        elif name in ('chiron','jesko'):
+            a.line(STEEL if name=='chiron' else t,4,(0,0),(x*1.45-y*.28,y*1.45+x*.28))
+            a.line(WHITE,2,(x*.6,y*.6),(x*1.44+y*.28,y*1.44-x*.28))
         elif name=='frank':
             a.shape(t,[(0,0),(x*1.45,y*1.45),(x-y*.6,y+x*.6)])
         else:
@@ -239,6 +284,7 @@ def pedal(name,gas,c,t):
         if name=='bubble':
             for i in range(-x+5,x,20): a.oval(t if i%3 else c,i,y-20,7)
         if name=='frank': a.line(t,6,*[(i,y-20+4*sin(i*.18)) for i in range(-x,x)])
+        if name in ('chiron','jesko'): a.line(t,5,(-x,y-22),(x,y-16))
         if name=='skipper': a.line(STEEL,6,(-x,y-20),(x,y-20))
     return a.img.crop((130*K,95*K,290*K,265*K)).resize((272,289),Image.Resampling.LANCZOS)
 

@@ -213,10 +213,10 @@ describe('the new cars and maps', () => {
   });
 });
 
-describe.each(['frank', 'skipper'] as const)('premium car %s', (car) => {
-  it('costs 50,000 once and keeps its own kit and artwork after reloading', () => {
+describe.each(['frank', 'skipper', 'chiron', 'jesko'] as const)('premium car %s', (car) => {
+  it('charges its listed price once and keeps its own kit and artwork after reloading', () => {
     const s = emptySave();
-    s.coins = 49999;
+    s.coins = (car === 'jesko' ? 125000 : car === 'chiron' ? 100000 : 50000) - 1;
     expect(chooseCar(s, car)).toBe(false);
     s.coins++;
     expect(chooseCar(s, car)).toBe(true);

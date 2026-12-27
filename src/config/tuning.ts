@@ -562,7 +562,7 @@ export const CARS = {
     },
     scale: { engine: { torque: 1.9, reverseTorque: 1.7, brakeTorque: 1.6, topSpeed: 1.28, coastTorque: 1.3 }, tyres: { grip: 1.16 }, air: { tiltTorque: 1.75 }, fuel: { gasDrain: 1.08 } },
   },
-  /** Long-wheelbase rocket hot dog. Fastest on the straights. */
+  /** Long-wheelbase rocket hot dog. Built for the straights. */
   frank: {
     price: 50000,
     outline: [[-1.66, 0.06], [-1.37, -0.22], [1.34, -0.22], [1.74, 0.04], [1.49, 0.29], [-1.44, 0.32]],
@@ -589,6 +589,32 @@ export const CARS = {
       driver: { seatX: -0.24, seatY: 0.15 },
     },
     scale: { engine: { torque: 2.82, reverseTorque: 2, brakeTorque: 2.25, topSpeed: 1.56, coastTorque: 1.6 }, tyres: { grip: 1.55 }, air: { tiltTorque: 2, groundTiltShare: 0.45 }, fuel: { capacity: 1.55, gasDrain: 1.12 } },
+  },
+  chiron: {
+    price: 100000,
+    outline: [[-1.66, 0.06], [-1.37, -0.22], [1.34, -0.22], [1.74, 0.04], [1.49, 0.29], [-1.44, 0.32]],
+    set: {
+      chassis: { mass: 164, inertia: 164, comX: 0.06, comY: -0.34 },
+      wheels: { radius: 0.4, mass: 11, rearX: -1.19, frontX: 1.2, y: -0.44 },
+      suspension: { travel: 0.32, frequency: 3.6, damping: 0.72 },
+      damage: { engineX: -1.35, engineY: 0.18 },
+      voice: { cylinders: 16, idle: 86, top: 790, boom: 84, lumpy: 0.04, bark: 0.68, hiss: 0.22, bright: 3300, layered: 1, gears: 7 },
+      driver: { seatX: -0.15, seatY: 0.08 },
+    },
+    scale: { engine: { torque: 3.32, reverseTorque: 1.6, brakeTorque: 2.55, topSpeed: 1.83, coastTorque: 1.65 }, tyres: { grip: 1.76 }, air: { tiltTorque: 2.12, groundTiltShare: 0.19 }, fuel: { capacity: 1.74, gasDrain: 1.15 } },
+  },
+  jesko: {
+    price: 125000,
+    outline: [[-1.66, 0.06], [-1.37, -0.22], [1.34, -0.22], [1.74, 0.04], [1.49, 0.29], [-1.44, 0.32]],
+    set: {
+      chassis: { mass: 138, inertia: 140, comX: 0.06, comY: -0.34 },
+      wheels: { radius: 0.4, mass: 11, rearX: -1.19, frontX: 1.2, y: -0.44 },
+      suspension: { travel: 0.32, frequency: 3.6, damping: 0.72 },
+      damage: { engineX: -1.35, engineY: 0.18 },
+      voice: { cylinders: 8, idle: 56, top: 585, boom: 118, lumpy: 0.13, bark: 0.92, hiss: 0.24, bright: 4550, layered: 1, gears: 9 },
+      driver: { seatX: -0.15, seatY: 0.08 },
+    },
+    scale: { engine: { torque: 3.05, reverseTorque: 1.6, brakeTorque: 2.34, topSpeed: 2.02, coastTorque: 1.65 }, tyres: { grip: 1.65 }, air: { tiltTorque: 1.95, groundTiltShare: 0.19 }, fuel: { capacity: 1.69, gasDrain: 1.15 } },
   },
 } satisfies Record<string, Variant & { outline?: number[][]; open?: number[][] }>;
 

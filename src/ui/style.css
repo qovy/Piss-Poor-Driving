@@ -149,8 +149,8 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .logo { margin: 0; width: clamp(170px, 56cqh, 400px); max-width: 68%; aspect-ratio: 704 / 302; background: var(--logo) center / contain no-repeat; font-size: 1px; color: transparent; filter: drop-shadow(0 6px 8px #0009); }
 .purse { font-size: clamp(28px, 8cqh, 42px); text-shadow: 0 1px 3px #000, 0 0 12px #000; }
 .bay { grid-area: bay; position: relative; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-.bay:not(.scenic)::before { content: ""; position: absolute; left: 50%; bottom: 28.5%; translate: -50% 0; width: min(94%, 66cqh, 560px); height: 7%; background: radial-gradient(closest-side, #000d 30%, #0000); }
-.ride { position: absolute; left: 50%; bottom: 31%; translate: -50% 0; width: min(100%, 72cqh, 610px); max-height: 74%; object-fit: contain; object-position: 50% 100%; }
+.bay:not(.scenic)::before { content: ""; position: absolute; left: 50%; bottom: 32.5%; translate: -50% 0; width: min(94%, 66cqh, 560px); height: 7%; background: radial-gradient(closest-side, #000d 30%, #0000); }
+.ride { position: absolute; left: 50%; bottom: 35%; translate: -50% 0; width: min(100%, 72cqh, 610px); max-height: 74%; object-fit: contain; object-position: 50% 100%; }
 /* Looking at the driver: the edges fade, as the car carries on out of the picture. */
 .close .ride { -webkit-mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000), linear-gradient(#000 74%, #0000 98%); mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000), linear-gradient(#000 74%, #0000 98%); -webkit-mask-composite: source-in; mask-composite: intersect; bottom: 14%; max-height: 90%; }
 .bay.close::before, .close .stats { display: none; }
@@ -163,9 +163,9 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .nameplate, .stats { position: relative; text-shadow: 0 1px 2px #000, 0 0 10px #000; }
 .nameplate h2 { margin: 0; font-size: clamp(26px, 8cqh, 44px); line-height: 1; }
 .nameplate p { margin: 1px 0 4px; font-size: clamp(16px, 4.4cqh, 20px); line-height: 1.1; }
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; margin: 0; max-width: 460px; }
-.stats div { display: grid; grid-template-columns: 5.2em 1fr; align-items: center; font-size: clamp(15px, 4cqh, 18px); line-height: 1.15; }
-.stats dd { position: relative; margin: 0; height: 8px; border-radius: 2px; background: #000b; box-shadow: 0 0 0 1px #ffffff30; overflow: hidden; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin: 0; width: 100%; max-width: 760px; }
+.stats div { display: grid; grid-template-columns: 4.6em 1fr; align-items: center; font-size: clamp(15px, 4.2cqh, 21px); line-height: 1.15; }
+.stats dd { position: relative; margin: 0; height: clamp(11px, 3.1cqh, 16px); border-radius: 3px; background: #000b; box-shadow: 0 0 0 1px #ffffff30; overflow: hidden; }
 .stats i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; transition: transform .35s; }
 .stats .more { background: #6fd08c; }
 .card { grid-area: card; min-height: 0; display: flex; flex-direction: column; background: #14161af2; border-radius: 14px; box-shadow: 0 14px 40px #000a, inset 0 0 0 1px #ffffff1c; overflow: hidden; }

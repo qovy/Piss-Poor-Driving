@@ -58,12 +58,19 @@ export interface GarageHooks {
 const CAR_STATS = ['Pull', 'Top speed', 'Grip', 'Fuel range'] as const;
 const MAP_STATS = ['Grip', 'Gravity', 'Steepness', 'Coin pay'] as const;
 
-/** How a car compares, 0 to 1, worked out from the values it really drives with. */
-export function statsOf(car: CarId, levels: UpgradeLevels): number[] {
+function performanceOf(car: CarId, levels: UpgradeLevels): number[] {
   const t = applyLoadout(DEFAULT_TUNING, levels, cloneTuning(), car);
   const mass = t.chassis.mass + 2 * t.wheels.mass;
-  const raw = [t.engine.torque / t.wheels.radius / mass / 17, t.engine.topSpeed / 35, t.tyres.grip / 2.75, t.fuel.capacity / t.fuel.gasDrain / 130];
-  return raw.map((v) => Math.min(1, v));
+  return [t.engine.torque / t.wheels.radius / mass, t.engine.topSpeed, t.tyres.grip, t.fuel.capacity / t.fuel.gasDrain];
+}
+
+// Compare every build against the best fully upgraded car for each stat.
+const max = DEFAULT_TUNING.upgrades.maxLevel;
+const builds = CAR_IDS.map(car => performanceOf(car, { engine: max, suspension: max, tyres: max, tank: max }));
+const limits = CAR_STATS.map((_, i) => Math.max(...builds.map(values => values[i]!)));
+
+export function statsOf(car: CarId, levels: UpgradeLevels): number[] {
+  return performanceOf(car, levels).map((value, i) => Math.min(1, value / limits[i]!));
 }
 
 /** The same for a map: what it does to any car. */

@@ -1,19 +1,19 @@
 """Derived pictures and paint masks that do not need Blender.
 
-The finished renders in public/art are made with Blender by art/make.py. This script only builds
-things on top of them, with Pillow:
+Blender supplies the original seven car renders. This script builds
+their masks, the additional models and the derived landscapes:
 
   masks  - soft masks of the painted bodywork of every car, for recolouring at run time
-  cars   - three extra cars (truck, van, bubble) derived from banger, icecream and bathtub
+  cars   - original relief models, paint masks and loose parts from fleet.py
   maps   - three extra maps (canyon, bog, aurora) colour-graded from desert, country and snow
-  parts  - adds the extra cars to src/config/parts.json
   index  - rebuilds src/render/pictures.json for everything in public/art
   shrink - re-encodes the existing art once, to stay under the size budget (only run by hand)
 
-Usage: python art/extras.py [masks cars maps parts index]   (no names = all but shrink)
-Needs Pillow and numpy. Original pictures are read from $PPD_ART_SRC if set, else public/art,
+Usage: python art/extras.py [masks cars maps index]   (no names = all but shrink)
+Needs Pillow, numpy and scipy. Original pictures are read from $PPD_ART_SRC if set, else public/art,
 so deriving from a folder of untouched originals is possible after shrink has run.
 """
+import fleet
 import io, json, math, os, sys
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
@@ -38,12 +38,6 @@ BIG = {
     'evader': dict(big=1.08, rear=-1.17, front=1.197, radius=0.36, y=-0.36),
 }
 
-# New cars: which finished car they are built from, and the paint they wear out of the factory.
-NEW_CARS = {
-    'truck': dict(base='banger', paint='#2e7a46', alt='#1d5c35'),
-    'van': dict(base='icecream', paint='#3f86cf', alt='#1f4f9e'),
-    'bubble': dict(base='bathtub', paint='#c25bc9', alt='#8a3fa8'),
-}
 # New maps: which finished map they are graded from, and how.
 NEW_MAPS = {'canyon': 'desert', 'bog': 'country', 'aurora': 'snow'}
 
@@ -142,11 +136,6 @@ def make_masks():
     for car in CARS:
         for n in mask_names(car):
             make_one_mask(car, n)
-    # New cars are painted copies of their base: same shapes, so the base masks fit them exactly.
-    for new, spec in NEW_CARS.items():
-        for n in mask_names(spec['base']):
-            src = os.path.join(MASKS, n + '.png')
-            Image.open(src).save(os.path.join(MASKS, n.replace(spec['base'], new, 1) + '.png'), optimize=True)
     print('masks written to', os.path.relpath(MASKS, ROOT))
 
 
@@ -158,37 +147,6 @@ def make_one_mask(car, name):
     os.makedirs(MASKS, exist_ok=True)
     out.save(os.path.join(MASKS, name + '.png'), optimize=True)
     return m
-
-
-def recolour(img, mask_arr, colour, finish='gloss', ref=None):
-    """Repaints a picture where the mask is set, keeping its shading. mask_arr is 0..1 at the picture's size."""
-    a = np.asarray(img.convert('RGBA'), dtype=np.float32) / 255.0
-    m = np.clip(mask_arr, 0, 1) * a[..., 3]
-    rgb = a[..., :3]
-    if ref is None:
-        sel = m > 0.25
-        if not sel.any():
-            return img.copy()
-        ref = rgb[sel].mean(0)
-    target = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], dtype=np.float32) / 255.0
-    ratio = rgb / np.maximum(ref[None, None, :], 0.05)
-    out = np.clip(ratio * target[None, None, :], 0, 1)
-    if finish == 'matte':
-        lum = (rgb * np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)).sum(-1, keepdims=True) / max(float((ref * np.array([0.2126, 0.7152, 0.0722])).sum()), 0.05)
-        flat = np.clip(target[None, None, :] * (0.35 + 0.65 * lum), 0, 1)
-        out = out * 0.35 + flat * 0.65
-    elif finish == 'metallic':
-        lum = (rgb * np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)).sum(-1, keepdims=True) / max(float((ref * np.array([0.2126, 0.7152, 0.0722])).sum()), 0.05)
-        out = np.clip(target[None, None, :] * (lum ** 1.25) * 1.15, 0, 1)
-    elif finish == 'chrome':
-        lum = (rgb * np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)).sum(-1, keepdims=True) / max(float((ref * np.array([0.2126, 0.7152, 0.0722])).sum()), 0.05)
-        out = np.clip(np.array([0.78, 0.82, 0.87], dtype=np.float32)[None, None, :] * (lum ** 1.15), 0, 1)
-    a[..., :3] = rgb * (1 - m[..., None]) + out * m[..., None]
-    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'RGBA')
-
-
-def up(mask_img, size):
-    return np.asarray(mask_img.resize(size, Image.LANCZOS), dtype=np.float32) / 255.0
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -246,48 +204,6 @@ def sky_grade(sky, top, bottom, hue_shift=0.0, sat=1.0, glow=None, glow_y=0.5, g
     out = np.clip(out, 0, 1)
     b[..., :3] = out
     return Image.fromarray((np.clip(b, 0, 1) * 255).astype(np.uint8), 'RGBA')
-
-
-def card_mask(car, img):
-    """The bodywork of the small pick-up card for a car (same rules as the big picture, simpler shapes)."""
-    h, s, v, al = hsv(img)
-    keep = al > 0.25
-    yy = np.mgrid[0:img.height, 0:img.width][0]
-    if car == 'banger':
-        m = (h > 148) & (h < 205) & (s > 0.12) & (v > 0.10)
-    elif car == 'icecream':
-        cream = (h > 14) & (h < 68) & (s > 0.03) & (s < 0.34) & (v > 0.60)
-        pink = ((h > 312) | (h < 14)) & (s > 0.12) & (s < 0.62) & (v > 0.34) & (v < 0.93)
-        m = (cream | pink) & (yy > 64)
-    elif car == 'bathtub':
-        m = (s < 0.24) & (v > 0.42) & (yy > 96)
-    else:
-        raise ValueError(car)
-    return m & keep
-
-
-def extra_cars():
-    os.makedirs(ART, exist_ok=True)
-    with open(PARTS) as fh:
-        parts = json.load(fh)
-    for new, spec in NEW_CARS.items():
-        base = spec['base']
-        # Bodywork: repaint the base pictures with the factory colour.
-        for nm, colour in ((f'{base}-body', spec['paint']), (f'{base}-back', spec['paint']),
-                           (f'big-{base}-front', spec['paint']), (f'big-{base}-back', spec['paint'])):
-            im = load(nm); mk = Image.open(os.path.join(MASKS, nm + '.png'))
-            out = recolour(im, up(mk, im.size), colour)
-            out.save(os.path.join(ART, nm.replace(base, new, 1) + '.webp'), quality=85, method=6)
-        # The card: recoloured where the car body is.
-        card = load(f'card-{base}'); cm = card_mask(base, card)
-        arr = np.asarray(Image.fromarray((cm.astype(np.float32) * 255).astype(np.uint8), 'L').filter(ImageFilter.GaussianBlur(0.4)),
-                         dtype=np.float32) / 255.0
-        recolour(card, arr, spec['paint']).save(os.path.join(ART, f'card-{new}.webp'), quality=84, method=6)
-        # Wheels, pedals and loose parts are copied as they are.
-        copied = [f'{base}-rear', f'{base}-front', f'{base}-gas', f'{base}-brake'] + [f'{base}-part-{p}' for p in parts[base]]
-        for nm in copied:
-            Image.open(os.path.join(SRC, nm + '.webp')).save(os.path.join(ART, nm.replace(base, new, 1) + '.webp'), quality=85, method=6)
-        print('car', new, 'written')
 
 
 def card_sky(card, sky, warm):
@@ -372,16 +288,6 @@ def rebuild_index():
     print('indexed', len(out), 'pictures,', sum(os.path.getsize(os.path.join(ART, f)) for f in os.listdir(ART) if f.endswith('.webp')), 'bytes')
 
 
-def rebuild_parts():
-    with open(PARTS) as fh:
-        parts = json.load(fh)
-    for new, spec in NEW_CARS.items():
-        parts[new] = json.loads(json.dumps(parts[spec['base']]))
-    parts = {k: parts[k] for k in sorted(parts)}
-    with open(PARTS, 'w') as fh:
-        json.dump(parts, fh, indent=1)
-
-
 # ---------------------------------------------------------------------------------------------------------------
 # Size budget. The finished game has to stay under the test's 6.5 MB for all of public/art. The map pictures
 # are most of it, so they are re-encoded once with a lower quality. Needs untouched originals in PPD_ART_SRC.
@@ -421,8 +327,8 @@ def shrink():
     print('shrunk existing pictures to', total, 'bytes')
 
 
-COMMANDS = {'masks': make_masks, 'cars': extra_cars, 'maps': extra_maps, 'parts': rebuild_parts, 'index': rebuild_index, 'shrink': shrink}
+COMMANDS = {'masks': make_masks, 'cars': fleet.render, 'maps': extra_maps, 'parts': fleet.render, 'index': rebuild_index, 'shrink': shrink}
 
 if __name__ == '__main__':
-    for what in sys.argv[1:] or ['masks', 'cars', 'maps', 'parts', 'index']:
+    for what in sys.argv[1:] or ['masks', 'cars', 'maps', 'index']:
         COMMANDS[what]()

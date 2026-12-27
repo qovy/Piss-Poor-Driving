@@ -506,7 +506,7 @@ export const CARS = {
     },
     scale: { engine: { torque: 1.5, reverseTorque: 1.3, brakeTorque: 1.6, topSpeed: 1.36, coastTorque: 1.2 }, tyres: { grip: 1.24 }, air: { tiltTorque: 1.35 }, fuel: { capacity: 1.12, gasDrain: 1.15 } },
   },
-  /** A rally saloon. The fastest thing here, and the only one with a roof. */
+  /** A rally saloon. The only one with a roof. */
   evader: {
     price: 25000,
     outline: [[-1.71, 0.02], [-1.5, -0.08], [1.5, -0.08], [1.78, 0.05], [1.68, 0.145], [0.41, 0.67], [-0.51, 0.67], [-1.71, 0.26]],
@@ -523,44 +523,72 @@ export const CARS = {
   /** A sturdy green truck: more pull, bigger wheels, no hurry. */
   truck: {
     price: 1800,
-    outline: [[-1.45, -0.2], [-1.25, -0.36], [1.3, -0.36], [1.55, -0.16], [1.46, 0.14], [0.78, 0.26], [-1.4, 0.28]],
+    outline: [[-1.45, -0.2], [-1.25, -0.36], [1.3, -0.36], [1.55, -0.16], [1.46, 0.14], [0.78, 0.26], [-1.47, 0.52]],
     set: {
       chassis: { mass: 128, inertia: 105, comX: 0.04, comY: -0.16 },
       wheels: { radius: 0.47, mass: 12, rearX: -1, frontX: 1.04, y: -0.56 },
       suspension: { travel: 0.34, frequency: 2.9, damping: 0.55, bumpStop: 8 },
       damage: { engineX: 1.05, engineY: 0.15 },
-      voice: { cylinders: 4, idle: 26, top: 112, boom: 88, lumpy: 0.7, bark: 0.32, hiss: 0.22, bright: 1250, gears: 3 },
+      voice: { cylinders: 4, idle: 23, top: 99, boom: 88, lumpy: 0.85, bark: 0.48, hiss: 0.22, bright: 1250, gears: 3 },
       driver: { seatX: -0.2, seatY: 0.12 },
     },
-    scale: { engine: { torque: 1.38, reverseTorque: 1.3, brakeTorque: 1.15, topSpeed: 0.9, coastTorque: 1.3 }, tyres: { grip: 1.12 }, air: { tiltTorque: 1.25 }, fuel: { capacity: 1.18, gasDrain: 1.08 } },
+    scale: { engine: { torque: 1.46, reverseTorque: 1.3, brakeTorque: 1.15, topSpeed: 0.9, coastTorque: 1.3 }, tyres: { grip: 1.12 }, air: { tiltTorque: 1.25 }, fuel: { capacity: 1.18, gasDrain: 1.08 } },
   },
-  /** A tall blue ice cream van: heavy, thirsty, surprisingly quick. */
+  /** A motorised drinks cooler: heavy, thirsty, surprisingly quick. */
   van: {
     price: 5600,
-    outline: [[-1.55, -0.3], [1.48, -0.3], [1.66, -0.05], [1.28, 0.34], [0.92, 0.96], [-1.55, 1]],
+    outline: [[-1.55, -0.3], [1.48, -0.3], [1.66, -0.05], [1.28, 0.34], [0.92, 0.96], [-1.45, 0.88]],
     set: {
       chassis: { mass: 175, inertia: 160, comX: 0.05, comY: -0.26 },
       wheels: { radius: 0.44, mass: 14, rearX: -1.04, frontX: 1.06, y: -0.52 },
-      suspension: { travel: 0.4, frequency: 2.6, damping: 0.58 },
+      suspension: { travel: 0.4, frequency: 2.85, damping: 0.65 },
       damage: { engineX: 1.2, engineY: 0.2 },
-      voice: { cylinders: 3, idle: 30, top: 118, boom: 100, lumpy: 0.55, bark: 0.3, hiss: 0.3, bright: 1400, gears: 4 },
+      voice: { cylinders: 3, idle: 41, top: 163, boom: 100, lumpy: 0.55, bark: 0.3, hiss: 0.3, bright: 1400, gears: 4 },
       driver: { seatX: 0, seatY: 0.72 },
     },
     scale: { engine: { torque: 1.85, reverseTorque: 1.6, brakeTorque: 1.45, topSpeed: 1.08, coastTorque: 1.4 }, air: { tiltTorque: 1.95 }, fuel: { capacity: 1.35, gasDrain: 1.02 } },
   },
-  /** A light bubblegum bathtub with big wheels: bouncy, quick, faintly ridiculous. */
+  /** A light gumball dispenser with big wheels: bouncy, quick, faintly ridiculous. */
   bubble: {
     price: 11000,
-    outline: [[-1.02, -0.36], [0.97, -0.36], [1.33, -0.1], [1.45, 0.3], [-1.53, 0.36], [-1.38, -0.1]],
+    outline: [[-1.02, -0.36], [0.97, -0.36], [1.33, -0.1], [1.45, 0.3], [-1.34, 0.42], [-1.38, -0.1]],
     set: {
       chassis: { mass: 126, inertia: 108, comX: 0.02, comY: -0.3 },
       wheels: { radius: 0.6, mass: 14, rearX: -1.05, frontX: 1.08, y: -0.58, bounce: 0.16 },
-      suspension: { travel: 0.42, frequency: 3.1, damping: 0.52 },
+      suspension: { travel: 0.42, frequency: 3.3, damping: 0.5 },
       damage: { landingFrom: 0.32, engineX: -0.9, engineY: 0.25 },
-      voice: { cylinders: 6, idle: 36, top: 150, boom: 92, lumpy: 0.45, bark: 0.3, hiss: 0.18, bright: 1600, gears: 4 },
+      voice: { cylinders: 6, idle: 54, top: 222, boom: 92, lumpy: 0.45, bark: 0.3, hiss: 0.46, bright: 2900, gears: 4 },
       driver: { seatX: -0.22, seatY: 0.06 },
     },
     scale: { engine: { torque: 1.9, reverseTorque: 1.7, brakeTorque: 1.6, topSpeed: 1.28, coastTorque: 1.3 }, tyres: { grip: 1.16 }, air: { tiltTorque: 1.75 }, fuel: { gasDrain: 1.08 } },
+  },
+  /** Long-wheelbase rocket hot dog. Fastest on the straights. */
+  frank: {
+    price: 50000,
+    outline: [[-1.66, 0.06], [-1.37, -0.22], [1.34, -0.22], [1.74, 0.04], [1.49, 0.29], [-1.44, 0.32]],
+    set: {
+      chassis: { mass: 134, inertia: 142, comX: 0.06, comY: -0.31 },
+      wheels: { radius: 0.4, mass: 11, rearX: -1.19, frontX: 1.2, y: -0.44 },
+      suspension: { travel: 0.32, frequency: 3.6, damping: 0.72 },
+      damage: { engineX: -1.35, engineY: 0.18 },
+      voice: { cylinders: 10, idle: 68, top: 402, boom: 142, lumpy: 0.25, bark: 0.66, hiss: 0.43, bright: 3800, gears: 7 },
+      driver: { seatX: -0.15, seatY: 0.08 },
+    },
+    scale: { engine: { torque: 2.23, reverseTorque: 1.6, brakeTorque: 1.95, topSpeed: 1.65, coastTorque: 1.4 }, tyres: { grip: 1.43 }, air: { tiltTorque: 1.85 }, fuel: { capacity: 1.42, gasDrain: 1.15 } },
+  },
+  /** A hydroplane with a land speed problem. More bite on steep grades. */
+  skipper: {
+    price: 50000,
+    outline: [[-1.56, 0.32], [-1.36, -0.24], [1.09, -0.24], [1.8, 0.37], [1.58, 0.42], [-1.3, 0.42]],
+    set: {
+      chassis: { mass: 143, inertia: 148, comX: 0.08, comY: -0.34 },
+      wheels: { radius: 0.47, mass: 12, rearX: -1.12, frontX: 1.16, y: -0.52 },
+      suspension: { travel: 0.38, frequency: 3.25, damping: 0.67 },
+      damage: { engineX: -1.36, engineY: 0.36 },
+      voice: { cylinders: 8, idle: 39, top: 257, boom: 94, lumpy: 0.58, bark: 0.64, hiss: 0.26, bright: 2350, gears: 5 },
+      driver: { seatX: -0.24, seatY: 0.15 },
+    },
+    scale: { engine: { torque: 2.82, reverseTorque: 2, brakeTorque: 2.25, topSpeed: 1.56, coastTorque: 1.6 }, tyres: { grip: 1.55 }, air: { tiltTorque: 2, groundTiltShare: 0.45 }, fuel: { capacity: 1.55, gasDrain: 1.12 } },
   },
 } satisfies Record<string, Variant & { outline?: number[][]; open?: number[][] }>;
 

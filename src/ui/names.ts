@@ -14,6 +14,8 @@ export const CAR_INFO: Record<CarId, Info> = {
   evader: ['Tax Evader', 'Outruns everything except the paperwork.'],
   truck: ['Mud Mule', 'Half truck, half rust, all pull.'],
   van: ['Brain Freeze', 'Chilly, heavy and quicker than it looks.'],
+  frank: ['Fast Frank', 'Extra mustard. No speed limiter.'],
+  skipper: ['Ship Happens', 'Won a boat race. On a mountain.'],
   bubble: ['Bubble Trouble', 'Big wheels, soft springs, zero dignity.'],
 };
 export const DRIVER_INFO: Record<Look['body'], Info> = {

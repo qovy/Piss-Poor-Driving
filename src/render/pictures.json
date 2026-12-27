@@ -167,6 +167,14 @@
 "w": 230,
 "h": 308
 },
+"big-frank-back": {
+"w": 897,
+"h": 736
+},
+"big-frank-front": {
+"w": 897,
+"h": 736
+},
 "big-girl-head-mask": {
 "w": 368,
 "h": 368
@@ -236,6 +244,14 @@
 "h": 736
 },
 "big-shark-front": {
+"w": 897,
+"h": 736
+},
+"big-skipper-back": {
+"w": 897,
+"h": 736
+},
+"big-skipper-front": {
 "w": 897,
 "h": 736
 },
@@ -324,40 +340,40 @@
 "h": 800
 },
 "bubble-back": {
-"w": 380,
-"h": 340
+"w": 420,
+"h": 360
 },
 "bubble-body": {
-"w": 380,
-"h": 340
+"w": 420,
+"h": 360
 },
 "bubble-brake": {
 "w": 272,
 "h": 289
 },
 "bubble-front": {
-"w": 150,
-"h": 150
+"w": 130,
+"h": 130
 },
 "bubble-gas": {
 "w": 272,
 "h": 289
 },
+"bubble-part-chute": {
+"w": 44,
+"h": 32
+},
 "bubble-part-lamp": {
-"w": 31,
-"h": 25
+"w": 30,
+"h": 30
 },
-"bubble-part-shower": {
-"w": 53,
-"h": 129
-},
-"bubble-part-tap": {
-"w": 41,
-"h": 51
+"bubble-part-lid": {
+"w": 68,
+"h": 34
 },
 "bubble-rear": {
-"w": 150,
-"h": 150
+"w": 130,
+"h": 130
 },
 "burnt-tree": {
 "w": 540,
@@ -465,6 +481,10 @@
 "w": 360,
 "h": 200
 },
+"card-frank": {
+"w": 360,
+"h": 200
+},
 "card-icecream": {
 "w": 360,
 "h": 200
@@ -478,6 +498,10 @@
 "h": 200
 },
 "card-shark": {
+"w": 360,
+"h": 200
+},
+"card-skipper": {
 "w": 360,
 "h": 200
 },
@@ -758,6 +782,42 @@
 "foreArm": {
 "w": 50,
 "h": 67
+},
+"frank-back": {
+"w": 420,
+"h": 360
+},
+"frank-body": {
+"w": 420,
+"h": 360
+},
+"frank-brake": {
+"w": 272,
+"h": 289
+},
+"frank-front": {
+"w": 90,
+"h": 90
+},
+"frank-gas": {
+"w": 272,
+"h": 289
+},
+"frank-part-jet": {
+"w": 52,
+"h": 56
+},
+"frank-part-pickle": {
+"w": 58,
+"h": 22
+},
+"frank-part-tip": {
+"w": 32,
+"h": 38
+},
+"frank-rear": {
+"w": 90,
+"h": 90
 },
 "fuel": {
 "w": 110,
@@ -1193,6 +1253,42 @@
 "w": 320,
 "h": 740
 },
+"skipper-back": {
+"w": 420,
+"h": 360
+},
+"skipper-body": {
+"w": 420,
+"h": 360
+},
+"skipper-brake": {
+"w": 272,
+"h": 289
+},
+"skipper-front": {
+"w": 104,
+"h": 104
+},
+"skipper-gas": {
+"w": 272,
+"h": 289
+},
+"skipper-part-buoy": {
+"w": 48,
+"h": 48
+},
+"skipper-part-flag": {
+"w": 68,
+"h": 86
+},
+"skipper-part-rail": {
+"w": 70,
+"h": 32
+},
+"skipper-rear": {
+"w": 104,
+"h": 104
+},
 "snow-1": {
 "w": 2048,
 "h": 510,
@@ -1306,12 +1402,12 @@
 "h": 76
 },
 "truck-back": {
-"w": 380,
-"h": 240
+"w": 420,
+"h": 360
 },
 "truck-body": {
-"w": 380,
-"h": 240
+"w": 420,
+"h": 360
 },
 "truck-brake": {
 "w": 272,
@@ -1325,17 +1421,17 @@
 "w": 272,
 "h": 289
 },
-"truck-part-case": {
-"w": 60,
-"h": 41
+"truck-part-lamp": {
+"w": 20,
+"h": 24
 },
-"truck-part-front": {
-"w": 35,
-"h": 31
+"truck-part-spade": {
+"w": 74,
+"h": 78
 },
-"truck-part-rear": {
-"w": 44,
-"h": 31
+"truck-part-winch": {
+"w": 40,
+"h": 20
 },
 "truck-rear": {
 "w": 104,
@@ -1358,40 +1454,40 @@
 "h": 67
 },
 "van-back": {
-"w": 400,
-"h": 440
+"w": 420,
+"h": 360
 },
 "van-body": {
-"w": 400,
-"h": 440
+"w": 420,
+"h": 360
 },
 "van-brake": {
 "w": 272,
 "h": 289
 },
 "van-front": {
-"w": 102,
-"h": 102
+"w": 98,
+"h": 98
 },
 "van-gas": {
 "w": 272,
 "h": 289
 },
-"van-part-cone": {
-"w": 67,
-"h": 116
+"van-part-ice": {
+"w": 32,
+"h": 32
 },
-"van-part-front": {
-"w": 33,
-"h": 31
+"van-part-straw": {
+"w": 52,
+"h": 46
 },
-"van-part-rear": {
-"w": 29,
-"h": 31
+"van-part-tap": {
+"w": 32,
+"h": 44
 },
 "van-rear": {
-"w": 102,
-"h": 102
+"w": 98,
+"h": 98
 },
 "vent": {
 "w": 240,

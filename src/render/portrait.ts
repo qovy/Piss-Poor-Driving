@@ -41,7 +41,10 @@ export class Portrait {
     if (turn !== this.turn) return; // Something else was picked meanwhile.
 
     const pen = this.canvas.getContext('2d')!, w = this.canvas.width, h = this.canvas.height;
-    const k = close ? w / CLOSE : CAR_PPM / big;
+    const fit = CAR_LOOKS[car];
+    const left = style.spoiler === 'stock' ? 0 : -fit.tail.x + 0.72 * fit.mount;
+    const right = style.bumper === 'stock' ? 0 : fit.nose.x + 0.5 * fit.mount;
+    const k = close ? w / CLOSE : w / Math.max(WIDE * big, 2 * left, 2 * right);
     /** The chassis middle on the canvas. */
     const at = close ? { x: w / 2 - (d.seatX + 0.08) * k, y: h * 0.5 + (d.seatY + 0.62) * k } : { x: w / 2, y: h - (t.wheels.radius - t.wheels.y) * k };
     pen.setTransform(1, 0, 0, 1, 0, 0);
@@ -73,10 +76,10 @@ export class Portrait {
 
     // Player wheels, then bolt-ons, in front of the finished car.
     if (style.wheel !== 'stock' || style.tyre !== 'stock') {
-      for (const x of [t.wheels.rearX, t.wheels.frontX]) drawWheel(pen, at.x + x * k, at.y - t.wheels.y * k, t.wheels.radius * k, style.wheel, style.tyre);
+      for (const x of [t.wheels.rearX, t.wheels.frontX]) drawWheel(pen, at.x + x * k, at.y - t.wheels.y * k, t.wheels.radius * k, style.wheel, style.tyre, fit.trim, true);
     }
     const bolt = (kind: 'bumper' | 'spoiler', id: typeof style.bumper | typeof style.spoiler, anchor: { x: number; y: number }) => {
-      const c = boltOnCanvas(kind, id);
+      const c = boltOnCanvas(kind, id, car);
       if (!c) return;
       const s = k / 100; // Sprites are drawn at 100 px per metre.
       pen.drawImage(c, at.x + anchor.x * k - BOLT_PX / 2 * s, at.y - anchor.y * k - BOLT_PX / 2 * s, BOLT_PX * s, BOLT_PX * s);

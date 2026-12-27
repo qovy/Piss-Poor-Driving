@@ -11,7 +11,7 @@ import { CAR_LOOKS } from './cars';
 
 type Pen = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
-const BOLT = 180; // Bolt-on sprites are 1.8 m square, anchor in the middle.
+const BOLT = 240; // Bolt-on sprites are 2.4 m square, anchor in the middle.
 
 /** The colour of a paint, or null when the car keeps its stock paint. */
 function paintRgb(id: CarStyle['paint']): [number, number, number] | null {
@@ -142,17 +142,34 @@ function decalRectPx(car: CarId, ppm: number, chassisX: number, chassisY: number
 }
 
 /** Draws a decal on a canvas, only where the original picture has pixels (so it never floats off the car). */
-function drawDecalOn(canvas: HTMLCanvasElement, source: CanvasImageSource, rect: { x: number; y: number; w: number; h: number }, id: DecalId, drawing: Drawing | null): void {
+function drawDecalOn(car: CarId, canvas: HTMLCanvasElement, source: CanvasImageSource, rect: { x: number; y: number; w: number; h: number }, id: DecalId, drawing: Drawing | null): void {
   if (id === 'none' || (id === 'custom' && !drawing)) return;
   const { width: w, height: h } = canvas;
   const layer = document.createElement('canvas'); layer.width = w; layer.height = h;
   const lp = layer.getContext('2d')!;
   lp.save(); lp.beginPath(); lp.rect(rect.x, rect.y, rect.w, rect.h); lp.clip();
   lp.translate(rect.x, rect.y);
-  drawDecal(lp, rect.w, rect.h, id, drawing);
+  // A solid sign is needed on the open wire basket. A keyline under the ink
+  // keeps pale and dark strokes legible against every paint colour.
+  if (car === 'trolley') {
+    lp.fillStyle = '#eab833';
+    lp.fillRect(0, 0, rect.w, rect.h);
+  }
+  const pad = rect.h * 0.07;
+  lp.translate(pad, pad);
+  const w0 = rect.w - 2 * pad, h0 = rect.h - 2 * pad;
+  if (id === 'custom' && drawing) {
+    for (const color of ['#191921', '#fff9dc']) {
+      const extra = (color === '#191921' ? 0.115 : 0.065) * h0 / w0;
+      drawStrokes(lp, w0, h0, drawing.strokes.map(s => ({ ...s, color, width: s.width + extra })));
+    }
+  }
+  drawDecal(lp, w0, h0, id, drawing);
   lp.restore();
-  lp.globalCompositeOperation = 'destination-in';
-  lp.drawImage(source, 0, 0, w, h);
+  if (car !== 'trolley') {
+    lp.globalCompositeOperation = 'destination-in';
+    lp.drawImage(source, 0, 0, w, h);
+  }
   canvas.getContext('2d')!.drawImage(layer, 0, 0);
 }
 
@@ -175,7 +192,7 @@ export function drawDecal(pen: Pen, w: number, h: number, id: DecalId, drawing: 
   const outline = (fill: string, path: () => void, line = '#1b1c1f') => { path(); pen.fillStyle = fill; pen.fill(); pen.lineWidth = lw; pen.strokeStyle = line; pen.stroke(); };
   switch (id) {
     case 'stripes': {
-      for (const [a, b] of [[0.16, 0.27], [0.36, 0.47]] as const) {
+      for (const [a, b] of [[0.2, 0.4], [0.58, 0.78]] as const) {
         outline('#f4f1e8', () => { pen.beginPath(); pen.moveTo(X(a + 0.08), Y(0.06)); pen.lineTo(X(b + 0.08), Y(0.06)); pen.lineTo(X(b - 0.1), Y(0.94)); pen.lineTo(X(a - 0.1), Y(0.94)); pen.closePath(); });
       }
       break;
@@ -202,6 +219,7 @@ export function drawDecal(pen: Pen, w: number, h: number, id: DecalId, drawing: 
       break;
     }
     case 'star': {
+      pen.translate(w / 2, 0); pen.scale(1.38, 1); pen.translate(-w / 2, 0);
       const star = (cx: number, cy: number, R: number) => { pen.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * 0.42 : R; pen[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); } pen.closePath(); };
       outline('#f4f1e8', () => star(w * 0.5, h * 0.5, S * 0.46));
       pen.fillStyle = '#c62f2a'; pen.beginPath(); pen.arc(w * 0.5, h * 0.5, S * 0.09, 0, TAU); pen.fill();
@@ -259,43 +277,52 @@ export function drawStrokes(pen: Pen, w: number, h: number, strokes: readonly St
 /* ------------------------------------------------------------------ wheels and tyres */
 
 /** Draws a complete wheel: tyre (with the chosen tread) and rim, centred on (cx, cy) with outer tyre radius R. */
-export function drawWheel(pen: Pen, cx: number, cy: number, R: number, wheel: WheelId, tyre: TyreId): void {
-  const rimR = R * 0.6;
+export function drawWheel(pen: Pen, cx: number, cy: number, R: number, wheel: WheelId, tyre: TyreId, trim = '#e8a62b', overStock = false): void {
+  const rimR = R * (tyre === 'chunky' ? 0.56 : 0.67);
   pen.save(); pen.translate(cx, cy);
 
-  // Tyre carcass.
-  const tg = pen.createRadialGradient(-R * 0.28, -R * 0.32, R * 0.15, 0, 0, R);
-  tg.addColorStop(0, '#43474b'); tg.addColorStop(0.55, '#242628'); tg.addColorStop(1, '#0d0e0f');
-  pen.fillStyle = tg; pen.beginPath(); pen.arc(0, 0, R, 0, TAU); pen.fill();
-
-  if (tyre === 'stock' || tyre === 'chunky' || tyre === 'rally') {
-    pen.strokeStyle = '#08090a'; pen.lineWidth = Math.max(1, R * 0.045);
-    const n = tyre === 'stock' ? 24 : 18;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU;
-      pen.beginPath(); pen.moveTo(Math.cos(a) * R * 0.88, Math.sin(a) * R * 0.88); pen.lineTo(Math.cos(a + 0.06) * R * 0.995, Math.sin(a + 0.06) * R * 0.995); pen.stroke();
+  // Clip the replacement sidewall around the actual factory hub, or keep
+  // the original tyre when only the rim changed.
+  if (!overStock || tyre !== 'stock') {
+    pen.save();
+    pen.scale(R, R);
+    if (overStock && wheel === 'stock') {
+      pen.beginPath(); pen.rect(-2, -2, 4, 4); pen.arc(0, 0, 0.61, 0, TAU); pen.clip('evenodd');
     }
+    const ring = (r: number, width: number, colour: string) => {
+      pen.beginPath(); pen.arc(0, 0, r, 0, TAU); pen.lineWidth = width; pen.strokeStyle = colour; pen.stroke();
+    };
+    const rubber = pen.createRadialGradient(-0.14, -0.16, 0.5, 0, 0, 1);
+    rubber.addColorStop(0, '#101114'); rubber.addColorStop(0.55, '#44464b'); rubber.addColorStop(1, '#101115');
+    pen.fillStyle = rubber; pen.beginPath(); pen.arc(0, 0, 1, 0, TAU); pen.fill();
+    if (tyre === 'slick') {
+      ring(0.79, 0.2, '#f8efd9'); ring(0.89, 0.025, '#b8afa3');
+    } else if (tyre === 'snow') {
+      ring(0.78, 0.08, '#94bde2');
+      for (let i = 0; i < 12; i++) {
+        pen.rotate(TAU / 12);
+        pen.beginPath(); pen.moveTo(0.96, -0.22); pen.lineTo(0.72, 0); pen.lineTo(0.96, 0.22);
+        pen.strokeStyle = '#151920'; pen.lineWidth = 0.13; pen.stroke();
+        pen.strokeStyle = '#d9ebfb'; pen.lineWidth = 0.075; pen.stroke();
+      }
+    } else {
+      const chunky = tyre === 'chunky', count = chunky ? 14 : 26;
+      for (let i = 0; i < count; i++) {
+        pen.rotate(TAU / count);
+        pen.fillStyle = '#0e1013';
+        pen.fillRect(chunky ? 0.74 : 0.9, -0.12, chunky ? 0.32 : 0.1, chunky ? 0.29 : 0.13);
+        if (chunky) {
+          pen.fillStyle = '#525356'; pen.fillRect(0.78, -0.105, 0.25, 0.09);
+        }
+      }
+      if (tyre === 'rally') {
+        ring(0.8, 0.16, '#ffba19');
+        pen.setLineDash([0.31, 0.11]); ring(0.8, 0.12, '#211e20');
+      } else if (chunky) ring(0.68, 0.08, trim);
+    }
+    pen.restore();
   }
-  if (tyre === 'chunky' || tyre === 'rally') {
-    const n = tyre === 'chunky' ? 18 : 22, size = tyre === 'chunky' ? 0.19 : 0.11;
-    pen.fillStyle = '#17191b';
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU;
-      pen.save(); pen.rotate(a); pen.beginPath(); pen.roundRect(R * 0.86, -R * size, R * size * 1.35, R * size * 2, R * 0.04); pen.fill(); pen.restore();
-    }
-    pen.beginPath(); pen.arc(0, 0, R * 0.77, 0, TAU); pen.lineWidth = R * (tyre === 'chunky' ? 0.05 : 0.035); pen.strokeStyle = tyre === 'chunky' ? '#34383c' : '#e2b52c'; pen.stroke();
-  } else if (tyre === 'slick') {
-    // Smooth outer band and a bold whitewall ring.
-    pen.beginPath(); pen.arc(0, 0, R * 0.9, 0, TAU); pen.lineWidth = R * 0.2; pen.strokeStyle = '#17181a'; pen.stroke();
-    pen.beginPath(); pen.arc(0, 0, R * 0.76, 0, TAU); pen.lineWidth = R * 0.075; pen.strokeStyle = '#f4f1e8'; pen.stroke();
-  } else if (tyre === 'snow') {
-    pen.beginPath(); pen.arc(0, 0, R * 0.78, 0, TAU); pen.lineWidth = R * 0.045; pen.strokeStyle = '#b9cde6'; pen.stroke();
-    pen.fillStyle = '#e8eef6';
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * TAU; pen.beginPath(); pen.arc(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9, R * 0.038, 0, TAU); pen.fill();
-      if (i % 2 === 0) { const b = a + TAU / 40; pen.beginPath(); pen.arc(Math.cos(b) * R * 0.975, Math.sin(b) * R * 0.975, R * 0.03, 0, TAU); pen.fill(); }
-    }
-  }
+  if (overStock && wheel === 'stock') { pen.restore(); return; }
 
   // Rim bed.
   pen.beginPath(); pen.arc(0, 0, rimR, 0, TAU);
@@ -316,7 +343,7 @@ export function drawWheel(pen: Pen, cx: number, cy: number, R: number, wheel: Wh
     pen.beginPath(); pen.arc(0, 0, rimR * 0.94, 0, TAU); pen.fillStyle = g; pen.fill();
     pen.fillStyle = '#18191b';
     for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.3; pen.beginPath(); pen.arc(Math.cos(a) * rimR * 0.62, Math.sin(a) * rimR * 0.62, rimR * 0.13, 0, TAU); pen.fill(); }
-    pen.beginPath(); pen.arc(0, 0, rimR * 0.24, 0, TAU); pen.fillStyle = '#f0f3f5'; pen.fill();
+    pen.beginPath(); pen.arc(0, 0, rimR * 0.24, 0, TAU); pen.fillStyle = trim; pen.fill();
     pen.beginPath(); pen.arc(-rimR * 0.06, -rimR * 0.07, rimR * 0.09, 0, TAU); pen.fillStyle = '#ffffff'; pen.fill();
   } else if (style === 'alloy') {
     chrome(0, rimR, 0.2);
@@ -329,12 +356,12 @@ export function drawWheel(pen: Pen, cx: number, cy: number, R: number, wheel: Wh
       pen.fillStyle = g; pen.fill(); pen.restore();
     }
     pen.beginPath(); pen.arc(0, 0, rimR * 0.2, 0, TAU); pen.fillStyle = '#aeb6bd'; pen.fill();
-    pen.beginPath(); pen.arc(0, 0, rimR * 0.08, 0, TAU); pen.fillStyle = '#c62f2a'; pen.fill();
+    pen.beginPath(); pen.arc(0, 0, rimR * 0.08, 0, TAU); pen.fillStyle = trim; pen.fill();
   } else if (style === 'dish') {
     chrome(0, rimR, 0.35);
     pen.beginPath(); pen.arc(0, 0, rimR * 0.7, 0, TAU); pen.fillStyle = '#202327'; pen.fill();
     const g = pen.createLinearGradient(-rimR * 0.4, -rimR * 0.4, rimR * 0.4, rimR * 0.4);
-    g.addColorStop(0, '#aab1b8'); g.addColorStop(0.5, '#545a61'); g.addColorStop(1, '#8d949b');
+    g.addColorStop(0, '#aab1b8'); g.addColorStop(0.5, trim); g.addColorStop(1, '#8d949b');
     pen.beginPath(); pen.arc(0, 0, rimR * 0.62, 0, TAU); pen.fillStyle = g; pen.fill();
     pen.fillStyle = '#e3e8ec';
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; pen.beginPath(); pen.arc(Math.cos(a) * rimR * 0.4, Math.sin(a) * rimR * 0.4, rimR * 0.055, 0, TAU); pen.fill(); }
@@ -349,7 +376,7 @@ export function drawWheel(pen: Pen, cx: number, cy: number, R: number, wheel: Wh
     }
     pen.save(); pen.shadowColor = '#39e6ff'; pen.shadowBlur = R * 0.2;
     pen.beginPath(); pen.arc(0, 0, rimR * 0.86, 0, TAU); pen.lineWidth = rimR * 0.1; pen.strokeStyle = '#39e6ff'; pen.stroke();
-    pen.beginPath(); pen.arc(0, 0, rimR * 0.3, 0, TAU); pen.lineWidth = rimR * 0.09; pen.strokeStyle = '#ff4fd8'; pen.stroke(); pen.restore();
+    pen.beginPath(); pen.arc(0, 0, rimR * 0.3, 0, TAU); pen.lineWidth = rimR * 0.09; pen.strokeStyle = trim; pen.stroke(); pen.restore();
     pen.beginPath(); pen.arc(0, 0, rimR * 0.12, 0, TAU); pen.fillStyle = '#d9fbff'; pen.fill();
   }
   // Collar between rim and tyre.
@@ -357,17 +384,10 @@ export function drawWheel(pen: Pen, cx: number, cy: number, R: number, wheel: Wh
   pen.restore();
 }
 
-/** A wheel texture in the same frame as the car's own wheel pictures: frameW pixels wide, tyre radius wheelRadius metres. */
-export function wheelCanvas(frameW: number, wheelRadius: number, wheel: WheelId, tyre: TyreId): HTMLCanvasElement {
-  const c = document.createElement('canvas'); c.width = frameW; c.height = frameW;
-  drawWheel(c.getContext('2d')!, frameW / 2, frameW / 2, wheelRadius * 100, wheel, tyre);
-  return c;
-}
-
 /* ------------------------------------------------------------------ bolt-ons */
 
 /** Draws a bumper with its anchor (where it meets the nose) at (0, 0). +x points forward. */
-export function drawBumper(pen: Pen, id: BumperId): void {
+export function drawBumper(pen: Pen, id: BumperId, trim = '#da4d28'): void {
   if (id === 'stock') return;
   pen.save(); pen.lineJoin = 'round'; pen.lineCap = 'round';
   const metal = (x0: number, y0: number, x1: number, y1: number) => {
@@ -375,54 +395,65 @@ export function drawBumper(pen: Pen, id: BumperId): void {
     g.addColorStop(0, '#f8fafc'); g.addColorStop(0.35, '#c2c9cf'); g.addColorStop(0.62, '#6b737b'); g.addColorStop(0.84, '#dce1e6'); g.addColorStop(1, '#8e969d');
     void x0; void x1; return g;
   };
+  // Chassis rail, two fasteners and a painted shock mount.
+  pen.fillStyle = '#202328'; pen.fillRect(-22, -10, 47, 20);
+  pen.fillStyle = trim; pen.fillRect(-19, -7, 37, 14);
   if (id === 'chrome') {
     pen.fillStyle = '#3c4046'; pen.beginPath(); pen.roundRect(-26, -7, 22, 13, 3); pen.fill();
     const g = metal(0, -18, 0, 14);
     pen.beginPath(); pen.roundRect(-16, -18, 62, 32, 14); pen.fillStyle = g; pen.fill(); pen.lineWidth = 2.5; pen.strokeStyle = '#1b1d20'; pen.stroke();
     pen.strokeStyle = '#ffffffcc'; pen.lineWidth = 2.5; pen.beginPath(); pen.moveTo(-2, -12); pen.lineTo(36, -12); pen.stroke();
+    pen.fillStyle = trim; pen.fillRect(-12, 3, 53, 6);
     pen.fillStyle = '#2b2f34'; pen.beginPath(); pen.arc(8, -3, 3, 0, TAU); pen.arc(34, -3, 3, 0, TAU); pen.fill();
   } else if (id === 'bull') {
     pen.fillStyle = '#34383d'; pen.beginPath(); pen.roundRect(-26, -10, 24, 18, 3); pen.fill();
     const bar = (x: number, y: number, w: number, h: number, r: number) => { pen.beginPath(); pen.roundRect(x, y, w, h, r); pen.fillStyle = metal(x, y, x + w, y + h); pen.fill(); pen.lineWidth = 2.5; pen.strokeStyle = '#17191b'; pen.stroke(); pen.strokeStyle = '#ffffffaa'; pen.lineWidth = 1.6; pen.beginPath(); pen.moveTo(x + r * 0.6, y + h * 0.28); pen.lineTo(x + w - r * 0.6, y + h * 0.28); pen.stroke(); };
     bar(4, -46, 11, 94, 5.5); bar(28, -46, 11, 94, 5.5);
     bar(4, -36, 39, 10, 5); bar(6, -4, 39, 9, 4.5); bar(4, 26, 39, 10, 5);
+    pen.fillStyle = trim; pen.fillRect(4, -4, 41, 9);
+    for (const y of [-29, 30]) {
+      pen.beginPath(); pen.arc(36, y, 8, 0, TAU); pen.fillStyle = '#fff2ae'; pen.fill(); pen.strokeStyle = '#36363b'; pen.stroke();
+    }
   } else {
     // Plough: a big steel blade angled to push the road out of the way.
     pen.fillStyle = '#34383d'; pen.beginPath(); pen.roundRect(-28, -9, 30, 18, 3); pen.fill();
     const g = pen.createLinearGradient(0, -46, 44, 44);
-    g.addColorStop(0, '#9aa3ab'); g.addColorStop(0.45, '#5e666e'); g.addColorStop(0.75, '#3f454b'); g.addColorStop(1, '#717a82');
+    g.addColorStop(0, '#9aa3ab'); g.addColorStop(0.45, trim); g.addColorStop(0.75, '#3f454b'); g.addColorStop(1, '#717a82');
     pen.beginPath(); pen.moveTo(0, -44); pen.lineTo(26, -38); pen.quadraticCurveTo(48, 0, 26, 42); pen.lineTo(0, 46); pen.lineTo(-6, 30); pen.lineTo(-6, -30); pen.closePath();
     pen.fillStyle = g; pen.fill(); pen.lineWidth = 2.5; pen.strokeStyle = '#15171a'; pen.stroke();
     pen.strokeStyle = '#e8edf1aa'; pen.lineWidth = 3; pen.beginPath(); pen.moveTo(22, -32); pen.quadraticCurveTo(40, 0, 22, 35); pen.stroke();
-    pen.fillStyle = '#e2b52c'; for (const [x, y] of [[2, -28], [2, 30], [12, 0]] as const) { pen.beginPath(); pen.arc(x, y, 2.6, 0, TAU); pen.fill(); }
+    pen.fillStyle = '#ffcc34'; for (const [x, y] of [[2, -28], [2, 30], [12, 0]] as const) { pen.beginPath(); pen.arc(x, y, 2.6, 0, TAU); pen.fill(); }
   }
   pen.restore();
 }
 
 /** Draws a spoiler with its anchor (where it meets the tail) at (0, 0). -x points backwards, -y points up. */
-export function drawSpoiler(pen: Pen, id: SpoilerId): void {
+export function drawSpoiler(pen: Pen, id: SpoilerId, trim = '#da4d28'): void {
   if (id === 'stock') return;
   pen.save(); pen.lineJoin = 'round'; pen.lineCap = 'round';
   const dark = (y0: number, y1: number) => { const g = pen.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#4a5058'); g.addColorStop(0.3, '#272b30'); g.addColorStop(1, '#121417'); return g; };
+  pen.fillStyle = '#1c1c22'; pen.fillRect(-22, -4, 45, 10);
+  pen.fillStyle = trim; pen.fillRect(-20, -4, 42, 5);
   if (id === 'ducktail') {
-    pen.beginPath(); pen.moveTo(-38, 2); pen.lineTo(12, 2); pen.quadraticCurveTo(8, -12, -6, -15); pen.lineTo(-34, -14); pen.closePath();
-    pen.fillStyle = dark(-15, 2); pen.fill(); pen.lineWidth = 2.5; pen.strokeStyle = '#121417'; pen.stroke();
+    pen.beginPath(); pen.moveTo(-52, -4); pen.lineTo(12, 2); pen.quadraticCurveTo(8, -12, -6, -15); pen.lineTo(-53, -31); pen.closePath();
+    pen.fillStyle = trim; pen.fill(); pen.lineWidth = 2.5; pen.strokeStyle = '#121417'; pen.stroke();
     pen.strokeStyle = '#aeb7bf'; pen.lineWidth = 2; pen.beginPath(); pen.moveTo(-32, -11); pen.lineTo(-6, -12); pen.stroke();
   } else if (id === 'wing') {
     pen.fillStyle = '#4b5159'; pen.strokeStyle = '#17191b'; pen.lineWidth = 2;
-    for (const x of [-34, -6]) { pen.beginPath(); pen.roundRect(x, -42, 8, 44, 3); pen.fill(); pen.stroke(); }
+    for (const x of [-19, 6]) { pen.beginPath(); pen.roundRect(x, -42, 8, 44, 3); pen.fill(); pen.stroke(); }
     const g = dark(-54, -38);
     pen.beginPath(); pen.roundRect(-52, -54, 72, 15, 5); pen.fillStyle = g; pen.fill(); pen.stroke();
-    pen.fillStyle = '#c7ced5';
+    pen.fillStyle = trim;
     for (const x of [-58, 16]) { pen.beginPath(); pen.roundRect(x, -60, 10, 30, 3); pen.fill(); pen.stroke(); }
     pen.strokeStyle = '#aeb7bf'; pen.lineWidth = 1.6; pen.beginPath(); pen.moveTo(-46, -50); pen.lineTo(14, -50); pen.stroke();
   } else {
     pen.fillStyle = '#4b5159'; pen.strokeStyle = '#17191b'; pen.lineWidth = 2;
-    for (const x of [-38, 2]) { pen.beginPath(); pen.roundRect(x, -64, 9, 66, 3); pen.fill(); pen.stroke(); }
+    for (const x of [-20, 7]) { pen.beginPath(); pen.roundRect(x, -64, 9, 66, 3); pen.fill(); pen.stroke(); }
     const g = pen.createLinearGradient(0, -80, 0, -60);
-    g.addColorStop(0, '#ef5a4a'); g.addColorStop(0.4, '#c62f2a'); g.addColorStop(1, '#7d1915');
+    g.addColorStop(0, '#ef5a4a'); g.addColorStop(0.4, trim); g.addColorStop(1, '#7d1915');
     pen.beginPath(); pen.roundRect(-58, -80, 88, 19, 6); pen.fillStyle = g; pen.fill(); pen.stroke();
     pen.strokeStyle = '#f4f1e8'; pen.lineWidth = 3; pen.beginPath(); pen.moveTo(-50, -70); pen.lineTo(22, -70); pen.stroke();
+    pen.fillStyle = trim; pen.fillRect(-56, -49, 84, 8);
     pen.fillStyle = '#22262b';
     for (const x of [-66, 24]) { pen.beginPath(); pen.roundRect(x, -88, 12, 38, 4); pen.fill(); pen.stroke(); }
   }
@@ -430,12 +461,14 @@ export function drawSpoiler(pen: Pen, id: SpoilerId): void {
 }
 
 /** A bolt-on sprite (or null for stock) with its anchor in the middle for Phaser to place. */
-export function boltOnCanvas(kind: 'bumper' | 'spoiler', id: BumperId | SpoilerId): HTMLCanvasElement | null {
+export function boltOnCanvas(kind: 'bumper' | 'spoiler', id: BumperId | SpoilerId, car: CarId): HTMLCanvasElement | null {
   if (id === 'stock') return null;
   const c = document.createElement('canvas'); c.width = BOLT; c.height = BOLT;
   const pen = c.getContext('2d')!;
   pen.translate(BOLT / 2, BOLT / 2);
-  if (kind === 'bumper') drawBumper(pen, id as BumperId); else drawSpoiler(pen, id as SpoilerId);
+  const { mount, trim } = CAR_LOOKS[car];
+  pen.scale(mount, mount);
+  if (kind === 'bumper') drawBumper(pen, id as BumperId, trim); else drawSpoiler(pen, id as SpoilerId, trim);
   return c;
 }
 
@@ -446,7 +479,6 @@ export const BOLT_PX = BOLT;
 export interface PlayCarArt {
   /** Texture key for a car picture: the styled one if it changed, otherwise the original name. */
   key(name: string): string;
-  wheelKey: string | null;
   bumperKey: string | null;
   spoilerKey: string | null;
 }
@@ -473,21 +505,24 @@ export function preparePlayCar(textures: Phaser.Textures.TextureManager, car: Ca
       const mask = maskReady.get(name);
       if (mask) recolour(c, mask, paintHex(style.paint)!, style.finish);
     }
-    if (decalThis) drawDecalOn(c, src, decalRectPx(car, 100, w / 2, h / 2), style.decal, style.drawing);
+    if (decalThis) drawDecalOn(car, c, src, decalRectPx(car, 100, w / 2, h / 2), style.decal, style.drawing);
     const key = `ppd-${name}`;
     textures.addCanvas(key, c);
     changed.set(name, key);
   }
 
-  const wheelKey = style.wheel !== 'stock' || style.tyre !== 'stock' ? (() => {
-    const wn = `${car}-rear`, ws = textures.get(wn).getSourceImage() as HTMLImageElement, frame = ws.naturalWidth || ws.width;
-    const key = `ppd-${car}-wheel`;
-    textures.addCanvas(key, wheelCanvas(frame, CAR_LOOKS[car].wheelRadius, style.wheel, style.tyre));
-    return key;
-  })() : null;
+  if (style.wheel !== 'stock' || style.tyre !== 'stock') {
+    for (const axle of ['rear', 'front']) {
+      const name = `${car}-${axle}`, src = textures.get(name).getSourceImage() as HTMLImageElement;
+      const c = canvasOf(src, src.width, src.height), look = CAR_LOOKS[car];
+      drawWheel(c.getContext('2d')!, c.width / 2, c.height / 2, look.wheelRadius * 100, style.wheel, style.tyre, look.trim, true);
+      textures.addCanvas(`ppd-${name}`, c);
+      changed.set(name, `ppd-${name}`);
+    }
+  }
 
   const addBolt = (kind: 'bumper' | 'spoiler', id: BumperId | SpoilerId): string | null => {
-    const c = boltOnCanvas(kind, id);
+    const c = boltOnCanvas(kind, id, car);
     if (!c) return null;
     const key = `ppd-${car}-${kind}`;
     textures.addCanvas(key, c);
@@ -496,7 +531,6 @@ export function preparePlayCar(textures: Phaser.Textures.TextureManager, car: Ca
 
   return {
     key: (name) => changed.get(name) ?? name,
-    wheelKey,
     bumperKey: addBolt('bumper', style.bumper),
     spoilerKey: addBolt('spoiler', style.spoiler),
   };
@@ -519,7 +553,7 @@ export async function styledBig(car: CarId, part: 'front' | 'back' | 'roof' | 'r
     const mask = await loadMask(name);
     if (mask) recolour(c, mask, paintHex(style.paint)!, style.finish);
   }
-  if (decalHere) drawDecalOn(c, img, decalRectPx(car, chassis.ppm, chassis.x, chassis.y), style.decal, style.drawing);
+  if (decalHere) drawDecalOn(car, c, img, decalRectPx(car, chassis.ppm, chassis.x, chassis.y), style.decal, style.drawing);
   return c;
 }
 

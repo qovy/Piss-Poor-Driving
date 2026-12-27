@@ -212,3 +212,30 @@ describe('the new cars and maps', () => {
     expect(s).toEqual(before);
   });
 });
+
+describe.each(['frank', 'skipper'] as const)('premium car %s', (car) => {
+  it('costs 50,000 once and keeps its own kit and artwork after reloading', () => {
+    const s = emptySave();
+    s.coins = 49999;
+    expect(chooseCar(s, car)).toBe(false);
+    s.coins++;
+    expect(chooseCar(s, car)).toBe(true);
+    expect(s.coins).toBe(0);
+    s.boosts[car]!.nitro = 2;
+    s.custom[car] = { ...defaultStyle(), decal: 'custom', wheel: 'dish', tyre: 'snow',
+      drawing: { strokes: [{ color: DRAW_COLORS[0], width: 0.05, pts: [0, 0, 1, 1] }] } };
+    const loaded = readSave(JSON.stringify(s), DEFAULT_TUNING.upgrades.maxLevel);
+    expect(loaded.car).toBe(car);
+    expect(chooseCar(loaded, 'banger')).toBe(true);
+    expect(chooseCar(loaded, car)).toBe(true);
+    expect(loaded.custom[car]).toEqual(s.custom[car]);
+    expect(boostsOf(loaded, car).nitro).toBe(2);
+  });
+
+  it('beats the Tax Evader on power, top speed, brakes and grip', () => {
+    const { engine, tyres } = CARS[car].scale;
+    for (const key of ['torque', 'topSpeed', 'brakeTorque'] as const)
+      expect(engine[key]).toBeGreaterThan(CARS.evader.scale.engine[key]);
+    expect(tyres.grip).toBeGreaterThan(CARS.evader.scale.tyres.grip);
+  });
+});

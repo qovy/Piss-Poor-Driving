@@ -3,7 +3,7 @@
 A goofy hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
 
 - Nine kinds of trouble on every road: rope bridges, seesaws, rolling logs, crates, rocks, ditches, ramps, steps and rows of mini hills. Each has a warning sign. Holding the gas down does not end well
-- Ten cars and eight maps to unlock with coins, each with its own handling. Every car has its own pedals
+- Twelve cars and eight maps to unlock with coins, each with its own handling. Every car has its own pedals
 - A driver to dress: guy or girl, skin, hair, shirt and hat
 - A Customise tab: paint colours and finishes, built-in decals or your own drawing, wheels, tyres, bumpers and spoilers, plus pedal size, spacing, position and opacity
 - Engine, suspension, tyre and fuel tank upgrades for every car, in the Upgrades tab
@@ -51,6 +51,7 @@ art/.venv/bin/pip install bpy numpy scipy scikit-image pillow
 art/.venv/bin/python art/make.py                 # everything, up to an hour
 art/.venv/bin/python art/make.py cars:banger     # one thing
 art/.venv/bin/python art/extras.py               # extra cars, maps and the paint masks
+art/.venv/bin/python art/extras.py cars index     # five relief models only (NumPy, SciPy, Pillow)
 ```
 
 ## Dependencies

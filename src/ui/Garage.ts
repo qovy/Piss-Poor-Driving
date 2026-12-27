@@ -507,7 +507,9 @@ export class Garage {
     const canvas = this.padCanvas;
     const at = (e: PointerEvent): [number, number] => {
       const r = canvas.getBoundingClientRect();
-      return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      return document.documentElement.classList.contains('turned') ? [y, 1 - x] : [x, y];
     };
     canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();

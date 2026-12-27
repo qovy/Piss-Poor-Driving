@@ -53,9 +53,8 @@ export class CarView {
     this.hat = hat ? this.part(d.head, hat, 10.1).setScale(headScale / ART_SCALE) : null;
     const wheelScale = t.wheels.radius / look.wheelRadius;
     const wheelDepth = look.outerWheels ? 11.2 : 10.8;
-    // A player's wheel design uses one texture for both axles; stock keeps the car's own pair.
-    this.part(car.rear.tracked, this.art.wheelKey ?? `${id}-rear`, wheelDepth).setScale(wheelScale / ART_SCALE);
-    this.part(car.front.tracked, this.art.wheelKey ?? `${id}-front`, wheelDepth).setScale(wheelScale / ART_SCALE);
+    this.part(car.rear.tracked, this.art.key(`${id}-rear`), wheelDepth).setScale(wheelScale / ART_SCALE);
+    this.part(car.front.tracked, this.art.key(`${id}-front`), wheelDepth).setScale(wheelScale / ART_SCALE);
     this.bodywork(this.art.key(`${id}-body`), 11);
     this.bits = car.parts.all.map((p) => this.image(`${id}-part-${p.spec.name}`, 11.05));
     if (this.art.spoilerKey) this.bolted.push({ img: this.image(this.art.spoilerKey, 11.1), at: look.tail });

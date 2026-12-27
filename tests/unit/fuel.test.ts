@@ -85,24 +85,20 @@ describe('running out', () => {
     expect(s.takeEvents().some((e) => e.type === 'end')).toBe(true);
   });
 
-  it('never leaves the player waiting long on an empty tank', () => {
-    for (let seed = 1; seed <= 15; seed++) {
-      const u = cloneTuning();
-      u.fuel.firstCan = 1e6;
-      const s = new Simulation(u, seed);
-      while (s.distance < 30 + seed * 4 && s.state === 'driving') s.step(botControls(s));
-      s.fuel.level = 0;
-      const from = s.time;
-      while (s.state === 'driving' && s.distance < 119 && s.time - from < 40) s.step({ gas: false, brake: false });
-      if (s.distance < 119) expect(s.time - from).toBeLessThan(14);
-    }
+  it.each(Array.from({ length: 15 }, (_, i) => i + 1))('never leaves the player waiting long on an empty tank (seed %i)', (seed) => {
+    const u = cloneTuning();
+    u.fuel.firstCan = 1e6;
+    const s = new Simulation(u, seed);
+    while (s.distance < 30 + seed * 4 && s.state === 'driving') s.step(botControls(s));
+    s.fuel.level = 0;
+    const from = s.time;
+    while (s.state === 'driving' && s.distance < 119 && s.time - from < 40) s.step({ gas: false, brake: false });
+    if (s.distance < 119) expect(s.time - from).toBeLessThan(14);
   });
 
-  it('gives a stock car enough fuel for a decent first run on any road', () => {
-    for (let seed = 1; seed <= 24; seed++) {
-      const s = new Simulation(cloneTuning(), seed);
-      while (s.state === 'driving' && s.distance < 550) s.step(botControls(s));
-      expect(s.distance).toBeGreaterThanOrEqual(550);
-    }
+  it.each(Array.from({ length: 24 }, (_, i) => i + 1))('gives a stock car enough fuel for a decent first run on any road (seed %i)', (seed) => {
+    const s = new Simulation(cloneTuning(), seed);
+    while (s.state === 'driving' && s.distance < 550) s.step(botControls(s));
+    expect(s.distance).toBeGreaterThanOrEqual(550);
   }, 30000);
 });

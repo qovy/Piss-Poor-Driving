@@ -12,7 +12,7 @@ const CAR_GROUP = -1;
 export const CAR = 'car';
 const polygon = (points: readonly number[][]) => new Polygon(points.map(([a, b]) => new Vec2(a!, b!)));
 
-interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean; bottomed: boolean }
+interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean; bottomed: boolean; compression: number }
 
 /** Corners run anticlockwise, so inside is left of every edge. */
 function nearPolygon(p: Vec2, corners: readonly Vec2[], r: number): boolean {
@@ -82,7 +82,7 @@ export class Car {
       shape: new Circle(w.radius), density: w.mass / (Math.PI * w.radius ** 2), filterGroupIndex: CAR_GROUP,
     });
     const joint = world.createJoint(new WheelJoint({ enableMotor: true }, chassis, body, pos, new Vec2(0, 1)))!;
-    return { tracked: new TrackedBody(body), joint, share: 0, grounded: false, bottomed: false };
+    return { tracked: new TrackedBody(body), joint, share: 0, grounded: false, bottomed: false, compression: 0 };
   }
 
   /** Pushes live-editable values into the physics bodies. */
@@ -138,7 +138,7 @@ export class Car {
     this.airTime = this.rear.grounded || this.front.grounded ? 0 : this.airTime + dt;
     this.drive(dt, controls, enginePower, nitroPower, nitroSpeed);
     this.tilt(controls, enginePower);
-    this.stiffenAtLimit();
+    this.stiffenAtLimit(dt);
     this.driver.step();
     this.suffer(dt);
   }
@@ -229,6 +229,12 @@ export class Car {
         torque = e.brakeTorque * 0.5;
       }
       if (!w.grounded && (wantGas || reversing)) torque *= e.airSpinShare;
+      // Ease off a spinning driven wheel without taking power away from the other axle.
+      if (wantGas && w.grounded) {
+        const tread = -w.joint.getJointSpeed() * this.t.wheels.radius;
+        const slip = Math.max(0, tread - Math.max(0, speed) - 2);
+        torque *= 1 - 0.3 * Math.min(1, slip / 6);
+      }
       w.joint.setMotorSpeed(target);
       w.joint.setMaxMotorTorque(torque);
     }
@@ -240,6 +246,11 @@ export class Car {
     const c = this.t.chassis;
     body.setAngularDamping(c.angularDamping);
     const dir = (gas ? 1 : 0) - (brake ? 1 : 0);
+    // Squeeze both pedals to arrest rotation without auto-levelling the car.
+    if (gas && brake && this.airborne) {
+      body.setAngularDamping(c.angularDamping + 3 * a.restDamping);
+      return;
+    }
     if (dir === 0 || (power <= 0 && !this.airborne)) {
       if (this.airborne) body.setAngularDamping(c.angularDamping + a.restDamping);
       return;
@@ -253,13 +264,21 @@ export class Car {
     body.applyTorque(dir * a.tiltTorque * blend * room * boost, true);
   }
 
-  private stiffenAtLimit(): void {
+  private stiffenAtLimit(dt: number): void {
     const s = this.t.suspension;
     for (const w of this.wheels) {
-      const squash = Math.max(0, w.joint.getJointTranslation() - this.droop) / s.travel;
+      // WheelJoint.getJointSpeed() measures axle spin, not spring travel.
+      const compression = w.joint.getJointTranslation() - this.droop;
+      const rate = (compression - w.compression) / dt;
+      w.compression = compression;
+      const squash = Math.max(0, compression) / s.travel;
+      // Let the tyre move up over bumps, then slow the rebound on deep landings.
+      const depth = Math.min(1, squash);
+      w.joint.setSpringDampingRatio(s.damping * (1 + depth * (rate < 0 ? 0.35 : -0.12)));
       // A landing that uses up the springs is felt by everything bolted on nearby.
-      if (squash > this.t.damage.landingFrom && !w.bottomed) this.knocks.push({ x: w === this.rear ? this.t.wheels.rearX : this.t.wheels.frontX, y: 0.2, nx: 0, ny: 0, speed: w.joint.getJointSpeed() * this.t.damage.landing });
-      w.bottomed = squash > this.t.damage.landingFrom * 0.7;
+      // Slow load transfer during acceleration should never damage a car.
+      if (rate > 3 && squash > this.t.damage.landingFrom && !w.bottomed) this.knocks.push({ x: w === this.rear ? this.t.wheels.rearX : this.t.wheels.frontX, y: 0.2, nx: 0, ny: 0, speed: rate * this.t.damage.landing });
+      w.bottomed = squash > this.t.damage.landingFrom * (w.bottomed ? 0.7 : 1);
       w.joint.setSpringFrequencyHz(s.frequency * Math.sqrt(1 + s.bumpStop * squash * squash));
     }
   }

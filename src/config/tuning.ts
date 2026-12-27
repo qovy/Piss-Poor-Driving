@@ -30,7 +30,7 @@ export const DEFAULT_TUNING = {
     brakeTorque: 900,
     /** Below this forward speed the brake pedal becomes reverse. */
     reverseBelowSpeed: 0.8,
-    coastTorque: 14,
+    coastTorque: 10,
     /** Seconds for the throttle to reach full power. */
     throttleRise: 0.14,
     /** Share of drive torque left while a wheel is off the ground. */
@@ -352,22 +352,22 @@ export const DEFAULT_TUNING = {
   },
   /** What the car and the map sound like. */
   voice: {
-    cylinders: 2,
+    cylinders: 4,
     /** Exhaust strokes per second, idling and flat out. */
-    idle: 24,
-    top: 98,
+    idle: 27,
+    top: 195,
     /** Pitch of the exhaust, in Hz at 60 strokes a second. */
-    boom: 118,
+    boom: 132,
     /** How uneven, sharp and breathy it is. */
-    lumpy: 0.5,
-    bark: 0.35,
-    hiss: 0.2,
+    lumpy: 0.32,
+    bark: 0.28,
+    hiss: 0.16,
     /** How much opening the throttle brightens it, in Hz. */
-    bright: 1600,
+    bright: 1900,
     /** How often the engine drops back and climbs again on the way to top speed. */
     gears: 4,
     /** 1 = built from layers for every engine speed, with and without gas. Richer, and slower to make. */
-    layered: 0,
+    layered: 1,
     /** Loudness of the turbo: its whistle, and the sneeze when the gas is let go. 0 = has none. */
     turbo: 0,
     /** Bangs per second from the exhaust off the gas, and seconds they go on for. */
@@ -438,7 +438,7 @@ export interface Variant {
 
 export const CARS = {
   /** The stock all-rounder: exactly the base values. */
-  banger: { price: 0, set: { voice: { cylinders: 4, idle: 27, top: 195, boom: 132, lumpy: 0.32, bark: 0.28, hiss: 0.16, bright: 1900, layered: 1, gears: 4 } } },
+  banger: { price: 0 },
   /** Light and twitchy with tiny wheels. Flips easily, on purpose or not. */
   trolley: {
     price: 1200,

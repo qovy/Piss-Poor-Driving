@@ -220,7 +220,7 @@ export class Car {
         const top = e.topSpeed * (1 + nitroSpeed);
         target = -top / this.t.wheels.radius;
         // Strong pull at low speed, tapering off near the top. Nitro adds pull all the way up.
-        const fade = 1 - 0.55 * Math.min(1, Math.max(0, speed / top)) ** 2;
+        const fade = 1 - 0.42 * Math.min(1, Math.max(0, speed / top)) ** 2;
         torque = e.torque * (1 + nitroPower) * w.share * fade * this.throttle;
       } else if (reversing) {
         target = e.reverseSpeed / this.t.wheels.radius;
@@ -245,7 +245,7 @@ export class Car {
       return;
     }
     const inAir = Math.min(1, this.airTime / Math.max(0.01, a.blendTime));
-    const blend = a.groundTiltShare + (1 - a.groundTiltShare) * inAir;
+    const blend = a.groundTiltShare + (1 - a.groundTiltShare) * (1 - (1 - inAir) ** 2);
     // Fade out near the spin limit; full strength when countering a spin.
     const room = Math.min(1, Math.max(0, 1 - (dir * body.getAngularVelocity()) / a.maxSpin) * 2);
     const against = this.airborne ? Math.min(1, Math.max(0, (-dir * body.getAngularVelocity()) / a.maxSpin)) : 0;

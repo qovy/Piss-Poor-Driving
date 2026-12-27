@@ -17,7 +17,7 @@ SIZE = (420*K, 360*K)
 STEEL, DARK, RUBBER, WHITE = '#abb6bb', '#303841', '#202126', '#f6f3e4'
 # Axles, height, radius, enamel, trim.
 FLEET = {
-    'chiron': (-119,120,-44,40,'#167edd','#66dbff'),
+    'chiron': (-119,120,-44,40,'#25272c','#ff770e'),
     'jesko': (-119,120,-44,40,'#e2e8ed','#bbfa26'),
     'truck': (-100,104,-56,47,'#608533','#f3af21'),
     'van': (-104,106,-52,44,'#198bc5','#a0faff'),
@@ -196,50 +196,124 @@ def skipper(b,f,p,c,t):
         p['buoy'].line('#ef5421',9,*[(-97+r*cos(a),8+r*sin(a)) for r in (12,22)])
     p['rail'].line(STEEL,3,(104,39),(114,59),(162,65),(168,46))
 
-def hypercar(b,f,p,c,t,wing):
-    cockpit(b,-15,8,24,46,t)
-    carbon = '#141c29'
-    b.shape('#50869b',[(-102,25),(-48,65),(11,66),(90,18)],alpha=165)
-    b.line(carbon,6,(-103,24),(-50,65),(10,66),(90,18))
-    b.line(WHITE,2,(20,57),(61,33))
-    f.shape(c,[(-176,16),(-143,29),(-97,32),(-61,22),(32,19),(113,21),
-               (157,9),(177,-9),(170,-29),(-159,-29),(-177,-7)],paint=True)
-    for x in (-119,120):
-        f.oval(carbon,x,-39,45,49)
-    f.shape(carbon,[(-76,-23),(78,-23),(84,-34),(-85,-34)])
-    f.line(t,3,(-80,-28),(75,-28))
-    if wing:
-        f.shape(carbon,[(-83,20),(-27,10),(-59,-21),(-77,-23)])
-        f.line(t,4,(-78,-22),(-26,10),(56,16))
-        f.shape(c,[(-60,-23),(64,8),(78,3),(66,-21)],paint=True)
-        for x in (-144,-133,-122): f.line(carbon,4,(x,19),(x+7,25))
-        p['wing'].line(carbon,7,(-145,23),(-164,57))
-        p['wing'].shape(carbon,[(-189,66),(-132,57),(-137,50),(-184,54)])
-        p['wing'].line(t,3,(-188,63),(-139,55))
-        f.line(t,4,(100,18),(140,11),(157,5))
-        f.line(WHITE,6,(145,7),(171,-6))
-    else:
-        f.shape('#112442',[(-177,16),(-138,30),(-95,32),(-51,25),(-72,-5),(-154,3),(-175,-11)])
-        f.shape(carbon,[(-74,22),(-36,16),(-58,-18),(-75,-21)])
-        f.line(STEEL,5,(5,66),(-32,66),(-59,57),(-76,36),(-80,9),(-74,-11),(-58,-23),(10,-24))
-        f.line('#54ccff',3,(-53,15),(91,18))
-        for x in range(141,169,7): f.box(WHITE,x,7-(x-141)*.38,6,6,1)
-        p['tail'].box(carbon,-155,24,43,6)
-        p['tail'].box('#ff2344',-170,19,15,4)
-    f.box(STEEL,-19,10,11,3)
-    f.box('#ff283f',-169,9,15,6)
-    f.shape(carbon,[(153,-9),(175,-10),(174,-26),(162,-26)])
-    p['lip'].shape(carbon,[(159,-25),(184,-25),(183,-30),(157,-32)])
-    p['mirror'].line(carbon,4,(47,17),(36,30))
-    p['mirror'].box(t,34,32,18,8)
+def curve(a,b,c,d):
+    return [tuple(round((1-t)**3*u+3*t*(1-t)**2*v+3*t*t*(1-t)*w+t**3*z,2)
+                  for u,v,w,z in zip(a,b,c,d)) for t in np.linspace(0,1,30)]
 
-def chiron(b,f,p,c,t): hypercar(b,f,p,c,t,False)
-def jesko(b,f,p,c,t): hypercar(b,f,p,c,t,True)
+def jesko(b,f,p,c,t):
+    ink,glass,metal='#101722','#213644','#c5deed'
+    roof=curve((-166,5),(-97,4),(-75,29),(-42,31))+curve((-42,31),(12,33),(15,28),(90,-4))
+    b.shape(glass,roof+[(90,-26),(-148,-20)])
+    b.line(metal,2,(-15,30),(20,25),(66,3))
+    b.box(ink,-34,-7,14,51)
+    b.line(ink,5,(25,-16),(14,4))
+    f.shape(ink,[(-180,-11),(-120,0),(137,-11),(181,-32),(177,-68),(-164,-68)])
+    top=curve((-184,7),(-134,10),(-92,14),(-68,-4))+curve((-68,-4),(0,-13),(66,0),(115,0))+curve((115,0),(141,0),(166,-15),(188,-38))
+    f.shape(c,top+[(187,-61),(165,-65),(-164,-65),(-181,-43)],paint=True)
+    f.line(c,5,*roof)
+    f.line(ink,3,(-38,31),(-12,31),(12,26),(74,0))
+    f.shape(c,[(-169,4),(-74,24),(-48,29),(-54,0),(-110,-5)],paint=True)
+    f.shape(ink,[(-97,4),(-56,16),(-56,0)])
+    f.shape(ink,[(-82,-6),(-28,-19),(-43,-41),(-72,-55),(-86,-54)])
+    f.shape('#354351',[(-79,-11),(-41,-21),(-65,-24)])
+    f.shape(c,[(-72,-57),(-23,-29),(64,-11),(76,-21),(65,-52)],paint=True)
+    f.line(t,3,(-74,-6),(-26,-17),(42,-7))
+    f.line(ink,5,(-82,-62),(-31,-60),(64,-51),(92,-44))
+    f.line(t,2,(-77,-63),(-33,-62),(73,-52))
+    for x in (-145,-136,-127): f.line(ink,3,(x,4),(x+5,9))
+    p['wing'].line(ink,6,(-137,6),(-150,30),(-181,37))
+    p['wing'].shape(ink,[(-191,43),(-135,35),(-141,29),(-190,30)])
+    p['wing'].line(t,2,(-189,42),(-139,35))
+    f.line(ink,8,(143,-9),(166,-22),(183,-40))
+    f.line(WHITE,3,(144,-8),(164,-21),(180,-38))
+    f.line(t,2,(114,-2),(145,-8),(165,-19))
+    f.shape(ink,[(160,-37),(181,-46),(191,-59),(156,-60)])
+    for x in (-119,120):
+        arch=[(x+43*cos(a),-44+43*sin(a)) for a in np.linspace(-.55,3.7,48)]
+        f.shape(ink,arch)
+        f.line('#7b909e',2,*arch)
+    f.box(metal,-26,-12,10,2)
+    f.line('#ff1634',4,(-182,-2),(-166,-4))
+    f.shape(ink,[(-180,-18),(-166,-22),(-160,-51),(-176,-44)])
+    p['lip'].shape(ink,[(158,-58),(194,-64),(194,-67),(155,-67)])
+    p['mirror'].line(ink,3,(39,-4),(27,6))
+    p['mirror'].box(t,26,7,14,6)
+
+def chiron(b,f,p,c,t):
+    ink, carbon, rim = '#08090b','#17191e','#9398a1'
+    # Longtail profile. The glass sits behind the moving driver.
+    rear=curve((-192,-1),(-154,11),(-67,34),(-11,31))
+    screen=curve((-11,31),(24,31),(54,10),(82,2))
+    roof=rear+screen
+    b.shape('#29303a',roof+[(82,-16),(-147,-20)])
+    b.line('#596571',3,*curve((-42,21),(-8,28),(12,22),(51,4)))
+    b.box(ink,-33,-8,12,44)
+    b.line(ink,5,(25,-15),(14,1))
+    f.line(ink,6,*roof)
+    f.line('#afb5c0',1.6,*screen)
+    # C-shaped air intake curls into the rocker beneath the door.
+    arc=curve((-12,27),(-55,26),(-78,16),(-78,-4))+curve((-78,-4),(-78,-46),(-38,-57),(72,-62))
+    tail=curve((-165,-65),(-191,-63),(-195,-55),(-192,-43))+[(-184,-38),(-186,-13),(-193,-6)]
+    f.shape(c,rear+arc+[(73,-69),(-164,-69)]+tail,paint=True)
+    f.shape(ink,arc+[(69,-7),(-49,-2),(-52,17)])
+    f.line('#697281',2,*curve((-189,-3),(-155,4),(-101,18),(-79,1)))
+    f.line('#393e46',4,*curve((-182,-14),(-161,-2),(-126,15),(-89,-4)))
+    f.shape(ink,[(-185,-15),(-166,-12),(-164,-40),(-184,-39)])
+    f.line('#444953',3,(-190,-47),(-164,-43))
+    shoulder=curve((-65,-5),(-20,-3),(37,-8),(86,2))+curve((86,2),(125,10),(176,-4),(181,-35))
+    nose=curve((181,-35),(181,-44),(180,-56),(184,-65))
+    sill=curve((184,-65),(98,-71),(29,-61),(-12,-51))+curve((-12,-51),(-56,-43),(-67,-32),(-65,-5))
+    f.shape(c,shoulder+nose+sill,paint=True)
+    f.line('#636a76',2,*shoulder[:-7])
+    f.shape(carbon,curve((-59,-23),(-22,-13),(26,-17),(79,-11))+[(72,-42),(-12,-48),(-46,-40)],paint=True)
+    f.line('#454a53',2,*curve((-48,-41),(-14,-52),(43,-50),(78,-59)))
+    f.line('#6e7480',3,*arc)
+    f.line('#a4a9ae',1.3,*arc[32:])
+    f.line(ink,2,*curve((-43,-6),(-46,-20),(-46,-32),(-29,-44)))
+    f.box(ink,-34,-13,14,4)
+    f.box(rim,-34,-12,10,1.5)
+    f.line(ink,4,*curve((-12,27),(30,28),(43,8),(77,1)))
+    # Paired racing stripes disappear behind the windscreen in side elevation.
+    for path in (curve((-174,4),(-108,21),(-27,41),(17,27)),
+                 curve((84,3),(117,7),(159,0),(177,-20))):
+        f.line(t,4,*path)
+        f.line('#fa6500',1.5,*[(x,y-4.5) for x,y in path])
+    f.line(t,2.5,*curve((-79,-66),(-38,-64),(22,-66),(78,-65)))
+    for x in (-119,120):
+        arch=[(x+42*cos(a),-44+42*sin(a)) for a in np.linspace(-.61,3.75,55)]
+        f.shape(ink,arch)
+        f.line('#343941',3,*arch)
+        f.line('#949aa3',1.2,*arch[11:43])
+    p['tail'].line('#ff1630',3,*curve((-190,-8),(-182,-9),(-175,-9),(-166,-10)))
+    f.shape(ink,[(160,-36),(179,-40),(178,-57),(163,-60)])
+    for y in (-43,-49,-55): f.line('#3a4149',1.5,(165,y),(177,y+1))
+    f.line(ink,7,*curve((150,-12),(163,-15),(171,-19),(178,-25)))
+    for x,y in [(153,-13),(160,-16),(167,-19),(174,-23)]: f.box(WHITE,x,y,5,4,1)
+    p['lip'].line(ink,5,(158,-66),(187,-66))
+    p['lip'].line(t,2,(161,-65),(187,-65))
+    p['mirror'].line(ink,3,(46,-5),(37,4))
+    p['mirror'].oval(ink,35,6,9,4)
+    p['mirror'].line('#7a8088',1.5,(29,8),(39,8))
 
 def wheel(name,r,c,t):
     a = Layer()
     a.oval(RUBBER,0,0,r*.96)
-    count = dict(chiron=36,jesko=32,truck=16,van=26,bubble=12,frank=34,skipper=20)[name]
+    if name in ('chiron','jesko'):
+        a.oval('#121417',0,0,r*.98)
+        a.oval('#51555b' if name=='chiron' else STEEL,0,0,32)
+        a.oval('#171b23',0,0,30)
+        a.oval('#383a40' if name=='chiron' else '#646974',0,0,24)
+        a.box(t if name=='chiron' else '#dc3826',-19,0,8,23)
+        for i in range(5):
+            for side in (-1,1):
+                u = tau*i/5
+                v = u+side*(.29 if name=='chiron' else .16)
+                a.line('#141920',6,(0,0),(30*cos(v),30*sin(v)))
+                a.line('#696e79' if name=='chiron' else STEEL,2,(6*cos(u),6*sin(u)),(30*cos(v),30*sin(v)))
+        a.oval(DARK,0,0,8)
+        a.oval(t,0,0,4)
+        return a.img.crop(tuple(i*K for i in (205-r,175-r,215+r,185+r)))
+    count = dict(truck=16,van=26,bubble=12,frank=34,skipper=20)[name]
     for i in range(count):
         u = tau*i/count
         a.line('#343538',r*4/count,*[(d*r*cos(q),d*r*sin(q)) for d,q in [(.82,u),(.99,u+.07)]])
@@ -256,9 +330,6 @@ def wheel(name,r,c,t):
         elif name=='van':
             a.line(t,4,(0,0),(x*1.5,y*1.5))
             for k in (-1,1): a.line(WHITE,3,(x,y),(x*1.25-y*k*.32,y*1.25+x*k*.32))
-        elif name in ('chiron','jesko'):
-            a.line(STEEL if name=='chiron' else t,4,(0,0),(x*1.45-y*.28,y*1.45+x*.28))
-            a.line(WHITE,2,(x*.6,y*.6),(x*1.44+y*.28,y*1.44-x*.28))
         elif name=='frank':
             a.shape(t,[(0,0),(x*1.45,y*1.45),(x-y*.6,y+x*.6)])
         else:

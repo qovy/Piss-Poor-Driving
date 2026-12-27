@@ -1618,16 +1618,16 @@
 "h": 289
 },
 "chiron-part-lip": {
-"w": 32,
-"h": 12
+"w": 34,
+"h": 8
 },
 "chiron-part-mirror": {
-"w": 28,
-"h": 24
+"w": 26,
+"h": 20
 },
 "chiron-part-tail": {
-"w": 48,
-"h": 14
+"w": 28,
+"h": 8
 },
 "chiron-rear": {
 "w": 90,
@@ -1654,16 +1654,16 @@
 "h": 289
 },
 "jesko-part-lip": {
-"w": 32,
-"h": 12
+"w": 44,
+"h": 14
 },
 "jesko-part-mirror": {
-"w": 28,
-"h": 24
+"w": 26,
+"h": 20
 },
 "jesko-part-wing": {
-"w": 62,
-"h": 48
+"w": 60,
+"h": 42
 },
 "jesko-rear": {
 "w": 90,

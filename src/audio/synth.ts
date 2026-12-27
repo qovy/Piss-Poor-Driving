@@ -134,6 +134,18 @@ export function engineLayer(v: Voice, hz: number, load: 0 | 1): Layer {
       if (i >= 0) out[i]! += 1.6 * loud * y;
     }
   }
+  // Four-stroke firing rate = rpm * cylinders / 120. Keep whole revolutions
+  // in each loop so the crank and exhaust harmonics wrap without clicks.
+  const w16 = v.cylinders === 16, flatV8 = v.cylinders === 8 && v.gears === 9;
+  if (w16 || flatV8) {
+    for (let i = 0; i < n; i++) {
+      const phase = TAU * strokes * i / n;
+      const tone = w16
+        ? 0.52 * Math.sin(phase / 4) + 0.32 * Math.sin(phase / 2) + 0.2 * Math.sin(phase / 8) + 0.12 * Math.sin(phase)
+        : 0.34 * Math.sin(phase / 2) + 0.4 * Math.sin(phase) + (0.1 + load * 0.23) * Math.sin(2 * phase) + 0.12 * load * Math.sin(3 * phase);
+      out[i] = out[i]! * (w16 ? 0.36 : 0.54) + tone;
+    }
+  }
   level(out, load ? 3.4 : 1.8);
   let power = 0;
   for (let i = 0; i < n; i++) { out[i] = Math.tanh(out[i]!); power += out[i]! ** 2 / n; }

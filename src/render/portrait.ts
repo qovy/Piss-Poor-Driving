@@ -68,7 +68,7 @@ export class Portrait {
     if (roofBack) put(roofBack, CAR_PPM, body);
     arm(0);
     const size = d.headRadius / DEFAULT_TUNING.driver.headRadius;
-    put(torso, DRIVER_PPM, chest); put(head, DRIVER_PPM, face, 0, size);
+    put(torso, DRIVER_PPM, chest, 0, d.torsoLength / DEFAULT_TUNING.driver.torsoLength); put(head, DRIVER_PPM, face, 0, size);
     if (cap) put(cap, DRIVER_PPM, face, 0, size);
     arm(1);
     if (roof) put(roof, CAR_PPM, body);

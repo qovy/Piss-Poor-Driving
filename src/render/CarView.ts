@@ -46,7 +46,7 @@ export class CarView {
     this.shadow = this.image('shadow', 6);
     this.bodywork(this.art.key(`${id}-back`), 8);
     this.arms = [this.arm(8.5), this.arm(10.5)];
-    this.part(d.torso, 'driver-torso', 9);
+    this.part(d.torso, 'driver-torso', 9).setScale(t.driver.torsoLength / 0.52 / ART_SCALE);
     const headScale = t.driver.headRadius / 0.24;
     this.head = this.part(d.head, 'driver-head', 10).setScale(headScale / ART_SCALE);
     const hat = hatPicture(wears);

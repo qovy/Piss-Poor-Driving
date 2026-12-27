@@ -106,20 +106,20 @@ describe('what a run sounds like', () => {
     }
   });
 
-  it('only the Tax Evader whistles, cracks and bangs', () => {
+  it('turbo cars spool and shift, only the Tax Evader fires anti-lag', () => {
     for (const car of CAR_IDS) {
       const t = tuned(car);
       t.terrain.flatStart = 1e6; t.hazards.density = 0;
-      const { r, flames, go } = ride(t), turbo = car === 'evader', did = (n: string) => r.played.filter((p) => p === n).length;
+      const { r, flames, go } = ride(t), turbo = ['evader', 'chiron', 'jesko'].includes(car), did = (n: string) => r.played.filter((p) => p === n).length;
       go(3, true);
       expect((r.loops.spool ?? 0) > 0.03).toBe(turbo);
       expect(did('shift') >= 2).toBe(turbo);
       expect(did('bang')).toBe(0);
       go(3, false);
       expect(did('turbo')).toBe(turbo ? 1 : 0);
-      expect(did('bang') >= 2).toBe(turbo);
+      expect(did('bang') >= 2).toBe(car === 'evader');
       const bangs = did('bang');
-      expect(flames.length).toBe(bangs + did('shift'));
+      expect(flames.length).toBe(car === 'evader' ? bangs + did('shift') : 0);
       go(2, false);
       expect(did('bang')).toBe(bangs);
       expect(r.loops.spool ?? 0).toBeLessThan(0.01);

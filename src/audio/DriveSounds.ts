@@ -44,13 +44,16 @@ export class DriveSounds {
     const place = Math.min(0.999, speed / t.engine.topSpeed) * v.gears, gear = Math.floor(place);
     const inGear = Math.min(1, 0.2 + (gear / v.gears) * 0.52 + (place - gear) * (0.75 - (gear / v.gears) * 0.4));
     const target = !running ? 0 : ground ? inGear * (gas ? 1 : 0.75) + (gas ? 0.08 : 0) : gas ? 1 : 0.15;
-    this.revs += (target - this.revs) * Math.min(1, dt * (target > this.revs ? 6 : 4));
+    const w16 = v.cylinders === 16, flatV8 = v.cylinders === 8 && v.gears === 9;
+    const demand = (w16 || flatV8) && ground && !gas ? Math.min(target, speed / 5) : target;
+    const response = flatV8 ? 16 : w16 ? 8 : demand > this.revs ? 6 : 4;
+    this.revs += (demand - this.revs) * Math.min(1, dt * response);
     this.throttle += ((gas ? 1 : 0) - this.throttle) * Math.min(1, dt * 10);
     // A hurt engine misses strokes.
     this.misfire -= dt;
     const hurt = car.parts.engine > t.damage.smokeFrom ? car.parts.engine : 0;
     if (this.misfire < -0.05 && Math.random() < hurt * dt * 9) this.misfire = 0.05 + Math.random() * 0.06;
-    sound.rev(running ? (0.42 + 0.58 * this.throttle + (sim.nitroActive ? 0.14 : 0)) * (this.misfire > 0 ? 0.15 : 1) : 0, v.idle + (v.top - v.idle) * Math.min(1.12, this.revs + (sim.nitroActive ? 0.12 : 0)), 1500 + 2200 * this.revs + v.bright * this.throttle + (sim.nitroActive ? 900 : 0), this.throttle);
+    sound.rev(running ? (0.42 + 0.58 * this.throttle + (sim.nitroActive ? 0.14 : 0)) * (this.misfire > 0 ? 0.15 : 1) : 0, v.idle + (v.top - v.idle) * Math.min(w16 || flatV8 ? 1 : 1.12, this.revs + (sim.nitroActive ? 0.12 : 0)), 1500 + 2200 * this.revs + v.bright * this.throttle + (sim.nitroActive ? 900 : 0), this.throttle);
     if (sim.nitroActive && !this.nitroOn) sound.play('nitro', 0.75);
     this.nitroOn = sim.nitroActive;
     this.forced(dt, gas, gear, ground);
@@ -95,16 +98,17 @@ export class DriveSounds {
     this.lastGas = gas;
     if (ground) this.lastGear = gear;
     if (!v.turbo) return;
-    if (up) { sound.play('shift', 0.4 * v.turbo, 0.95 + Math.random() * 0.1, 0.4); this.backfire(0.5); }
+    if (up) { sound.play('shift', 0.4 * v.turbo, 0.95 + Math.random() * 0.1, 0.4); if (v.antiLag) this.backfire(0.5); }
     if (lifted && this.boost > 0.3) {
       sound.play('turbo', v.turbo * (0.35 + 0.45 * this.boost), 1.1 - 0.2 * this.boost, 0.4);
-      this.lag = v.antiLagFor * this.boost;
+      this.lag = v.antiLag ? v.antiLagFor * this.boost : 0;
       this.nextBang = 0.09;
     }
     this.lag = gas || !running ? 0 : this.lag - dt;
     const target = !running ? 0 : gas ? 0.25 + 0.75 * this.revs : this.lag > 0 ? 0.45 : 0;
     this.boost += (target - this.boost) * Math.min(1, dt * (gas ? 2.6 : 4));
-    sound.set('spool', v.turbo * 0.3 * this.boost ** 2, 0.45 + 0.75 * this.boost);
+    const stage = v.cylinders === 16 ? 0.6 + 0.4 * Math.min(1, Math.max(0, (this.revs - 0.48) * 8)) : 1;
+    sound.set('spool', stage * v.turbo * 0.3 * this.boost ** 2, 0.45 + 0.75 * this.boost);
     if (this.lag <= 0 || v.antiLag <= 0 || (this.nextBang -= dt) > 0) return;
     // Uneven on purpose: a burst, a gap, another burst.
     this.nextBang = (0.35 + Math.random() * 1.3) / v.antiLag;

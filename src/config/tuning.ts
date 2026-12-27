@@ -32,7 +32,7 @@ export const DEFAULT_TUNING = {
     reverseBelowSpeed: 0.8,
     coastTorque: 14,
     /** Seconds for the throttle to reach full power. */
-    throttleRise: 0.2,
+    throttleRise: 0.14,
     /** Share of drive torque left while a wheel is off the ground. */
     airSpinShare: 0.12,
   },
@@ -66,10 +66,10 @@ export const DEFAULT_TUNING = {
   },
   suspension: {
     /** Bounces per second. Low = soft and wallowy. */
-    frequency: 3.2,
-    damping: 0.57,
+    frequency: 3.0,
+    damping: 0.62,
     /** Compression where the bump stop is fully engaged. */
-    travel: 0.3,
+    travel: 0.34,
     bumpStop: 9,
   },
   air: {
@@ -79,11 +79,11 @@ export const DEFAULT_TUNING = {
     groundTiltShare: 0.37,
     maxSpin: 4.4,
     /** Extra tilt strength while fighting a spin, so bad bounces can be saved. */
-    counterSpinBoost: 1.9,
+    counterSpinBoost: 2.1,
     /** Slows leftover spin when no pedal is pressed. Forgiving, not magic. */
     restDamping: 1.7,
     /** Delay after leaving the ground before full air control. */
-    blendTime: 0.12,
+    blendTime: 0.08,
   },
   driver: {
     torsoMass: 5,

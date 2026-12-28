@@ -1,3 +1,4 @@
+import { Weather } from '../render/Weather';
 import Phaser from 'phaser';
 import { picture } from '../render/pictures';
 import { THEMES, type ThemeId } from '../render/themes';
@@ -19,6 +20,7 @@ export class BackdropScene extends Phaser.Scene {
   private theme: ThemeId | null = null;
   private sky!: Phaser.GameObjects.Image;
   private strips: Strip[] = [];
+  private weather!: Weather;
   private time0 = 0;
 
   constructor() { super('backdrop'); }
@@ -27,6 +29,7 @@ export class BackdropScene extends Phaser.Scene {
     if (id === this.theme) return;
     this.children.removeAll(true);
     this.theme = id;
+    this.weather = new Weather(this, id);
     this.sky = this.add.image(0, 0, `${id}-sky`).setOrigin(0);
     this.strips = THEMES[id].layers.map((l) => {
       const { top = 0, solid = LAYER_H, below } = picture(l.art);
@@ -39,6 +42,7 @@ export class BackdropScene extends Phaser.Scene {
     if (!this.theme) return;
     this.time0 += dt;
     const { width, height } = this.scale;
+    this.weather.draw(width, height, camX, this.time0);
     // Cover the screen without stretching the sun.
     const cover = Math.max(width / SKY_W, height / SKY_H);
     this.sky.setScale(cover).setPosition((width - SKY_W * cover) / 2, 0);

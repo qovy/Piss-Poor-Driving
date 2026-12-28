@@ -296,6 +296,7 @@ export const DEFAULT_TUNING = {
     backWallAt: -14,
   },
   hazards: {
+    route: 'country' as 'country' | 'desert' | 'snow' | 'moon' | 'volcano' | 'canyon' | 'bog' | 'aurora',
     /** 1 = normal. 0 = none. Higher packs them closer together. */
     density: 1,
     first: 34,
@@ -633,7 +634,7 @@ export const MAPS = {
   /** Low gravity: enormous jumps, and a long wait to regret them. Cans are easily floated over, so there are more. */
   moon: {
     price: 7500,
-    scale: { voice: { squeal: 0, air: 0 }, world: { gravity: 0.42 }, engine: { topSpeed: 0.8, torque: 0.52, brakeTorque: 0.35 }, air: { groundTiltShare: 0.25 }, terrain: { hillLength: 1.3, rollLength: 1.3, bumpWeightEnd: 0.6, maxSlopeEnd: 0.95 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, fuel: { gasDrain: 0.75, canGapStart: 0.65, canGapEnd: 0.65 }, coins: { value: 2 } },
+    scale: { voice: { squeal: 0, air: 0 }, world: { gravity: 0.42 }, engine: { topSpeed: 0.8, torque: 0.52, brakeTorque: 0.35 }, air: { groundTiltShare: 0.25 }, hazards: { ditchSlopeStart: 0.68, ditchSlopeEnd: 0.68 }, terrain: { hillLength: 1.3, rollLength: 1.3, bumpWeightEnd: 0.6, maxSlopeEnd: 0.95 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, fuel: { gasDrain: 0.75, canGapStart: 0.65, canGapEnd: 0.65 }, coins: { value: 2 } },
   },
   /** Everything at once: steeper, bumpier, and hazards nearly touching. */
   volcano: {

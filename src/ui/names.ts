@@ -27,13 +27,13 @@ export const DRIVER_INFO: Record<Look['body'], Info> = {
 export const HAT_NAMES: Record<Look['hat'], string> = { helmet: 'Helmet', beanie: 'Bobble hat', cowboy: 'Cowboy hat', cone: 'Traffic cone', crown: 'Crown', duck: 'Rubber duck', none: 'No hat' };
 export const MAP_INFO: Record<MapId, Info> = {
   country: ['Back of Beyond', 'Rolling hills and unhelpful road signs.'],
-  desert: ['Dead Clutch Desert', 'Big dunes, loose sand, and petrol is a rumour.'],
-  snow: ['Mount Nope', 'Ice everywhere. Brakes are a suggestion.'],
-  moon: ['Moon, Probably', 'Low gravity, lower standards.'],
-  volcano: ['Hot Mess', 'Steep, crowded, and technically on fire.'],
-  canyon: ['Sunset Canyon', 'Red rock, long climbs and deeper drops.'],
-  bog: ['The Squelch', 'Little grip, long boggy dips, wet socks.'],
-  aurora: ['Aurora Ice', 'A frozen night of long glassy hills.'],
+  desert: ['Dead Clutch Desert', 'Build speed over dunes to cross soft sand.'],
+  snow: ['Mount Nope', 'Brake before the ice chute. Watch the ski jump.'],
+  moon: ['Moon, Probably', 'Float over crater rims and launch pads.'],
+  volcano: ['Hot Mess', 'Climb basalt stairs and ride the lava teeth.'],
+  canyon: ['Sunset Canyon', 'Climb the mesas. Ease off before the bridges.'],
+  bog: ['The Squelch', 'Carry speed through mud and tangled roots.'],
+  aurora: ['Aurora Ice', 'Slide across frozen lakes into deep bowls.'],
 };
 
 /** The cheapest thing still locked, as something to drive for. */

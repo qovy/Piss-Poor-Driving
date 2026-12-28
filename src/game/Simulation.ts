@@ -65,6 +65,14 @@ export class Simulation {
     stunts.airCoinsPerSecond *= 1 + tuning.boosts.airTime * boosts.airTime;
     this.stunts = new Stunts(stunts);
     this.pickups = new Pickups(this.terrain, tuning);
+    if (tuning.hazards.route !== 'country') this.world.on('pre-solve', contact => {
+      const a = contact.getFixtureA().getBody(), b = contact.getFixtureB().getBody();
+      const wheel = a.getUserData() === GROUND ? b : b.getUserData() === GROUND ? a : null;
+      if (wheel !== this.car.front.tracked.body && wheel !== this.car.rear.tracked.body) return;
+      contact.resetFriction();
+      const surface = this.terrain.hazards.at(wheel.getPosition().x)?.section?.surface;
+      if (surface) contact.setFriction(contact.getFriction() * (surface === 'ice' ? .59 : .85));
+    });
     this.world.on('begin-contact', (c) => {
       const a = c.getFixtureA().getBody().getUserData();
       const b = c.getFixtureB().getBody().getUserData();
@@ -115,6 +123,14 @@ export class Simulation {
     const nitro = this.nitro(driving && !this.fuel.empty, !!controls.nitro);
     this.car.armour = Math.max(0, Math.min(0.85, this.tuning.boosts.armour * this.boosts.armour));
     this.car.step(this.dt, !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0, nitro.power, nitro.speed);
+    if (this.car.front.grounded || this.car.rear.grounded) {
+      const surface = this.terrain.hazards.at(this.car.position.x)?.section?.surface;
+      const drag = surface === 'mud' ? .5 : surface === 'sand' ? .22 : 0;
+      if (drag) {
+        const body = this.car.chassis.body;
+        body.applyForceToCenter(new Vec2(-drag * body.getMass() * this.car.velocity.x, 0), true);
+      }
+    }
     this.world.step(this.dt, velocityIterations, positionIterations);
     this.time += this.dt;
     this.headHit ||= this.car.roofHit;

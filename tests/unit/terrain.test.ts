@@ -45,7 +45,10 @@ describe('terrain generation', () => {
   it('gets harder with distance', () => {
     const roughness = (from: number) => {
       let sum = 0;
-      for (let seed = 0; seed < 20; seed++) for (let x = from; x < from + 400; x += 2) sum += Math.abs(hills(seed).slopeAt(x));
+      for (let seed = 0; seed < 20; seed++) {
+        const profile = hills(seed);
+        for (let x = from; x < from + 400; x += 2) sum += Math.abs(profile.slopeAt(x));
+      }
       return sum;
     };
     expect(roughness(3000)).toBeGreaterThan(roughness(60) * 1.3);

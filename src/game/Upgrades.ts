@@ -72,6 +72,7 @@ export function applyLoadout(base: Tuning, levels: UpgradeLevels, out: Tuning, c
   out.chassis.parts = PARTS[car]!;
   apply(spec.set, out, (_, v) => v);
   for (const v of [spec, MAPS[map] as Variant]) apply(v.scale, out, (now, by) => now * by);
+  out.hazards.route = map;
 
   const u = base.upgrades;
   const boost = (level: number, perLevel: number) => 1 + level * perLevel;

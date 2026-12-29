@@ -26,9 +26,9 @@ import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
 import { Garage } from '../ui/Garage';
-import { Hud } from '../ui/Hud';
+import { Hud, type Mark } from '../ui/Hud';
 import { el } from '../ui/dom';
-import { MAP_INFO, MEDAL_NAMES, nextUnlock } from '../ui/names';
+import { MAP_INFO, MEDALS, MEDAL_NAMES, nextUnlock } from '../ui/names';
 import { PauseMenu } from '../ui/PauseMenu';
 import { Loading } from '../ui/Loading';
 import { updateReady } from '../pwa/updates';
@@ -107,7 +107,7 @@ export class DriveScene extends Phaser.Scene {
     this.controls = new InputControls(window);
     this.hud = new Hud(ui, () => this.setPaused(true), (down) => { this.controls.touch.nitro = down; });
     this.pedals = new Pedals(ui, this.controls);
-    this.over = new GameOver(ui, () => this.restart(false));
+    this.over = new GameOver(ui, () => this.restart(false), (goal) => { visit(); this.garage.offer(goal.tab, goal.id); }, pictureUrl);
     const { data } = this.save;
     /** Saves straight away whenever a purchase or choice went through. */
     let purse = 0;
@@ -138,6 +138,7 @@ export class DriveScene extends Phaser.Scene {
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.code === 'KeyM') { soundSwitch.toggle(); return; }
+      if (e.code === 'Escape' && this.garage.visible) { this.garage.back(); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') { this.setPaused(!this.pause.visible); return; }
       const confirm = (this.over.visible || this.garage.visible) && !(e.target instanceof HTMLButtonElement) && (e.code === 'Enter' || e.code === 'Space');
       if (e.code === 'KeyR' || confirm) { e.preventDefault(); this.restart(false); }
@@ -286,7 +287,7 @@ export class DriveScene extends Phaser.Scene {
     this.hud.update({
       distance: sim.distance, best: Math.max(this.bestBefore, Math.floor(sim.distance)),
       coins: this.save.data.coins, fuel: sim.fuel.share, fuelLow: sim.fuel.low,
-      speed: sim.car.forwardSpeed, combo: sim.stunts.combo, comboLeft: sim.stunts.left / this.tuned.stunts.comboTime, nextCan: sim.pickups.nextCan(sim.car.position.x),
+      speed: sim.car.forwardSpeed, combo: sim.stunts.combo, comboLeft: sim.stunts.left / this.tuned.stunts.comboTime, nextCan: sim.pickups.nextCan(sim.car.position.x), mark: this.nextMark(),
     });
     this.hud.updatePolice(sim.police ? sim.police.gap : null, sim.police?.grip ?? 0);
     this.hud.updateNitro(sim.nitroLevel, sim.nitroCharge, sim.nitroActive);
@@ -303,6 +304,14 @@ export class DriveScene extends Phaser.Scene {
         });
       }
     }
+  }
+
+  /** What to drive for: the next medal, or the best run once every medal is won. The police are enough of a reason by themselves. */
+  private nextMark(): Mark | null {
+    if (this.chasing) return null;
+    const { at } = TUNING.medals, next = at[this.medals];
+    if (next !== undefined) return { at: next, from: at[this.medals - 1] ?? 0, kind: MEDALS[this.medals]!, name: `to ${MEDALS[this.medals]}` };
+    return this.sim.distance < this.bestBefore ? { at: this.bestBefore, from: 0, kind: 'flag', name: 'to your best' } : null;
   }
 
   /** Jobs and medals that go by distance. */

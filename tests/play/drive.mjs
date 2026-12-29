@@ -116,13 +116,14 @@ async function fuel() {
   await page.keyboard.up('KeyD');
   await page.click('.over button:text("Garage")');
   await page.screenshot({ path: `${SHOTS}garage-before.png` });
+  await page.click('[data-tab=upgrades]');
   await page.click('[data-upgrade=engine] .buy');
   await page.click('[data-upgrade=engine] .buy');
   const bought = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
   check('buying upgrades spends coins and is saved', bought.cars.banger.engine === 2 && bought.coins < 240, JSON.stringify(bought));
   check('cannot buy what you cannot afford', await page.locator('[data-upgrade=engine] .buy').isDisabled());
   await page.screenshot({ path: `${SHOTS}garage.png` });
-  await page.click('.garage .primary');
+  await page.click('.garage footer .primary:not(.unlock)');
   const torque = await page.evaluate(() => window.ppd.sim.tuning.engine.torque);
   check('the next run uses the upgrade', torque > 500, `torque ${torque.toFixed(0)}`);
   check('fuel console is clean', errors.length === 0, errors.join(' | '));
@@ -158,6 +159,7 @@ async function phone() {
   check('page did not scroll or zoom', await page.evaluate(() => scrollY === 0 && visualViewport.scale === 1));
   await page.evaluate(() => { window.ppd.save.data.coins = 1234; window.ppd.garage.open(); });
   await page.screenshot({ path: `${SHOTS}phone-garage.png` });
+  await page.tap('[data-tab=upgrades]');
   await page.tap('[data-upgrade=tank] .buy');
   check('garage works by touch', await page.evaluate(() => window.ppd.save.data.cars.banger.tank === 1));
   check('garage fits the phone', await page.evaluate(() => { const c = document.querySelector('.upgrades:not([hidden]), .picks:not([hidden])'); return c.scrollHeight <= c.clientHeight + 1; }));
@@ -167,6 +169,7 @@ async function phone() {
   check('cannot unlock what you cannot afford', await page.locator('[data-pick=car-icecream] .buy').isDisabled());
   await page.tap('[data-pick=car-icecream] .face');
   check('a locked car can be looked at without buying it', await page.locator('.nameplate h2').innerText() === 'The Meltdown' && await page.evaluate(() => window.ppd.save.data.car === 'banger' && !window.ppd.save.data.cars.icecream));
+  check('and driving off gives way to buying it', await page.locator('.garage .unlock').isDisabled() && !await page.locator('.garage footer .primary:not(.unlock)').isVisible());
   await page.screenshot({ path: `${SHOTS}phone-look.png` });
   await page.evaluate(() => { window.ppd.save.data.coins = 9000; window.ppd.garage.open(); });
   await page.tap('[data-pick=car-bathtub] .buy');
@@ -178,7 +181,7 @@ async function phone() {
   check('maps page fits the phone', await fits());
   const owned = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
   check('unlocking spends coins and is saved', owned.coins === 3000 && owned.car === 'bathtub' && owned.map === 'snow', JSON.stringify(owned));
-  await page.tap('.garage .primary');
+  await page.tap('.garage footer .primary:not(.unlock)');
   await page.waitForFunction(() => window.ppd.ready);
   const ride = await page.evaluate(() => { const { wheels, terrain } = window.ppd.sim.tuning; return [wheels.radius, terrain.maxSlopeEnd]; });
   check('the next run uses the new car and map', ride[0] === 0.66 && ride[1] < 0.8, ride.join());

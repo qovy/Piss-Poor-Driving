@@ -53,7 +53,7 @@ async function screens(name, size) {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}home-${name}.png` });
   for (const tab of ['cars', 'maps']) { await page.click(`[data-tab=${tab}]`); await page.waitForTimeout(200); await page.screenshot({ path: `${SHOTS}home-${name}-${tab}.png` }); }
-  await page.click('.garage footer .primary');
+  await page.click('.garage footer .primary:not(.unlock)');
   await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
   await page.evaluate(() => { const s = window.ppd.sim; for (let n = 0; n < 1500; n++) s.step(ppdBot.botControls(s)); });
   await page.waitForTimeout(300);

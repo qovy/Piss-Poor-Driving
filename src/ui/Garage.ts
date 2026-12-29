@@ -10,10 +10,11 @@ import { boltPreview, drawDecal, drawStrokes, wheelPreview } from '../render/car
 import { applyLoadout, boostCost, currentUpgrades, upgradeCost } from '../game/Upgrades';
 import { boostsOf, noUpgrades, styleOf, type BoostId, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 import type { SoundSwitch } from './SoundButton';
-import { el, pop } from './dom';
+import { calm, el, pop } from './dom';
 import { Jobs } from '../game/Jobs';
 import { medalPay, medalsFor } from '../game/Medals';
-import { jobRow } from './JobNote';
+import { ICONS } from './icons';
+import { jobNote, jobRow } from './JobNote';
 import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO, MEDALS, MEDAL_NAMES } from './names';
 
 interface Info { id: UpgradeId; name: string; text: string; art: string; helps: string; gain: (t: Tuning) => number }
@@ -36,6 +37,7 @@ const BOOST_INFO: readonly BoostInfo[] = [
 ];
 
 type Tab = 'jobs' | 'upgrades' | 'customise' | 'cars' | 'driver' | 'maps';
+const TAB_NAMES: Record<Tab, string> = { upgrades: 'Upgrades', customise: 'Customise', cars: 'Cars', driver: 'Driver', maps: 'Roads', jobs: 'Jobs' };
 type CustTab = 'paint' | 'decals' | 'wheels' | 'tyres' | 'bumpers' | 'spoilers' | 'pedals';
 type PedalKey = keyof PedalStyle;
 
@@ -126,6 +128,14 @@ export class Garage {
   private readonly rows = new Map<UpgradeId, { pips: HTMLElement; gain: HTMLElement; buy: HTMLButtonElement }>();
   private readonly boostRows = new Map<BoostId, { pips: HTMLElement; gain: HTMLElement; buy: HTMLButtonElement }>();
   private readonly tabs = new Map<Tab, { button: HTMLButtonElement; page: HTMLElement }>();
+  private readonly card: HTMLElement;
+  private readonly title: HTMLElement;
+  private readonly count: HTMLElement;
+  private readonly upgradeBar: HTMLElement;
+  private readonly custBar: HTMLElement;
+  private readonly pinned: HTMLElement;
+  private readonly unlock: HTMLButtonElement;
+  private readonly swaps: HTMLButtonElement[] = [];
   private readonly picks: Pick[] = [];
   private readonly bay: HTMLElement;
   private readonly heading: HTMLElement;
@@ -141,7 +151,8 @@ export class Garage {
   private readonly chase: HTMLButtonElement;
   private readonly stats: Array<{ name: HTMLElement; bar: HTMLElement; more: HTMLElement }> = [];
   private readonly art: Array<[HTMLImageElement, string]> = [];
-  private tabNow: Tab = 'upgrades';
+  /** The page that is open, or null for the garage itself. */
+  private tabNow: Tab | null = null;
   /** What the big picture shows, so it is only redrawn for a change. */
   private viewNow = '';
   /** A locked car or map being looked at. Driving still uses the owned one. */
@@ -192,6 +203,7 @@ export class Garage {
     this.coins = el('div', 'price purse', '', top);
     hooks.soundSwitch.add(top);
 
+    const rail = el('nav', 'tabs', '', this.root);
     this.bay = el('div', 'bay', '', this.root);
     this.ride = new Portrait(el('canvas', 'ride', '', this.bay), hooks.picture);
     const frame = el('div', 'postcard', '', this.bay);
@@ -207,22 +219,40 @@ export class Garage {
       this.stats.push({ name, more: el('i', 'more', '', dd), bar: el('i', '', '', dd) });
     }
 
-    const card = el('div', 'card', '', this.root);
-    const tabs = el('nav', 'tabs', '', card);
-    const upgrades = this.tab('upgrades', 'Upgrades', tabs, card);
-    this.upgradesPage(upgrades);
-    const customise = this.tab('customise', 'Customise', tabs, card);
-    this.customisePage(customise);
-    const cars = this.tab('cars', 'Cars', tabs, card);
-    this.wardrobe(this.tab('driver', 'Driver', tabs, card));
-    const maps = this.tab('maps', 'Maps', tabs, card);
-    const jobs = this.tab('jobs', 'Jobs', tabs, card);
+    // Flicks through the cars already owned.
+    for (const [step, icon, label] of [[-1, ICONS.back, 'Previous car'], [1, ICONS.next, 'Next car']] as const) {
+      const b = el('button', step < 0 ? 'swap prev' : 'swap next', '', this.bay);
+      b.type = 'button';
+      b.innerHTML = icon;
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', () => this.swap(step));
+      this.swaps.push(b);
+    }
+
+    const card = this.card = el('div', 'card', '', this.root);
+    const head = el('div', 'card-head', '', card);
+    this.title = el('h2', '', '', head);
+    this.upgradeBar = el('div', 'subtabs', '', head);
+    this.custBar = el('div', 'subtabs cust-tabs', '', head);
+    this.count = el('span', 'count', '', head);
+    const close = el('button', 'shut', '', head);
+    close.type = 'button';
+    close.innerHTML = ICONS.close;
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', () => this.show(null));
+    this.upgradesPage(this.tab('upgrades', rail, card));
+    this.customisePage(this.tab('customise', rail, card));
+    const cars = this.tab('cars', rail, card);
+    this.wardrobe(this.tab('driver', rail, card));
+    const maps = this.tab('maps', rail, card);
+    const jobs = this.tab('jobs', rail, card);
     this.jobList = el('ul', '', '', jobs);
     el('p', '', 'Finish one and the next is harder. That is how jobs work.', jobs);
     for (const id of CAR_IDS) this.pick(cars, { tab: 'cars', id, name: CAR_INFO[id][0], price: CARS[id].price, owned: () => !!save.cars[id], chosen: () => save.car === id, choose: () => hooks.chooseCar(id) });
     for (const id of MAP_IDS) this.pick(maps, { tab: 'maps', id, name: MAP_INFO[id][0], price: MAPS[id].price, owned: () => save.maps[id] !== undefined, chosen: () => save.map === id, choose: () => hooks.chooseMap(id) });
 
-    const foot = el('footer', '', '', card);
+    const foot = el('footer', '', '', this.root);
+    this.pinned = el('div', 'pinned', '', foot);
     this.where = el('button', 'where', '', foot);
     this.where.type = 'button';
     this.where.addEventListener('click', () => this.show('maps'));
@@ -232,8 +262,12 @@ export class Garage {
     this.chase = el('button', 'big chase', 'Police chase', foot);
     this.chase.type = 'button';
     this.chase.addEventListener('click', () => hooks.drive(true));
+    // Takes the place of the two above while something locked is being looked at.
+    this.unlock = el('button', 'big primary unlock price', '', foot);
+    this.unlock.type = 'button';
+    this.unlock.addEventListener('click', () => this.looking?.button.click());
     this.pad = this.buildPad(parent);
-    this.show('upgrades');
+    this.show(null);
   }
 
   private image(parent: Element, kind = '', name?: string): HTMLImageElement {
@@ -244,11 +278,13 @@ export class Garage {
     return img;
   }
 
-  private tab(id: Tab, name: string, bar: Element, card: Element): HTMLElement {
-    const button = el('button', '', name, bar);
+  private tab(id: Tab, rail: Element, card: Element): HTMLElement {
+    const button = el('button', '', '', rail);
+    button.innerHTML = ICONS[id];
+    el('span', '', TAB_NAMES[id], button);
     button.type = 'button';
     button.dataset.tab = id;
-    button.addEventListener('click', () => this.show(id));
+    button.addEventListener('click', () => this.show(this.tabNow === id ? null : id));
     const page = el('div', id === 'upgrades' ? 'upgrades' : id === 'driver' ? 'looks' : id === 'customise' || id === 'jobs' ? id : `picks ${id}`, '', card);
     this.tabs.set(id, { button, page });
     return page;
@@ -257,7 +293,7 @@ export class Garage {
   /* ------------------------------------------------------------ upgrades and boost kit */
 
   private upgradesPage(page: Element): void {
-    const bar = el('div', 'subtabs', '', page);
+    const bar = this.upgradeBar;
     bar.setAttribute('role', 'tablist');
     const add = (id: 'parts' | 'boost', name: string) => {
       const b = el('button', '', name, bar);
@@ -323,7 +359,7 @@ export class Garage {
   /* ------------------------------------------------------------ car customising */
 
   private customisePage(page: Element): void {
-    const bar = el('div', 'subtabs cust-tabs', '', page);
+    const bar = this.custBar;
     bar.setAttribute('role', 'tablist');
     const order: ReadonlyArray<readonly [CustTab, string]> = [['paint', 'Paint'], ['decals', 'Decals'], ['wheels', 'Wheels'], ['tyres', 'Tyres'], ['bumpers', 'Bumpers'], ['spoilers', 'Spoilers'], ['pedals', 'Pedals']];
     for (const [id, name] of order) {
@@ -336,7 +372,7 @@ export class Garage {
     const panel = (id: CustTab, title: string, note: string): HTMLElement => {
       const box = el('section', 'cust-panel', '', body);
       box.dataset.custPanel = id;
-      el('h3', '', title, box);
+      box.setAttribute('aria-label', title);
       if (note) el('p', 'cust-note', note, box);
       this.custPanels.set(id, box);
       return box;
@@ -622,12 +658,43 @@ export class Garage {
 
   /* ------------------------------------------------------------ tabs and picks */
 
-  private show(tab: Tab): void {
+  private show(tab: Tab | null): void {
+    const turned = tab !== this.tabNow;
+    this.root.classList.toggle('home', !tab);
+    this.card.hidden = !tab;
+    this.title.textContent = tab ? TAB_NAMES[tab] : '';
+    this.title.hidden = tab === 'customise';
+    this.upgradeBar.hidden = tab !== 'upgrades';
+    this.custBar.hidden = tab !== 'customise';
     for (const [id, { button, page }] of this.tabs) { page.hidden = id !== tab; button.setAttribute('aria-pressed', String(id === tab)); }
     this.tabNow = tab;
     if (this.custBody) this.custBody.scrollTop = 0;
     this.looking = null;
     this.refresh();
+    if (tab && turned && !calm?.matches) this.card.animate([{ translate: '18px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 170, easing: 'ease-out' });
+  }
+
+  /** The next car that is already paid for. */
+  private swap(step: number): void {
+    const owned = CAR_IDS.filter((id) => this.save.cars[id]), at = owned.indexOf(this.save.car);
+    if (owned.length > 1 && this.hooks.chooseCar(owned[(at + step + owned.length) % owned.length]!)) this.refresh();
+  }
+
+  /** Closes the open page. False when there was none. */
+  back(): boolean {
+    if (!this.pad.hidden) { this.closePad(); return true; }
+    if (!this.tabNow) return false;
+    this.show(null);
+    return true;
+  }
+
+  /** Opens on the page that sells something, with that thing on show. */
+  offer(tab: 'cars' | 'maps', id: string): void {
+    this.open();
+    this.show(tab);
+    this.looking = this.picks.find((p) => p.tab === tab && p.id === id && !p.owned()) ?? null;
+    this.refresh();
+    this.looking?.tile.scrollIntoView({ block: 'nearest' });
   }
 
   /** Tapping the picture looks at a locked one, or switches to an owned one. The button buys. */
@@ -652,8 +719,9 @@ export class Garage {
   hide(): void { this.root.hidden = true; this.closePad(); }
   open(): void {
     for (const [img, name] of this.art.splice(0)) img.src = this.hooks.picture(name);
+    // Coming back from the road starts at the garage itself.
+    if (this.root.hidden) { this.root.hidden = false; this.show(null); return; }
     this.looking = null;
-    this.root.hidden = false;
     this.refresh();
   }
 
@@ -712,6 +780,8 @@ export class Garage {
     el('b', '', MAP_INFO[save.map][0], this.where);
     const chased = save.chase[save.map];
     el('span', '', best ? `Best ${best.toLocaleString('en')} m${chased ? `, chased ${chased.toLocaleString('en')} m` : ''}` : 'Never driven', this.where);
+    const won = medalsFor(best ?? 0, DEFAULT_TUNING.medals);
+    el('i', 'medals', '', this.where).append(...MEDALS.map((m, i) => el('i', i < won ? m : '')));
     this.where.style.setProperty('--view', `url("${this.hooks.picture(`card-${save.map}`)}")`);
     this.where.setAttribute('aria-label', `Road: ${MAP_INFO[save.map][0]}. Change`);
     const levels = currentUpgrades(save), power = (l: UpgradeLevels) => applyLoadout(DEFAULT_TUNING, l, cloneTuning(), save.car);
@@ -726,8 +796,22 @@ export class Garage {
       row.buy.disabled = cost === null || cost > save.coins;
       row.buy.setAttribute('aria-label', cost === null ? `${id} fully upgraded` : `Buy ${id} upgrade for ${cost} coins`);
     }
+    const jobs = new Jobs(save.jobs, DEFAULT_TUNING.jobs).views;
     this.jobList.replaceChildren();
-    for (const j of new Jobs(save.jobs, DEFAULT_TUNING.jobs).views) jobRow(j, this.jobList);
+    for (const j of jobs) jobRow(j, this.jobList);
+    this.pinned.replaceChildren();
+    jobNote(jobs, this.pinned);
+    // Looking at something locked: the way to drive becomes the way to buy.
+    const { looking } = this, short = looking ? looking.price - save.coins : 0;
+    this.drive.hidden = this.chase.hidden = !!looking;
+    this.unlock.hidden = !looking;
+    this.unlock.disabled = short > 0;
+    this.unlock.textContent = short > 0 ? `${short.toLocaleString('en')} short` : `Unlock for ${looking?.price.toLocaleString('en')}`;
+    for (const b of this.swaps) b.hidden = !!this.tabNow || Object.keys(save.cars).length < 2;
+    const sold = this.picks.filter((p) => p.tab === this.tabNow);
+    this.count.textContent = sold.length ? `${sold.filter((p) => p.owned()).length} of ${sold.length} yours` : '';
+    // A dot on the menu: there is something new there for the coins in hand.
+    for (const tab of ['cars', 'maps'] as const) this.tabs.get(tab)!.button.classList.toggle('news', this.picks.some((p) => p.tab === tab && !p.owned() && p.price <= save.coins));
     for (const [id, node] of this.medals) {
       const got = medalsFor(save.maps[id as MapId] ?? 0, DEFAULT_TUNING.medals);
       node.replaceChildren(...MEDALS.map((m, i) => el('i', i < got ? m : '')));

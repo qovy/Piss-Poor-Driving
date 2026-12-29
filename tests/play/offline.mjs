@@ -29,7 +29,7 @@ const errors = [];
 const phone = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const ready = (p) => p.waitForFunction(() => window.ppd?.sim, null, { timeout: 30000 });
 /** Leaves the garage, which the game opens in. */
-const drive = async (p) => { await ready(p); await p.click('.garage footer .primary'); await p.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible); };
+const drive = async (p) => { await ready(p); await p.click('.garage footer .primary:not(.unlock)'); await p.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible); };
 try {
   const ctx = await browser.newContext(phone);
   const page = await ctx.newPage();

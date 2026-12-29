@@ -48,7 +48,7 @@ async function phone() {
   await page.waitForFunction(() => window.ppd.ready && window.ppd.sim.state === 'driving');
   check('go again is another chase', await page.evaluate(() => !!window.ppd.sim.police));
   await page.evaluate(() => { window.ppd.garage.open(); });
-  await page.tap('.garage footer .primary');
+  await page.tap('.garage footer .primary:not(.unlock)');
   await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
   check('drive is a quiet drive', await page.evaluate(() => !window.ppd.sim.police) && await page.locator('.wanted:visible').count() === 0);
   check('phone console is clean', errors.length === 0, errors.join(' | '));

@@ -40,13 +40,13 @@ export const MAP_INFO: Record<MapId, Info> = {
 export const MEDALS = ['bronze', 'silver', 'gold'] as const;
 export const MEDAL_NAMES = ['Bronze-ish medal', 'Silver-coloured medal', 'Gold-plated medal'] as const;
 
+export interface Goal { tab: 'cars' | 'maps'; id: string; name: string; price: number; coins: number }
+
 /** The cheapest thing still locked, as something to drive for. */
-export function nextUnlock(save: SaveData): string | null {
-  const locked = [
-    ...CAR_IDS.filter((c) => !save.cars[c]).map((c) => [CARS[c].price, CAR_INFO[c][0]] as const),
-    ...MAP_IDS.filter((m) => save.maps[m] === undefined).map((m) => [MAPS[m].price, MAP_INFO[m][0]] as const),
-  ].sort((a, b) => a[0] - b[0])[0];
-  if (!locked) return null;
-  const short = locked[0] - save.coins;
-  return short > 0 ? `${short.toLocaleString('en')} coins short of ${locked[1]}` : `You can afford ${locked[1]}`;
+export function nextUnlock(save: SaveData): Goal | null {
+  const locked: Goal[] = [
+    ...CAR_IDS.filter((c) => !save.cars[c]).map((id) => ({ tab: 'cars' as const, id, name: CAR_INFO[id][0], price: CARS[id].price, coins: save.coins })),
+    ...MAP_IDS.filter((m) => save.maps[m] === undefined).map((id) => ({ tab: 'maps' as const, id, name: MAP_INFO[id][0], price: MAPS[id].price, coins: save.coins })),
+  ];
+  return locked.sort((a, b) => a.price - b.price)[0] ?? null;
 }

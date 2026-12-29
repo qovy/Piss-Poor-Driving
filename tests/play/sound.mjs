@@ -30,8 +30,8 @@ check('makes no sound before the first tap', await page.evaluate(() => window.pp
 await page.evaluate(() => { window.ppd.save.data.coins = 99999; window.ppd.garage.open(); });
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${SHOTS}sound-garage.png` });
-check('the switch fits beside the coins', await page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), s = b('.garage .sound-button'), p = b('.garage .purse'), c = b('.garage .card'); return s.width >= 44 && s.left >= p.right && s.right <= c.left; }));
 await page.tap('[data-tab=upgrades]');
+check('the switch fits beside the coins', await page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), s = b('.garage .sound-button'), p = b('.garage .purse'), c = b('.garage .card'); return s.width >= 44 && s.left >= p.right && s.right <= c.left; }));
 await page.waitForFunction(() => window.ppd.speaker.ctx?.state === 'running');
 await page.waitForTimeout(1500);
 await page.locator('.upgrades .buy').first().tap();
@@ -41,7 +41,7 @@ await page.tap('[data-tab=upgrades]');
 check('looking around does not', await count('buy') === 1 && await count('click') > 0);
 await page.waitForTimeout(1200);
 check('the garage is quiet', (await listen(300)).peak < 0.002);
-await page.tap('.garage footer .primary');
+await page.tap('.garage footer .primary:not(.unlock)');
 await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
 await page.waitForTimeout(700);
 const idle = await listen(500);

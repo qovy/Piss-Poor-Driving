@@ -40,7 +40,7 @@ async function phone() {
     await page.waitForFunction((c) => document.querySelector('.ride').dataset.shown.startsWith(`${c} `), car);
     await page.waitForTimeout(250);
     await page.screenshot({ path: `${SHOTS}garage-${car}.png` });
-    await page.tap('.garage footer .primary');
+    await page.tap('.garage footer .primary:not(.unlock)');
     await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
     const art = await page.evaluate(() => ['gas', 'brake'].map((k) => document.querySelector(`.pedal.${k}`).style.backgroundImage).join());
     check(`${car}: has its own pedals`, art.includes(`${car}-gas`) && art.includes(`${car}-brake`) && !pedals.has(art));
@@ -62,7 +62,7 @@ async function phone() {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
   // iPhones only skip the text magnifier if the touch itself is cancelled.
-  const held = await page.evaluate(() => ['.pedal.gas', '.pedal.brake', '.hud', '#game canvas', '.garage footer .primary'].map((s) => !document.querySelector(s).dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }))));
+  const held = await page.evaluate(() => ['.pedal.gas', '.pedal.brake', '.hud', '#game canvas', '.garage footer .primary:not(.unlock)'].map((s) => !document.querySelector(s).dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }))));
   check('touches on the game are cancelled, buttons still click', held.join() === 'true,true,true,true,false', held.join());
   check('no text on or in the pedals', await page.evaluate(() => [...document.querySelectorAll('.pedal')].every((p) => !p.textContent && p.getAttribute('aria-label'))));
   check('phone has no page errors', errors.length === 0, errors.join(' | '));
@@ -94,7 +94,7 @@ async function roof() {
   await page.waitForFunction(() => document.querySelector('.ride').dataset.shown.endsWith(' close'));
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}roof-wardrobe.png` });
-  await page.click('.garage footer .primary');
+  await page.click('.garage footer .primary:not(.unlock)');
   await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}roof-on.png` });

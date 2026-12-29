@@ -1,7 +1,11 @@
 import type { Stunt } from '../game/Stunts';
 import { el, pop } from './dom';
+import { ICONS } from './icons';
 
-export interface HudState { distance: number; best: number; coins: number; fuel: number; fuelLow: boolean; speed: number; nextCan: number; combo: number; comboLeft: number }
+/** Something further down the road to reach. */
+export interface Mark { at: number; from: number; kind: string; name: string }
+
+export interface HudState { distance: number; best: number; coins: number; fuel: number; fuelLow: boolean; speed: number; nextCan: number; combo: number; comboLeft: number; mark: Mark | null }
 
 const DRUMS = 4;
 /** Needle travel in degrees, from one end of a dial to the other. */
@@ -34,7 +38,11 @@ export class Hud {
   private readonly speedNeedle: SVGElement;
   private readonly kmh: SVGElement;
   private readonly can: HTMLElement;
-  private readonly progress: HTMLElement;
+  private readonly journey: HTMLElement;
+  private readonly journeyDot: HTMLElement;
+  private readonly journeyFar: HTMLElement;
+  private readonly journeyName: HTMLElement;
+  private readonly journeyBar: HTMLElement;
   private readonly bonuses: HTMLElement;
   private readonly combo: HTMLElement;
   private readonly comboTimes: HTMLElement;
@@ -63,7 +71,6 @@ export class Hud {
       this.drums.push(drum);
     }
     el('small', '', 'm', this.odometer);
-    this.progress = el('i', '', '', el('div', 'to-best', '', left));
     this.best = el('span', '', '', left);
     this.fuel = el('div', 'dial hud-fuel', '', dash);
     this.fuel.innerHTML = dial(8, 4, (s) => s < 0.3, `${label(0.04, 'E')}${label(0.96, 'F')}<path class="pump" d="M44 83v-13h8v13M42.5 83h11M46 72.5h4v3.5h-4zM52 74.5h2.5v5a1.7 1.7 0 0 0 3 0v-6l-2.5-2.5"/>`);
@@ -79,6 +86,12 @@ export class Hud {
     pause.tabIndex = -1;
     pause.setAttribute('aria-label', 'Pause');
     pause.addEventListener('click', onPause);
+    // How far the next medal, or the best run, still is.
+    this.journey = el('div', 'journey', '', this.root);
+    this.journeyDot = el('i', '', '', this.journey);
+    this.journeyFar = el('b', '', '', this.journey);
+    this.journeyName = el('span', '', '', this.journey);
+    this.journeyBar = el('i', '', '', el('div', '', '', this.journey));
     this.combo = el('div', 'combo', '', this.root);
     this.comboTimes = el('b', '', '', this.combo);
     el('span', '', 'chain', this.combo);
@@ -90,8 +103,9 @@ export class Hud {
     this.nitro.tabIndex = -1;
     this.nitro.hidden = true;
     this.nitro.setAttribute('aria-label', 'Nitro');
-    el('span', 'nitro-word', 'Nitro', this.nitro);
     this.nitroFill = el('i', '', '', el('span', 'nitro-gauge', '', this.nitro));
+    this.nitro.insertAdjacentHTML('beforeend', ICONS.nitro);
+    el('span', 'nitro-word', 'Nitro', this.nitro);
     this.nitro.addEventListener('pointerdown', (e) => { e.preventDefault(); this.nitro.classList.add('down'); onNitro(true); });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) this.nitro.addEventListener(type, () => { this.nitro.classList.remove('down'); onNitro(false); });
     // How near the police are, and how nearly that is the end of it.
@@ -116,7 +130,13 @@ export class Hud {
       this.odometer.setAttribute('aria-label', `${metres} m`);
     });
     this.set('b', s.best > 0 ? `Best ${s.best} m` : 'No record yet', (v) => { this.best.textContent = v; });
-    this.set('p', s.best > 0 ? Math.min(1, metres / s.best).toFixed(2) : '0', (v) => { this.progress.style.transform = `scaleX(${v})`; this.progress.classList.toggle('done', v === '1.00'); });
+    const { mark } = s;
+    this.set('j', mark ? mark.name + mark.at : '', (v) => { this.journey.hidden = !v; if (mark) { this.journeyDot.className = `dot ${mark.kind}`; this.journeyName.textContent = mark.name; } });
+    if (mark) {
+      const left = Math.max(0, mark.at - metres);
+      this.set('jf', `${(left > 50 ? Math.ceil(left / 10) * 10 : left).toLocaleString('en')} m`, (v) => { this.journeyFar.textContent = v; });
+      this.set('jb', Math.max(0, Math.min(1, (metres - mark.from) / (mark.at - mark.from))).toFixed(2), (v) => { this.journeyBar.style.transform = `scaleX(${v})`; });
+    }
     this.set('c', s.coins.toLocaleString('en'), (v) => { this.coins.textContent = v; });
     this.set('f', ((s.fuel - 0.5) * SWEEP).toFixed(0), (v) => { this.needle.style.transform = `rotate(${v}deg)`; });
     // Steps of 2: a needle that trembles over every km/h costs a repaint each frame.
@@ -143,7 +163,7 @@ export class Hud {
   /** Nitro button state: level 0 hides it, charge fills the gauge, boosting lights it up. */
   updateNitro(level: number, charge: number, active: boolean): void {
     this.set('nl', String(level > 0), (v) => { this.nitro.hidden = v !== 'true'; });
-    this.set('nc', charge.toFixed(2), (v) => { this.nitroFill.style.transform = `scaleX(${v})`; });
+    this.set('nc', charge.toFixed(2), (v) => { this.nitroFill.style.transform = `scaleY(${v})`; });
     this.set('na', String(active), (v) => { this.nitro.classList.toggle('active', v === 'true'); });
     this.set('nr', String(charge >= 0.2), (v) => { this.nitro.classList.toggle('ready', v === 'true'); });
   }

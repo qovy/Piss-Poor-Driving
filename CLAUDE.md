@@ -39,6 +39,8 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Police chase (`Police.ts`): real cars on the same road, driven by `autopilot.ts` (which also drives the tests' careful driver). They pass through the player's car and never shove it, so a crash stays the player's fault; bumps only dent. Their tuning is `CRUISER` plus `policeTuning`, everything else is in `chase`. Bests are kept apart (`save.chase`) and a chase wins no medals. The lights must stay under three flashes a second, and steady for people who asked for less motion
 - Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them
 - Never redraw art every frame. Skip hidden pixels in the backdrop
+- The garage (`Garage.ts`) has a home view and six pages, opened from the sign down the side (`icons.ts`). Colours mean something: green is the menu, amber is go or buy, red to blue is the police. While something locked is looked at, Unlock takes the place of Drive
+- The nitro button sits above the brake at any pedal size, for the thumb that is not on the gas
 - The driver's look (`src/config/looks.ts`) is only for show. Driver pictures are pale, with a `-mask` beside each; `driverLook.ts` tints them once per change, `portrait.ts` draws the garage's big picture
 - Pedals are pictures per car (`art/pedals.py`, `<car>-gas` and `<car>-brake`)
 - No words on or beside the pedals

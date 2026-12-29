@@ -45,7 +45,7 @@ try {
     assert.equal(await page.evaluate(() => window.ppd.save.data.custom[window.ppd.save.data.car].decal), i===3 ? 'custom' : 'bolt');
     await page.waitForTimeout(400);
     await page.screenshot({path: shots+car+'-garage.png'});
-    await page.tap('.garage footer .primary');
+    await page.tap('.garage footer .primary:not(.unlock)');
     await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
     await page.keyboard.down('ArrowRight');
     await page.waitForFunction(() => window.ppd.sim.distance > 2);

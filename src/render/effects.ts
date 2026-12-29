@@ -35,6 +35,11 @@ export function drawEffects(scene: Phaser.Scene): void {
   });
   draw(scene, 'flame', 48, 48, (p) => { p.translate(24, 24); glow(p, 24, [[0, '#fff3b0'], [0.3, '#ffb02ed0'], [0.65, '#f0480e70'], [1, '#c0200000']]); });
   draw(scene, 'glow', 96, 96, (p) => { p.translate(48, 48); glow(p, 48, [[0, '#ffffff'], [0.18, '#ffffffb0'], [0.5, '#ffffff30'], [1, '#ffffff00']]); });
+  draw(scene, 'bubble', 32, 32, (p) => {
+    p.translate(16, 16); glow(p, 15, [[0, '#ffffff10'], [0.7, '#d8fffa30'], [0.88, '#f0ffffb0'], [1, '#ffffff00']]);
+    p.translate(-5, -5); glow(p, 4, [[0, '#ffffff'], [1, '#ffffff00']]);
+  });
+  draw(scene, 'streak', 128, 10, (p) => { p.translate(64, 5); p.scale(1, 0.07); glow(p, 64, [[0, '#ffffffd0'], [0.6, '#d8fffa60'], [1, '#ffffff00']]); });
   draw(scene, 'spark', 12, 12, (p) => { p.translate(6, 6); glow(p, 6, [[0, '#ffffff'], [0.35, '#ffd873'], [1, '#ff8a0000']]); });
 }
 

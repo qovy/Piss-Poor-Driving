@@ -66,7 +66,10 @@ def part_tyres():
     k = shoot; globals()['_'] = k; wheel('part-tyres', .43, .13, steel_rim('#c8ccd0', 8, '#d9d9d4'), 1.02)
 SPOTS = {  # wheel x and y, wheel radius, seat x and y: the same numbers as src/config/tuning.ts
     'banger': (-.98, 1.02, -.52, -.2, .12, True), 'trolley': (-.74, .76, -.5, -.2, .1, False), 'bathtub': (-1.08, 1.1, -.62, -.25, .04, False), 'icecream': (-1.02, 1.04, -.5, -.05, .7, True),
-    'roadster': (-1, 1.04, -.44, -.3, .04, True), 'shark': (-1.02, 1.06, -.44, -.22, 0, True), 'evader': (-1.17, 1.197, -.36, .24, -.42, True)}
+    'roadster': (-1, 1.04, -.44, -.3, .04, True), 'shark': (-1.02, 1.06, -.44, -.22, 0, True), 'evader': (-1.17, 1.197, -.36, .24, -.42, True),
+    'hotrod': (-1.08, 1.16, -.42, -.42, .02, False), 'jet': (-1.08, 1.14, -.44, -.1, -.02, True), 'monster': (-1.26, 1.28, -.86, -.18, .2, False), 'armoured': (-1.16, 1.2, -.5, .0, .1, False), 'rocket': (-1.18, 1.18, -.5, -.3, .06, False), 'golden': (-1.22, 1.26, -.42, .06, -.12, True),
+    'truck': (-1, 1.04, -.56, -.2, .12, False), 'van': (-1.04, 1.06, -.52, 0, .72, False), 'frank': (-1.19, 1.2, -.44, -.15, .08, False), 'bubble': (-1.05, 1.08, -.58, -.22, .06, False), 'skipper': (-1.12, 1.16, -.52, -.24, .15, False)}
+LARGE = {'evader': 1.08, 'hotrod': 1.08, 'jet': 1.16, 'monster': 1.2, 'armoured': 1.12, 'rocket': 1.16, 'golden': 1.16, 'van': 1.08, 'frank': 1.08, 'skipper': 1.08}  # `big` in src/render/cars.ts.
 PARTS = json.load(open(os.path.join(HERE, '..', 'src', 'config', 'parts.json')))  # Written by cars.py.
 TINT = {'skin': (.80, .68, .60), 'hair': (.33, .20, .13), 'cloth': (.70, .13, .11)}  # Roughly the default driver of src/config/looks.ts.
 def dressed(name, folder=OUT):
@@ -99,9 +102,9 @@ def postcards():
 def bigs():
     """Each car, large, for the garage, in two layers so the game can seat the player's driver in between.
     3.9 x 3.2 metres, chassis in the middle, wheels on the bottom edge. Uses the parts made with BIG=1."""
-    k = 230; radius = {'banger': .43, 'trolley': .3, 'bathtub': .66, 'icecream': .42, 'roadster': .42, 'shark': .42, 'evader': .36}
+    k = 230; radius = {'banger': .43, 'trolley': .3, 'bathtub': .66, 'icecream': .42, 'roadster': .42, 'shark': .42, 'evader': .36, 'hotrod': .48, 'jet': .44, 'monster': .82, 'armoured': .54, 'rocket': .5, 'golden': .42, 'truck': .47, 'van': .44, 'frank': .4, 'bubble': .6, 'skipper': .47}
     for c in SPOTS:
-        size = 1.08 if c == 'evader' else 1  # Longer than the rest: `big` in src/render/cars.ts.
+        size = LARGE.get(c, 1)
         for half in ('back', 'front'):
             a = assembled(c, scale=k, folder=BIG_OUT, driver=False, half=half, roof=False); low = round((3 - SPOTS[c][2] + radius[c]) * k) + 2; l = round((3 - 1.95 * size) * k)
             a.crop((l, low - round(3.2 * size * k), l + round(3.9 * size * k), low)).save(os.path.join(OUT, f'big-{c}-{half}.webp'), quality=68, method=6)

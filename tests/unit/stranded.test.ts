@@ -5,7 +5,7 @@ import { Simulation } from '../../src/game/Simulation';
 it('a car lying helpless on its back is wrecked, not left until the fuel runs out', () => {
   let found = 0;
   // Roads and starting moments that throw a floored car onto its back, side or tail.
-  for (const [seed, wait] of [[5, 60], [59, 72], [170, 84], [321, 60], [343, 72]] as const) {
+  for (const [seed, wait] of [[132, 60], [216, 60], [227, 84], [284, 84], [366, 60]] as const) {
     const t = cloneTuning();
     t.fuel.capacity = 1e4;
     // Weaker air control than the game has now, because that is what lands it just so.

@@ -1,7 +1,7 @@
-import { Box, Circle, Polygon, RevoluteJoint, Vec2, type Body, type World } from 'planck';
+import { Box, Chain, Circle, Polygon, RevoluteJoint, Vec2, type Body, type World } from 'planck';
 import type { Tuning } from '../config/tuning';
 import type { Chunk, ChunkListener } from '../terrain/ChunkManager';
-import { APRON, type Hazard } from '../terrain/hazards';
+import { APRON, loopAt, zoneOf, type Hazard } from '../terrain/hazards';
 import { hash } from '../terrain/noise';
 import type { TerrainGenerator } from '../terrain/TerrainGenerator';
 import { CAR, COP } from './Car';
@@ -11,9 +11,12 @@ import { TrackedBody } from './TrackedBody';
 
 const DECKING = { filterCategoryBits: DECK, filterMaskBits: 0xffff & ~(DECK | ROAD) };
 
-export type PieceKind = 'plank' | 'seesaw' | 'seesaw-foot' | 'log' | 'crate' | 'rock';
+export type PieceKind = 'plank' | 'seesaw' | 'seesaw-foot' | 'log' | 'crate' | 'rock' | 'domino' | 'loop' | 'spring' | 'boost' | 'vent' | 'current';
 /** One solid part of a hazard, for the physics and for whoever draws it. */
 export interface Piece { kind: PieceKind; tracked: TrackedBody; width: number; height: number; hazard: Hazard; index: number; shoved: number }
+
+/** Which half of a loop something belongs to. Only the half a car is due on is solid to it. */
+export interface LoopSide { hazard: Hazard; side: 'up' | 'down' }
 
 export interface HazardListener { pieceAdded(p: Piece): void; pieceRemoved(p: Piece, smashed: boolean): void }
 
@@ -72,6 +75,9 @@ export class Hazards implements ChunkListener {
       case 'logs': return this.logs(h);
       case 'crates': return this.crates(h);
       case 'rocks': return this.rocks(h);
+      case 'dominoes': return this.dominoes(h);
+      case 'loop': return [this.marker('boost', h), this.loop(h)];
+      case 'spring': case 'boost': case 'vent': case 'current': return [this.marker(h.kind, h)];
       default: return [];
     }
   }
@@ -128,6 +134,32 @@ export class Hazards implements ChunkListener {
       body.createFixture({ shape: new Circle(r), density: c.logMass / (Math.PI * r * r), friction: 0.7, restitution: 0.1 });
       body.setAwake(false);
       return this.piece('log', h, i, body, r * 2, r * 2);
+    });
+  }
+
+  /** Something to draw where a gadget works. Nothing to bump into. */
+  private marker(kind: 'spring' | 'boost' | 'vent' | 'current', h: Hazard): Piece {
+    const { from, to } = zoneOf(h, this.t), x = (from + to) / 2;
+    return this.piece(kind, h, 0, this.world.createBody({ type: 'static', position: new Vec2(x, this.terrain.heightAt(x)) }), to - from, 0);
+  }
+
+  private loop(h: Hazard): Piece {
+    const r = this.t.loopRadius, x = loopAt(h, this.t), y = this.terrain.heightAt(x);
+    const body = this.world.createBody({ type: 'static', position: new Vec2(x, y + r), userData: GROUND });
+    // The two overlap over the top, so that no wheel ever finds the end of one.
+    const N = 42, OVER = 1.2, half = (from: number) => Array.from({ length: N + 1 }, (_, i) => { const a = from + ((Math.PI + OVER) * i) / N; return new Vec2(Math.cos(a) * r, Math.sin(a) * r); });
+    for (const [side, from] of [['up', -Math.PI / 2], ['down', Math.PI / 2 - OVER]] as const) body.createFixture({ shape: new Chain(half(from), false), friction: 1, userData: { hazard: h, side } satisfies LoopSide });
+    return this.piece('loop', h, 0, body, r * 2, r * 2);
+  }
+
+  private dominoes(h: Hazard): Piece[] {
+    const c = this.t, w = c.dominoWidth, tall = c.dominoHeight;
+    return Array.from({ length: h.count }, (_, i) => {
+      const x = h.from + APRON + 1 + i * c.dominoGap;
+      const body = this.world.createBody({ type: 'dynamic', position: new Vec2(x, this.terrain.heightAt(x) + tall / 2 + 0.02), userData: LOOSE, angularDamping: 0.4 });
+      body.createFixture({ shape: new Box(w / 2, tall / 2), density: c.dominoMass / (w * tall), friction: 0.35, restitution: 0.05 });
+      body.setAwake(false);
+      return this.piece('domino', h, i, body, w, tall);
     });
   }
 

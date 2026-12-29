@@ -14,14 +14,16 @@ try {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   const url = `http://localhost:4194${server.config.base}?debug&seed=3`;
-  for (const [i, car] of ['truck','van','bubble','frank','skipper','mortgage','flightrisk'].entries()) {
+  for (const [i, car] of ['truck','van','bubble','frank','skipper','mortgage','flightrisk','hotrod','jet','monster','armoured','rocket','golden'].entries()) {
     await page.goto(url);
     await page.waitForFunction(() => window.ppd?.ready);
-    await page.evaluate(price => { window.ppd.save.data.coins = price; window.ppd.garage.open(); }, car === "flightrisk" ? 125000 : car === "mortgage" ? 100000 : 50000);
+    // Exactly the price in hand, so buying has to leave nothing.
+    const price = await page.evaluate(c => { const cost = Number(document.querySelector(`[data-pick=car-${c}] .buy`).textContent.replaceAll(',', '')); window.ppd.save.data.coins = cost; window.ppd.garage.open(); return cost; }, car);
+    assert.ok(price > 0);
     await page.tap('[data-tab=cars]');
     await page.tap(`[data-pick=car-${car}] .buy`);
     await page.waitForFunction(c => document.querySelector('.ride').dataset.shown?.startsWith(c+' '), car);
-    if (i >= 3) assert.equal(await page.evaluate(() => window.ppd.save.data.coins), 0);
+    assert.equal(await page.evaluate(() => window.ppd.save.data.coins), 0);
     await page.tap('[data-tab=customise]');
     for (const [key, choice] of Object.entries({
       wheel: ['alloy','neon','steel','dish','stock'][i%5], tyre: ['chunky','snow','slick','rally','snow'][i%5],

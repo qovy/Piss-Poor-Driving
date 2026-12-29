@@ -35,6 +35,17 @@ def icecream(): pair('icecream', lambda: plain('wafer', '#c98b45', .7, 0, .25), 
 def roadster(): pair('roadster', lambda: plain('alloy', '#c3c7cb', .3, 1, .15), chrome, None, 'studs', race=True)
 def shark(): pair('shark', lambda: plain('carbon', '#26272b', .3, .4), lambda: gloss('yellow', '#e3a900', .1), lambda: gloss('yellow', '#e3a900', .1), 'holes', race=True)
 def evader(): pair('evader', lambda: plain('silver', '#b9bec4', .24, 1, .15), lambda: gloss('red', '#a5121a', .35), None, 'holes', race=True)
+def hotrod(): pair('hotrod', lambda: chrome(), chrome, lambda: gloss('orange', '#ff8a0c', .1), 'ribs')
+def jet(): pair('jet', lambda: plain('grey', '#4c5763', .5, .5), lambda: plain('orange', '#e2521a', .4), lambda: plain('orange', '#e2521a', .4), 'waffle')
+def monster(): pair('monster', lambda: plain('purple', '#5b1a9a', .4, .2), lambda: chrome(), lambda: gloss('green', '#3aa012', .1), 'studs')
+def armoured(): pair('armoured', lambda: plain('plate', '#59616b', .45, .8, .4), lambda: plain('plate', '#59616b', .45, .8, .4), lambda: plain('yellow', '#e8b20c', .5), 'waffle')
+def rocket(): pair('rocket', lambda: Mat('enamel', '#e9e7e0', .2, 0, Coat_Weight=1).m, lambda: steel(), lambda: Mat('red', '#c8231a', .25, 0, Coat_Weight=1).m, 'ribs')
+def golden(): pair('golden', lambda: Mat('gold', '#f2a61a', .2, 1, Coat_Weight=.6).m, lambda: Mat('gold', '#f2a61a', .2, 1, Coat_Weight=.6).m, lambda: plain('black', '#141416', .3, .4), 'holes', race=True)
+def truck(): pair('truck', lambda: plain('mud', '#5b4028', .9, 0, .5, 9), lambda: paint('arm', '#4f8a1c', .8, 1, -.3), lambda: paint('frame', '#4f8a1c', .8, .9, -.5), 'waffle', torn=True)
+def van(): pair('van', lambda: plain('ice', '#d4ecf7', .15, 0, .15, 8, Coat_Weight=1), chrome, lambda: gloss('blue', '#0f6fc4', .1), 'studs')
+def frank(): pair('frank', lambda: plain('meat', '#a8290f', .2, 0, .4, 5, Coat_Weight=1), chrome, lambda: plain('bun', '#d58a35', .55, 0, .5, 4), 'ribs', corner=.09)
+def bubble(): pair('bubble', lambda: gloss('pink', '#f0288c', .1), chrome, lambda: Mat('mint', '#3fd8c6', .25, 0, Coat_Weight=1).m, 'studs', corner=.09)
+def skipper(): pair('skipper', lambda: plain('teak', '#8a4a1c', .3, 0, .4, 6, Coat_Weight=1), lambda: plain('brass', '#c8932f', .22, 1), lambda: plain('brass', '#c8932f', .22, 1), 'ribs')
 
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['banger', 'trolley', 'bathtub', 'icecream', 'roadster', 'shark', 'evader']: globals()[n]()
+    for n in sys.argv[1:] or ['banger', 'trolley', 'bathtub', 'icecream', 'roadster', 'shark', 'evader', 'hotrod', 'jet', 'monster', 'armoured', 'rocket', 'golden', 'truck', 'van', 'frank', 'bubble', 'skipper']: globals()[n]()

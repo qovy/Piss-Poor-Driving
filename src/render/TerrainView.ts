@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { hash } from '../terrain/noise';
 import type { Chunk, ChunkListener } from '../terrain/ChunkManager';
-import { APRON } from '../terrain/hazards';
+import { APRON, gapOf, type HazardKind } from '../terrain/hazards';
 import type { Point, TerrainGenerator } from '../terrain/TerrainGenerator';
 import { drawPlain } from './effects';
 import { widthOf } from './pictures';
@@ -30,12 +30,18 @@ function drawRoad(renderer: Phaser.Renderer.Canvas.CanvasRenderer, rope: Phaser.
 /** Heights below the wheels' path, in metres. They match the pictures made by art/ground.py. */
 const GROUND_TOP = -0.85;
 const GROUND_BOTTOM = 5.9;
+/** On open maps the wall under the road goes on to here. */
+const BELOW = GROUND_BOTTOM + 5.9;
 export const BANK_TOP = 2.15;
 const BANK_BOTTOM = BANK_TOP + 2.6;
 /** Roadside things stand here, on the verge behind the road. */
 const VERGE = -0.44;
 const DEEPEST = 60;
 const PROP_GAP = 5.5;
+/** Things with words or a flag on them must never be mirrored. */
+const WRITING: ReadonlySet<string> = new Set(['moon-flag', 'mug-big', 'shaker', 'diver-sign', 'ticket-booth', 'popcorn', 'candyfloss']);
+/** Nothing stands behind these. */
+const BUSY: ReadonlySet<HazardKind> = new Set(['bridge', 'seesaw', 'gap', 'loop', 'vent', 'spring', 'boost']);
 const MILESTONE_EVERY = 100;
 const WARN_AHEAD = 6;
 
@@ -52,26 +58,46 @@ export class TerrainView implements ChunkListener {
   chunkAdded(c: Chunk): void {
     const parts: Phaser.GameObjects.GameObject[] = [
       ...this.ground(c),
-      this.strip(c.points, `${this.theme}-bank`, BANK_TOP, BANK_BOTTOM, 19),
-      this.strip(c.points, `${this.theme}-deep`, BANK_BOTTOM - 0.05, DEEPEST, 19),
+      ...(THEMES[this.theme].open ? [] : [
+        this.strip(c.points, `${this.theme}-bank`, BANK_TOP, BANK_BOTTOM, 19),
+        this.strip(c.points, `${this.theme}-deep`, BANK_BOTTOM - 0.05, DEEPEST, 19),
+      ]),
     ];
     this.roadside(c, parts);
     this.parts.set(c.index, parts);
   }
 
-  /** Road, except inside ravines, where there is only the ground under the bridge. */
-  private ground(c: Chunk): Phaser.GameObjects.Rope[] {
-    const first = c.points[0]!.x, last = c.points.at(-1)!.x, ropes: Phaser.GameObjects.Rope[] = [];
+  /** Road, except inside ravines, where there is only the ground under the bridge, and at gaps, where there is nothing. */
+  private ground(c: Chunk): Phaser.GameObjects.GameObject[] {
+    const first = c.points[0]!.x, last = c.points.at(-1)!.x, ropes: Phaser.GameObjects.Rope[] = [], edges: Phaser.GameObjects.Graphics[] = [];
+    const { open, cut } = THEMES[this.theme];
     const add = (from: number, to: number, art: string) => {
       const points = c.points.filter((p) => p.x > from - 0.01 && p.x < to + 0.01);
       if (points.length < 2) return;
-      const rope = this.strip(points, `${this.theme}-${art}`, GROUND_TOP, GROUND_BOTTOM, 5);
-      // Show just this part of the picture, so both kinds of ground line up.
-      points.forEach((p, i) => { rope.uv[i * 4] = rope.uv[i * 4 + 2] = (p.x - first) / (last - first); });
-      ropes.push(rope);
+      const layer = (name: string, top: number, bottom: number) => {
+        const rope = this.strip(points, `${this.theme}-${name}`, top, bottom, 5);
+        // Show just this part of the picture, so both kinds of ground line up.
+        points.forEach((p, i) => { rope.uv[i * 4] = rope.uv[i * 4 + 2] = (p.x - first) / (last - first); });
+        ropes.push(rope);
+      };
+      if (open) { layer('deep', BELOW - 0.05, DEEPEST); layer('bank', GROUND_BOTTOM - 0.02, BELOW); }
+      layer(art, GROUND_TOP, GROUND_BOTTOM);
     };
     let x = first;
     for (const h of this.terrain.hazards.between(first, last)) {
+      if (h.kind === 'gap') {
+        const g = gapOf(h), a = Math.max(first, g.from), b = Math.min(last, g.to);
+        if (b < a) continue;
+        add(x, a, 'ground'); x = b;
+        // The end of the road, in its own shade.
+        for (const [at, y, width] of [[g.from, this.terrain.surfaceAt(g.from - 0.01), -0.28], [g.to, this.terrain.surfaceAt(g.to + 0.01), 0.2]] as const) {
+          if (at < first || at >= last) continue;
+          const g2 = this.scene.add.graphics({ x: px(at), y: px(-y) }).setDepth(5.05), w = px(width);
+          for (let i = 0; i < 6; i++) g2.fillStyle(cut ?? 0x100c0a, 0.16).fillRect(Math.min(0, w * (1 - i / 6)), px(0.02), Math.abs(w * (1 - i / 6)), px(DEEPEST));
+          edges.push(g2);
+        }
+        continue;
+      }
       if (h.kind !== 'bridge') continue;
       const a = Math.max(first, h.from + APRON), b = Math.min(last, h.to - APRON);
       if (b <= a) continue;
@@ -86,7 +112,7 @@ export class TerrainView implements ChunkListener {
       ropes.push(wall);
     }
     add(x, last, 'ground');
-    return ropes;
+    return [...ropes, ...edges];
   }
 
   /** Bends a texture so its top and bottom edges follow the road. */
@@ -126,7 +152,7 @@ export class TerrainView implements ChunkListener {
     for (const h of this.terrain.hazards.between(first.x - 2, last.x + WARN_AHEAD + 2)) {
       const sign = h.from - WARN_AHEAD;
       busy.push([sign - 2, sign + 2]);
-      if (h.kind === 'bridge' || h.kind === 'seesaw') busy.push([h.from, h.to]);
+      if (BUSY.has(h.kind)) busy.push([h.from, h.to]);
       if (sign >= first.x && sign < last.x) {
         const post = stand(`warn-${h.kind}`, sign, 0.8, 2.6);
         if (h.section) parts.push(this.scene.add.text(post.x, post.y - post.displayHeight, h.section.name.toUpperCase(), {
@@ -158,10 +184,11 @@ export class TerrainView implements ChunkListener {
       const img = stand(key, x, widthOf(key), key.startsWith('sign') ? 2.5 : 2);
       const size = 1 + hash(this.seed, 42, i) * 0.14;
       img.setScale(size / ART_SCALE);
-      if (hash(this.seed, 43, i) > 0 && !key.startsWith('sign') && key !== 'moon-flag') img.setFlipX(true);
+      if (hash(this.seed, 43, i) > 0 && !key.startsWith('sign') && !WRITING.has(key)) img.setFlipX(true);
     }
 
     for (let m = Math.ceil(Math.max(1, first.x) / MILESTONE_EVERY) * MILESTONE_EVERY; m < last.x; m += MILESTONE_EVERY) {
+      if (this.terrain.hazards.at(m)?.kind === 'gap') continue;
       const s = stand('milestone', m, 0.8, 3).setScale(1.25 / ART_SCALE);
       parts.push(this.scene.add.text(s.x, s.y - px(0.62), String(m), {
         fontFamily: '"Trebuchet MS", sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#26241f',

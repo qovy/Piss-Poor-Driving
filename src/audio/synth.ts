@@ -211,6 +211,8 @@ export const SOUNDS = {
     const env = Math.min(1, t / 0.05) * fade(Math.max(0, t - 0.16), 0.26);
     return Math.tanh(1.8 * ((Math.sin(TAU * turn) * 0.5 + 0.45 * Math.sin(TAU * turn * 2.01)) * 0.7 + Math.tanh(4 * (n() + 0.8 * low())) * 0.7)) * env;
   }, 0.82); },
+  /** Off a trampoline, a jellyfish or a pudding. */
+  boing: () => { let turn = 0; return shot(0.6, (t) => { turn += (170 + 260 * Math.min(1, t / 0.12) + 60 * Math.sin(TAU * 17 * t) * fade(t, 0.3)) / RATE; return (Math.sin(TAU * turn) + 0.6 * Math.sin(2 * TAU * turn) + 0.35 * Math.sin(3 * TAU * turn)) * Math.min(1, t / 0.008) * fade(t, 0.17); }, 0.7); },
   buy: () => shot(0.75, (t) => bell(t, 520, 0.03, METAL) + bell(t - 0.09, 1568, 0.2, CHIME) + 0.8 * bell(t - 0.13, 2093, 0.22, CHIME)),
   spool: () => { const n = band(39, 2400, 260); return loop(1, (t) => 0.55 * Math.sin(TAU * 2400 * t) + 0.12 * Math.sin(TAU * 4800 * t) + 2.2 * n(), 0.6, 1); },
   job: () => shot(1, (t) => ([[0, 0], [4, 0.09], [7, 0.18], [12, 0.27], [16, 0.36]] as const).reduce((s, [n, at]) => s + bell(t - at, note(n, 659.26), 0.2, CHIME), 0)),

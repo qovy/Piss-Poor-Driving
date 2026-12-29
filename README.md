@@ -2,13 +2,15 @@
 
 A goofy hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
 
-- Nine kinds of trouble on every road: rope bridges, seesaws, rolling logs, crates, rocks, ditches, ramps, steps and rows of mini hills. Each has a warning sign. Holding the gas down does not end well
-- Fourteen cars and eight maps to unlock with coins, each with its own handling. Every car has its own pedals
+- Nine kinds of trouble on the ordinary roads: rope bridges, seesaws, rolling logs, crates, rocks, ditches, ramps, steps and rows of mini hills. Each has a warning sign. Holding the gas down does not end well
+- Four roads that are nothing like the others: rooftops with gaps to jump, a seabed where the car floats and drifts, a kitchen worktop with dominoes and springs, and a rollercoaster with real loops
+- Twenty cars and twelve maps to unlock with coins, each with its own handling, from free to 1,000,000 coins. Every car has its own pedals
 - A driver to dress: guy or girl, skin, hair, shirt and hat
 - A garage with your car in the middle, arrows to flick through the ones you own, and a menu down the side
 - A Customise page: paint colours and finishes, built-in decals or your own drawing, wheels, tyres, bumpers and spoilers, plus pedal size, spacing, position and opacity
 - Engine, suspension, tyre and fuel tank upgrades for every car, on the Upgrades page
 - A Boost kit on the Upgrades page with magnets, nitro, air time bonus, coin bonus and a roll cage. One kit per car
+- Nitro is a kick in the back and then a rocket. It pushes the car itself, so it works in the air and round a loop
 - Tricks: flips, air time, wheelies, perfect landings and close shaves. Several in a row pay up to five times over, and they top up the nitro
 - Police chase: the same roads with the police on your bumper. Coins pay double, and wrecking or losing them pays extra. Let them sit behind you for too long and you are busted
 - Three jobs at a time that pay coins, and three medals on every map
@@ -55,7 +57,7 @@ art/.venv/bin/pip install bpy numpy scipy scikit-image pillow
 art/.venv/bin/python art/make.py                 # everything, up to an hour
 art/.venv/bin/python art/make.py cars:banger     # one thing
 art/.venv/bin/python art/extras.py               # extra cars, maps and the paint masks
-art/.venv/bin/python art/extras.py cars index     # five relief models only (NumPy, SciPy, Pillow)
+node art/postcards.mjs                           # stills of the four open maps, from the built game (needs Playwright)
 ```
 
 ## Dependencies

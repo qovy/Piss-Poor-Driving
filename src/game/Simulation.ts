@@ -2,10 +2,11 @@ import { Vec2, World, type Body } from 'planck';
 import type { Tuning } from '../config/tuning';
 import { CAR, COP, Car, type Controls } from '../physics/Car';
 import { GROUND, LOOSE, TerrainBodies } from '../physics/TerrainBodies';
+import { Gadgets, type GadgetNews } from './Gadgets';
 import { Fuel } from './Fuel';
 import { Pickups, type Pickup } from './Pickups';
 import { Police } from './Police';
-import { Hazards } from '../physics/Hazards';
+import { Hazards, type LoopSide } from '../physics/Hazards';
 import { Stunts, type Pose, type Stunt } from './Stunts';
 import { ChunkManager } from '../terrain/ChunkManager';
 import type { HazardKind } from '../terrain/hazards';
@@ -15,7 +16,7 @@ import { noBoosts, type BoostLevels } from '../save/SaveStore';
 export type RunState = 'driving' | 'crashed' | 'stopped' | 'busted';
 
 /** Things the drawing and UI code may want to react to. */
-export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'end'; state: RunState };
+export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'gadget'; gadget: GadgetNews } | { type: 'end'; state: RunState };
 
 const NO_INPUT: Controls = { gas: false, brake: false };
 const PARKED: Controls = { gas: false, brake: true };
@@ -45,6 +46,7 @@ export class Simulation {
   nitroLeft = 0;
   /** Only there in a chase. */
   readonly police: Police | null;
+  readonly gadgets: Gadgets;
   private crashTime = 0;
   private progressAt = 0;
   private stillFor = 0;
@@ -64,6 +66,7 @@ export class Simulation {
     this.chunks.update(0);
     const w = tuning.wheels;
     this.car = new Car(this.world, tuning, 0, w.radius - w.y + Car.droop(tuning) + 0.02);
+    this.gadgets = new Gadgets(this.car, this.terrain, tuning);
     this.police = cruiser && new Police(this.world, this.terrain, this.car, tuning, cruiser);
     this.fuel = new Fuel(tuning.fuel);
     // Air time pays more with the air-time bonus.
@@ -73,6 +76,8 @@ export class Simulation {
     this.pickups = new Pickups(this.terrain, tuning);
     if (tuning.hazards.route !== 'country') this.world.on('pre-solve', contact => {
       const a = contact.getFixtureA().getBody(), b = contact.getFixtureB().getBody();
+      const loop = (contact.getFixtureA().getUserData() ?? contact.getFixtureB().getUserData()) as LoopSide | null;
+      if (loop?.side && this.missesLoop(loop, a.getUserData() === GROUND ? b : a)) { contact.setEnabled(false); return; }
       const wheel = a.getUserData() === GROUND ? b : b.getUserData() === GROUND ? a : null;
       if (!wheel || !this.carOf(wheel)?.wheels.some((w) => w.tracked.body === wheel)) return;
       contact.resetFriction();
@@ -80,6 +85,7 @@ export class Simulation {
       if (surface) contact.setFriction(contact.getFriction() * (surface === 'ice' ? .59 : .85));
     });
     this.world.on('begin-contact', (c) => {
+      if (((c.getFixtureA().getUserData() ?? c.getFixtureB().getUserData()) as LoopSide | null)?.side) return; // Judged below, once it is known which side is solid.
       const a = c.getFixtureA().getBody(), b = c.getFixtureB().getBody(), head = this.car.driver.head.body;
       if ((a === head && b.getUserData() === GROUND) || (b === head && a.getUserData() === GROUND)) this.headHit ||= !this.car.roof;
     });
@@ -87,12 +93,21 @@ export class Simulation {
       const a = c.getFixtureA().getBody(), b = c.getFixtureB().getBody();
       const car = this.carOf(a) ?? this.carOf(b), chassis = car?.chassis.body;
       if (!car || !chassis || (a !== chassis && b !== chassis)) return;
-      const what = (a === chassis ? b : a).getUserData();
+      const other = a === chassis ? b : a, what = other.getUserData();
       if (what !== GROUND && what !== LOOSE) return;
       const touch = c.getWorldManifold(null), at = touch?.points[0];
       // A crate landing on the roof is not the road.
       if (at) car.knocked(at, touch.normal, Math.max(...impulse.normalImpulses) / chassis.getMass(), what === GROUND);
     });
+  }
+
+  /** The police drive past a loop. The player meets one half of it at a time. */
+  private missesLoop(loop: LoopSide, body: Body): boolean {
+    if (body.getUserData() === COP) return true;
+    const now = this.gadgets.loop;
+    if (now?.hazard.id !== loop.hazard.id || now.side !== loop.side || !now.within) return true;
+    if (body === this.car.driver.head.body) this.headHit ||= !this.car.roof;
+    return false;
   }
 
   get dt(): number { return 1 / this.tuning.world.stepsPerSecond; }
@@ -128,7 +143,8 @@ export class Simulation {
     const parked = this.fuel.empty && this.time - this.progressAt > this.tuning.fuel.giveUpTime && !this.car.airborne;
     const nitro = this.nitro(driving && !this.fuel.empty, !!controls.nitro);
     this.car.armour = Math.max(0, Math.min(0.85, this.tuning.boosts.armour * this.boosts.armour));
-    this.car.step(this.dt, this.state === 'busted' ? PARKED : !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0, nitro.power, nitro.speed);
+    this.car.step(this.dt, this.state === 'busted' ? PARKED : !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0, nitro);
+    if (driving) this.gadget();
     this.wade(this.car);
     this.chase(driving);
     this.world.step(this.dt, velocityIterations, positionIterations);
@@ -149,6 +165,14 @@ export class Simulation {
   private carOf(body: Body): Car | null {
     const tag = body.getUserData();
     return tag === CAR ? this.car : tag === COP ? this.police?.carOf(body) ?? null : null;
+  }
+
+  private gadget(): void {
+    for (const news of this.gadgets.step(this.time)) {
+      if (news === 'fell') this.headHit = true;
+      else if (news === 'loop') this.reward(this.stunts.loop());
+      this.events.push({ type: 'gadget', gadget: news });
+    }
   }
 
   /** Mud and sand drag at whatever drives through them. */
@@ -178,11 +202,14 @@ export class Simulation {
     this.events.push({ type: 'stunt', stunt });
   }
 
-  /** Nitro on tap: a press uses a burst while there is charge, which refills while it is off. */
-  private nitro(running: boolean, pressed: boolean): { power: number; speed: number } {
+  /** Nitro on tap: a press uses a burst while there is charge, which refills while it is off. Returns the push of the rocket, in m/s per second. */
+  private nitro(running: boolean, pressed: boolean): number {
     const b = this.tuning.boosts, level = this.boosts.nitro;
     if (level > 0 && running) {
-      if (pressed && !this.nitroHeld && this.nitroLeft <= 0 && this.nitroCharge >= 0.2) this.nitroLeft = b.nitroBaseTime + b.nitroTime * level;
+      if (pressed && !this.nitroHeld && this.nitroLeft <= 0 && this.nitroCharge >= 0.2) {
+        this.nitroLeft = b.nitroBaseTime + b.nitroTime * level;
+        this.car.kick(b.nitroKick + b.nitroKickPerLevel * level);
+      }
       if (this.nitroLeft > 0) {
         this.nitroLeft = Math.max(0, this.nitroLeft - this.dt);
         this.nitroCharge = Math.max(0, this.nitroCharge - this.dt * b.nitroBurn);
@@ -192,8 +219,8 @@ export class Simulation {
       }
     }
     this.nitroHeld = pressed;
-    if (!running || level <= 0 || this.nitroLeft <= 0) return { power: 0, speed: 0 };
-    return { power: b.nitroPower * level, speed: b.nitroTopSpeed * level };
+    if (!running || level <= 0 || this.nitroLeft <= 0) return 0;
+    return b.nitroPush + b.nitroPushPerLevel * level;
   }
 
   /** Tricks and coins put a little back in the tank, for those who have one. */

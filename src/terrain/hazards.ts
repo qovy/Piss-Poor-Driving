@@ -4,7 +4,9 @@ import { hash } from './noise';
 
 /** Shapes in the road itself come first, then things standing on it. */
 export const HAZARD_KINDS = ['whoops', 'ditch', 'kicker', 'steps', 'bridge', 'seesaw', 'logs', 'crates', 'rocks'] as const;
-export type HazardKind = (typeof HAZARD_KINDS)[number];
+/** Things only some maps have. Each does something to the car that a hill cannot. */
+export const SPECIAL_KINDS = ['gap', 'loop', 'spring', 'boost', 'vent', 'current', 'dominoes'] as const;
+export type HazardKind = (typeof HAZARD_KINDS)[number] | (typeof SPECIAL_KINDS)[number];
 
 export interface Hazard {
   id: number;
@@ -21,6 +23,32 @@ export interface Hazard {
 const ORDER = 60, GAP = 61, COUNT = 62;
 /** Flat road before and after a bridge or seesaw. */
 export const APRON = 2;
+/** Road before a gap, with the lip at the end of it, and flat road to land on. */
+const RUN_UP = 10, LANDING = 4.8;
+/** Flat road before the booster of a loop, to come down on. */
+const SETTLE = 7;
+/** Flat road after something that throws the car. */
+const CATCH = 13;
+const PAD = 2.4;
+/** Length of the wall of a gap: one road sample. */
+const WALL = 0.4;
+const LEVEL: ReadonlySet<HazardKind> = new Set(['bridge', 'seesaw', 'gap', 'loop', 'spring', 'boost', 'vent', 'current', 'dominoes']);
+
+/** The missing road of a gap. */
+export const gapOf = (h: Hazard) => ({ from: h.from + RUN_UP, to: h.to - LANDING });
+/** Where something acts on the car: the pad of a spring, the rising part of a vent. */
+export function zoneOf(h: Hazard, c: Tuning['hazards']): { from: number; to: number } {
+  const a = h.from + APRON;
+  switch (h.kind) {
+    case 'spring': return { from: a, to: a + PAD };
+    case 'boost': return { from: a, to: a + c.boostLength };
+    case 'loop': return { from: h.from + SETTLE, to: h.from + SETTLE + c.boostLength };
+    case 'vent': return { from: a, to: a + 5 };
+    default: return { from: a, to: h.to - APRON };
+  }
+}
+/** The middle of a loop, along the road. */
+export const loopAt = (h: Hazard, c: Tuning['hazards']) => h.from + SETTLE + c.boostLength + c.loopRadius + 1;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
 
@@ -67,6 +95,13 @@ export class HazardPlan {
           case 'seesaw': return [1, c.seesawLength + APRON * 2];
           case 'logs': { const n = more(1, 3); return [n, 4 + n * 2.5]; }
           case 'crates': { const n = more(2, 4); return [n, 5 + n * c.crateSize]; }
+          case 'gap': return [1, RUN_UP + LANDING + Math.round((lerp(c.gapWidthStart, c.gapWidthEnd, nerve) * (0.8 + r * 0.4)) / this.step) * this.step];
+          case 'loop': return [1, SETTLE + c.boostLength + c.loopRadius * 2 + 1 + CATCH];
+          case 'spring': return [1, APRON + PAD + CATCH];
+          case 'boost': return [1, APRON + c.boostLength + CATCH];
+          case 'vent': return [1, APRON + 5 + CATCH];
+          case 'current': return [1, 18 + r * 8];
+          case 'dominoes': { const n = more(4, 9); return [n, APRON * 2 + n * c.dominoGap + 2]; }
           case 'rocks': { const n = more(1, c.route === 'desert' ? 2 : 4); return [n, 2 + n * c.rockGap]; }
         }
       })();
@@ -101,9 +136,8 @@ export class HazardPlan {
 
 /** Share of the hills' slope that is left inside a hazard. */
 export function hillShare(h: Hazard, x: number): number {
-  const level = h.kind === 'bridge' || h.kind === 'seesaw';
   const inside = smooth(Math.min(x - h.from, h.to - x) / APRON);
-  return lerp(1, level ? 0 : 0.45, inside);
+  return lerp(1, LEVEL.has(h.kind) ? 0 : 0.45, inside);
 }
 
 /** Extra slope a hazard adds to the road. Everything standing on the road adds none. */
@@ -119,6 +153,12 @@ export function hazardSlope(h: Hazard, x: number, c: Tuning['hazards']): number 
       return t < 0.55 ? s * smooth(t / 0.4) : -s * 1.35 * Math.sin(((t - 0.55) / 0.45) * Math.PI);
     }
     case 'steps': { const t = part(c.stepLength); return t < 0.45 ? c.stepSlope * Math.sin((t / 0.45) * Math.PI) : 0; }
+    case 'gap': {
+      const { from, to } = gapOf(h);
+      if (x < from) return c.gapLip * smooth((u - RUN_UP + 4.5) / 3);
+      if (x < from + WALL) return -c.gapDepth / WALL;
+      return x > to || x < to - WALL ? 0 : (c.gapDepth - c.gapDrop) / WALL;
+    }
     case 'bridge': {
       const span = h.to - h.from - APRON * 2, v = u - APRON;
       if (v <= 0 || v >= span) return 0;

@@ -201,6 +201,8 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .goal > div { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; font-size: clamp(17px, 4.4cqh, 20px); line-height: 1.1; }
 .goal .goal-bar { grid-column: 1 / -1; height: 9px; margin-top: 4px; border-radius: 5px; background: #ffffff24; overflow: hidden; }
 .goal .goal-bar i { display: block; height: 100%; border-radius: 5px; background: var(--amber); }
+.garage .saving { flex: 0 1 330px; margin-right: 2px; padding: 4px 13px 4px 4px; background: var(--glass); box-shadow: var(--edge), 0 3px 9px #0006; } .garage .saving.ready { box-shadow: inset 0 0 0 2px var(--amber), 0 3px 9px #0006; }
+.garage .saving img { width: 76px; height: 42px; } .garage .saving > div { font-size: 18px; } .garage .saving b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .garage:not(.home) .saving { display: none; }
 .goal.ready { box-shadow: inset 0 0 0 2px var(--amber), 0 7px 14px #0007; }
 .stamp { position: absolute; right: clamp(10px, 2cqw, 22px); top: clamp(6px, 2.2cqh, 14px); padding: 2px 12px 4px; font-size: clamp(20px, 5.4cqh, 32px); font-weight: 700; line-height: 1; color: #b3281a; border: 4px solid; border-radius: 6px; rotate: 5deg; animation: stamp .22s .3s both cubic-bezier(.5, 0, 1, 1); }
 .stamp.good { color: #1d6b43; }
@@ -232,11 +234,10 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .close .ride { -webkit-mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000), linear-gradient(#000 74%, #0000 98%); mask: linear-gradient(90deg, #0000, #000 14%, #000 86%, #0000), linear-gradient(#000 74%, #0000 98%); -webkit-mask-composite: source-in; mask-composite: intersect; bottom: 14%; max-height: 90%; }
 .bay.close::before, .close .stats { display: none; }
 .scenic .ride, .bay:not(.scenic) .postcard { display: none; }
-.locked .ride { filter: brightness(.55) grayscale(.5) drop-shadow(0 0 1px #fff8); }
 .postcard { position: relative; flex: none; min-height: 0; align-self: center; margin: 0 0 clamp(4px, 2cqh, 14px); padding: clamp(5px, 1.4cqh, 10px); width: min(96%, 74cqh, 560px); background: #ece7da; border-radius: 2px; rotate: -1.6deg; box-shadow: 0 10px 26px #000b; }
 .postcard img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; min-height: 0; }
 .postcard span { position: absolute; right: clamp(5px, 1.4cqh, 10px); bottom: clamp(5px, 1.4cqh, 10px); padding: 2px 10px 3px; background: #14161ae0; font-weight: 700; font-size: clamp(16px, 4.4cqh, 20px); }
-.locked .postcard img { filter: saturate(.35) brightness(.75); }
+
 .home .ride { width: min(118%, 124cqh, 1000px); max-width: none; max-height: 92%; bottom: 30%; }
 .home .bay::before { bottom: 28.5%; width: min(96%, 98cqh, 840px); }
 .swap { position: absolute; z-index: 1; top: 44%; width: 48px; height: 64px; padding: 9px; border-radius: 10px; background: var(--glass); box-shadow: var(--edge); }
@@ -254,7 +255,7 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .home .stats div { grid-template-columns: 1fr; gap: 2px; }
 .stats dd { position: relative; margin: 0; height: clamp(9px, 2.6cqh, 14px); border-radius: 4px; background: #000b; box-shadow: 0 0 0 1px #ffffff30; overflow: hidden; }
 .stats i { position: absolute; inset: 0; background: var(--amber); transform-origin: 0 50%; transition: transform .35s; }
-.stats .more { background: #6fd08c; }
+.stats .more { background: #6fd08c; } .stats .more.less { background: #c8503c; }
 
 /* The way out: which road, and with or without the police. */
 .garage footer { grid-area: foot; min-width: 0; display: flex; gap: 10px; padding-top: clamp(7px, 2cqh, 16px); }
@@ -271,6 +272,7 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .where:hover { filter: brightness(1.08); }
 .where b { grid-column: 1 / -1; font-size: clamp(21px, 6.4cqh, 31px); }
 .where span { font-size: clamp(16px, 4.2cqh, 20px); }
+.where em { font-style: normal; }
 .where .medals { position: static; align-self: center; }
 @container (min-width: 1000px) and (min-height: 600px) { .home .pinned { display: block; margin-bottom: 2px; } .pinned .note { width: 100%; rotate: -.8deg; padding: 12px 18px; } .pinned .job { padding: 5px 0; } .pinned .job b, .pinned .job-pay { font-size: 19px; } .home .where { flex-basis: 170px; min-height: 124px; } .home footer { gap: 13px; } .home footer .primary { min-height: 92px; font-size: 54px; } .home footer .chase { min-height: 62px; } .home .logo { width: 210px; } }
 
@@ -301,6 +303,7 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 .pips .on { background: var(--amber); }
 .offer { grid-area: offer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gain { font-size: clamp(16px, 2.6cqh, 20px); line-height: 1; font-weight: 700; color: #8edba4; }
+.upgrades .buy { min-width: 88px; padding: 0 9px; }
 .buy { min-height: 44px; min-width: 104px; justify-content: center; padding: 0 12px; font-size: 21px; border-radius: 8px; box-shadow: inset 0 1px 0 #ffe9ae; }
 .buy:only-child, .gain:empty + .buy { margin-left: auto; }
 .buy:disabled { background: #ffffff12; box-shadow: none; color: #b9b6ab; cursor: default; }
@@ -309,22 +312,23 @@ button:focus-visible { outline: 3px solid #8fc6ff; outline-offset: 2px; }
 /* Cars and roads: picture on top, what it takes along the bottom. */
 .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: clamp(134px, 27cqh, 220px); gap: clamp(7px, 1cqw, 13px); }
 .picks section { position: relative; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #4a515b, #24282e 78%); }
-.picks.maps { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.face small { position: absolute; z-index: 1; left: 9px; right: 6px; bottom: 6px; font-size: clamp(15px, 2.4cqh, 18px); line-height: 1.05; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 .face { position: relative; flex: 1; min-height: 0; width: 100%; padding: 0; background: none; text-align: left; }
-.face::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0c0ec0, #0b0c0e00 46%); }
+.face::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b0c0ecc, #0b0c0e00 48%, #0b0c0e00 62%, #0b0c0ea8); }
 .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .25s; }
 .face:hover img { scale: 1.05; }
 .picks.cars .face::after { display: none; }
 .picks.cars .face img { object-fit: contain; padding: clamp(24px, 4.4cqh, 38px) 8px 5px; }
 .face h3 { position: absolute; z-index: 1; left: 9px; right: 6px; top: 7px; margin: 0; font-size: clamp(18px, 2.9cqh, 24px); font-weight: 700; line-height: 1; text-shadow: 0 1px 3px #000; }
 .face:focus-visible { outline-offset: -4px; }
-.locked .face img { filter: saturate(.55) brightness(.72); }
+.maps .locked .face img { filter: brightness(.82); }
+.picks .grand { background: radial-gradient(circle at 50% 40%, #8a6a2a, #33260f 60%, #1c1710); }
 .looking .face img { filter: none; }
 .picks section::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: var(--edge); }
 .picks .looking::after { box-shadow: inset 0 0 0 3px var(--white); }
 .picks .chosen::after { box-shadow: inset 0 0 0 3px var(--amber); }
 .picks .buy { flex: none; min-width: 0; min-height: clamp(38px, 5.6cqh, 46px); border-radius: 0; font-size: 20px; }
-.picks .buy:disabled { background: #14171b; color: #c9c6ba; }
+.picks .buy:disabled { background: linear-gradient(90deg, #6b5320 calc(var(--got, 0) * 100%), #0000 0) 0 100% / 100% 5px no-repeat, #14171b; color: #d8d5ca; }
 .picks .buy.maxed { background: #3b424b; box-shadow: none; color: var(--white); }
 .picks .chosen .buy { background: var(--amber); color: #1c1503; }
 .medals { position: absolute; z-index: 1; right: 8px; bottom: clamp(44px, 6.8cqh, 54px); display: flex; gap: 5px; pointer-events: none; }
@@ -458,9 +462,12 @@ i.bronze { background: radial-gradient(circle at 35% 30%, #f0b07a, #9a5a28 70%);
   .home .stats { grid-template-columns: 1fr 1fr; }
   .home .stats div { grid-template-columns: 4.4em 1fr; }
   .swap { top: 22%; width: 44px; height: 54px; }
-  .goal img { display: none; } .goal { padding: 8px 14px 10px; }
+  .goal img, .garage .saving img { display: none; } .goal, .garage .saving { padding: 8px 14px 10px; }
   .hats .choices button { font-size: 14px; }
 }
+@container (max-width: 780px) and (min-aspect-ratio: 1/1) { .where em { display: none; } }
+@container (max-width: 640px) and (min-aspect-ratio: 1/1) { .garage:not(.home) .stats { grid-template-columns: 1fr; } .garage:not(.home) .stats div:nth-child(n + 3) { display: none; } }
+@container (max-width: 480px) { .garage .saving { display: none; } }
 @container (max-width: 700px) and (max-height: 480px) { .pause .note { display: none; } .board p { font-size: 19px; } .form .far b { font-size: 46px; } }
 @container (max-width: 560px) and (max-aspect-ratio: 1/1) {
   .over .note, .garage:not(.home) .stats, .garage:not(.home) .nameplate p { display: none; }

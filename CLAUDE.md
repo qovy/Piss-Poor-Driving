@@ -18,6 +18,8 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/terrain/hazards.ts`: what goes wrong where. It plans hazards from the seed and shapes the road; `src/physics/Hazards.ts` builds the solid parts and `src/render/HazardView.ts` draws them. Use `terrain.surfaceAt(x)` for what the car drives on (bridge decks) and `heightAt(x)` for the ground
 - `src/game/Simulation.ts`: one run, with no Phaser or browser code, so tests can drive it
 - `art/`: Python models rendered with Blender into `public/art/*.webp`. `art/make.py` renders all or some; `QUICK=1` gives fast drafts (never commit those). See the README for setup
+- `art/dream.py` and `art/remade.py`: the newer cars. `art/fleet.py`: the two hypercars, drawn flat and lit as bodywork; the owner chose their shapes, so keep them. `art/worlds.py` and `art/gadgets.py`: the four open maps, their props and gadgets. `art/postcards.mjs` takes their garage pictures from the built game
+- `src/terrain/routes.ts`: what each road is made of. `src/game/Gadgets.ts`: loops, springs, boost belts, vents and currents
 - `src/render/`: drawing only, reads the simulation. `pictures.ts` loads the current map's pictures and frees the last map's; `themes.ts` lists what each map uses; `pictures.json` is written by `art/items.py index`. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
 - `src/audio/`: `synth.ts` works out every sound from sums (no audio files), `Sound.ts` plays them, `DriveSounds.ts` listens to a run and changes nothing in it
 - `src/pwa/` and `scripts/offline.ts`: service worker. Its file list is made at build time
@@ -35,6 +37,9 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Pictures are 100 px per metre; cars are drawn around the chassis middle, props stand on the bottom edge
 - `src/ui/stage.ts` turns the whole game sideways on an upright phone. In `style.css` use `cqw`/`cqh` and `@container`, never `vw`/`vh` or size `@media`, so the UI follows the game's size and not the phone's
 - Tricks (`Stunts.ts`) are paid only after a landing on the wheels, and multiply when chained. They and coins top up the nitro of cars that have it (`Simulation.topUp`). Nitro must stay optional: the fairness bot never uses it, and holding gas while using it must still fail (`tricks.test.ts`)
+- Nitro pushes the car (`nitroKick`, then `nitroPush`), it does not raise the engine's top speed. It works in the air and on loops
+- Open maps (rooftops, seabed, kitchen, funfair) have `open` or `gadgets` in `themes.ts`, no rocks, crates or logs, and may have real gaps in the road. Keep each one different in how it drives, not only how it looks
+- Each pricier car must beat the one before it, up to 1,000,000 coins (tested). The shop lists cheapest first
 - Jobs (`Jobs.ts`) live in the save and hand out the next kind in order; finished ones are swapped when the next run or the garage opens. Medals (`Medals.ts`) are worked out from the best distance, so nothing extra is saved
 - Police chase (`Police.ts`): real cars on the same road, driven by `autopilot.ts` (which also drives the tests' careful driver). They pass through the player's car and never shove it, so a crash stays the player's fault; bumps only dent. Their tuning is `CRUISER` plus `policeTuning`, everything else is in `chase`. Bests are kept apart (`save.chase`) and a chase wins no medals. The lights must stay under three flashes a second, and steady for people who asked for less motion
 - Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them

@@ -110,6 +110,7 @@ export class Police {
   private troubles(cop: Cop, dt: number): void {
     const { car } = cop, slow = car.velocity.length() < this.t.stranded.speed;
     cop.helpless = slow && Math.cos(car.angle) < 0.5 ? cop.helpless + dt : 0;
+    if (this.terrain.surfaceAt(car.position.x) - car.position.y > this.t.hazards.gapFatal) cop.helpless = Infinity;
     cop.stuck = slow && this.gap > this.t.chase.reach ? cop.stuck + dt : 0;
   }
 

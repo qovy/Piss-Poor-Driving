@@ -6,8 +6,8 @@ import { bot } from './bot.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
-const server = await preview({ preview: { port: 4185, strictPort: true }, logLevel: 'error' });
-const at = `http://localhost:4185${server.config.base}`;
+const server = await preview({ preview: { port: 4185 }, logLevel: 'error' });
+const at = `http://localhost:${server.httpServer.address().port}${server.config.base}`;
 const browser = await chromium.launch();
 let bad = 0;
 const check = (name, ok, info = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, info); };
@@ -78,7 +78,7 @@ async function screens(name, size) {
   check(`${name}: console is clean`, errors.length === 0, errors.join(' | '));
   await page.close();
 }
-const parts = { canyon: () => tour('canyon', phone, 3), bog: () => tour('bog', phone, 3), aurora: () => tour('aurora', phone, 3), country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desert: () => tour('desert', desktop, 5), volcano: () => tour('volcano', phone, 7), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }), small: () => screens('small', { viewport: { width: 600, height: 500 } }), upright: () => screens('upright', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) };
+const parts = { canyon: () => tour('canyon', phone, 3), bog: () => tour('bog', phone, 3), aurora: () => tour('aurora', phone, 3), country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desert: () => tour('desert', desktop, 5), volcano: () => tour('volcano', phone, 7), rooftops: () => tour('rooftops', phone, 3), seabed: () => tour('seabed', desktop, 3), kitchen: () => tour('kitchen', phone, 4), funfair: () => tour('funfair', desktop, 3), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }), small: () => screens('small', { viewport: { width: 600, height: 500 } }), upright: () => screens('upright', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) };
 const asked = process.argv.slice(2);
 await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([, run]) => run()));
 await browser.close(); await server.close();

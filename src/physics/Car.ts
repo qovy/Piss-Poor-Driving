@@ -53,6 +53,8 @@ export class Car {
   /** How far the springs settle under the car's own weight. */
   private readonly droop: number;
   private throttle = 0;
+  /** Speed the rocket has added on top of what the engine can do, in m/s. Wears off. */
+  private overdrive = 0;
 
   constructor(private readonly world: World, private readonly t: Tuning, x: number, y: number, private readonly tag: string = CAR) {
     const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: tag === CAR, userData: tag });
@@ -138,15 +140,38 @@ export class Car {
     return hit;
   }
 
-  /** nitroPower and nitroSpeed are extra shares of pull and top speed while boosting; 0 = none. */
-  step(dt: number, controls: Controls, enginePower: number, nitroPower = 0, nitroSpeed = 0): void {
+  /** `rocket` is the push of the nitro, in m/s per second; 0 = none. */
+  step(dt: number, controls: Controls, enginePower: number, rocket = 0): void {
     for (const w of this.wheels) w.grounded = touchesGround(w.tracked.body);
     this.airTime = this.rear.grounded || this.front.grounded ? 0 : this.airTime + dt;
-    this.drive(dt, controls, enginePower, nitroPower, nitroSpeed);
+    this.boost(dt, rocket);
+    this.drive(dt, controls, enginePower);
     this.tilt(controls, enginePower);
     this.stiffenAtLimit(dt);
     this.driver.step();
     this.suffer(dt);
+  }
+
+  /** Everything on the car gains this much speed the way the nose points, and none of it turns the car. */
+  kick(speed: number): void {
+    const nose = this.chassis.body.getWorldVector(new Vec2(1, 0)), room = this.headway();
+    this.forEachBody(({ body }) => { const v = body.getLinearVelocity(); body.setLinearVelocity(new Vec2(v.x + nose.x * speed * room, v.y + nose.y * speed * room)); });
+  }
+
+  /** How much of the rocket's push is left at this speed. */
+  private headway(): number {
+    const { nitroFadeFrom: a, nitroFadeTo: b } = this.t.boosts;
+    return 1 - Math.min(1, Math.max(0, (this.forwardSpeed / this.t.engine.topSpeed - a) / (b - a)));
+  }
+
+  /** The rocket. It pushes the whole car along its nose, so it works in the air, and leaves the wheels free to keep up. */
+  private boost(dt: number, rocket: number): void {
+    const top = this.t.engine.topSpeed;
+    this.overdrive = Math.max(0, this.overdrive - (top / this.t.boosts.nitroGlide) * dt);
+    if (rocket <= 0) return;
+    const nose = this.chassis.body.getWorldVector(new Vec2(1, 0)), push = rocket * this.headway();
+    this.forEachBody(({ body }) => body.applyForceToCenter(new Vec2(nose.x * push * body.getMass(), nose.y * push * body.getMass()), true));
+    this.overdrive = Math.max(0, this.forwardSpeed - top);
   }
 
   /** Takes the whole car out of the world. Must not be called during a physics step. */
@@ -217,7 +242,7 @@ export class Car {
     this.lostRoof = new TrackedBody(body);
   }
 
-  private drive(dt: number, { gas, brake }: Controls, power: number, nitroPower = 0, nitroSpeed = 0): void {
+  private drive(dt: number, { gas, brake }: Controls, power: number): void {
     const e = this.t.engine;
     const speed = this.forwardSpeed;
     // Pressing both pedals brakes.
@@ -230,11 +255,11 @@ export class Car {
       let target = 0;
       let torque = e.coastTorque * w.share;
       if (wantGas) {
-        const top = e.topSpeed * (1 + nitroSpeed);
+        const top = e.topSpeed + this.overdrive;
         target = -top / this.t.wheels.radius;
-        // Strong pull at low speed, tapering off near the top. Nitro adds pull all the way up.
+        // Strong pull at low speed, tapering off near the top. 
         const fade = 1 - 0.42 * Math.min(1, Math.max(0, speed / top)) ** 2;
-        torque = e.torque * (1 + nitroPower) * w.share * fade * this.throttle;
+        torque = e.torque * w.share * fade * this.throttle;
       } else if (reversing) {
         target = e.reverseSpeed / this.t.wheels.radius;
         torque = e.reverseTorque * w.share * this.throttle;
@@ -305,7 +330,7 @@ export class Car {
 export function touchesGround(body: Body): boolean {
   for (let c = body.getContactList(); c; c = c.next ?? null) {
     const what = c.other?.getUserData();
-    if (c.contact.isTouching() && (what === GROUND || what === LOOSE)) return true;
+    if (c.contact.isTouching() && c.contact.isEnabled() && (what === GROUND || what === LOOSE)) return true;
   }
   return false;
 }

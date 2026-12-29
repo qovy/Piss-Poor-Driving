@@ -59,9 +59,17 @@ SYMBOLS = {
     'logs': ('INCOMING', lambda: [fill(circle(-.2, -.1, .12)), fill(circle(.07, -.1, .12)), fill(circle(-.06, .13, .12)), fill(circle(.29, .06, .07))]),
     'crates': ('FRAGILE', lambda: [fill([(x - .1, z - .1), (x + .1, z - .1), (x + .1, z + .1), (x - .1, z + .1)]) for x, z in ((-.22, -.12), (0, -.12), (.22, -.12), (-.11, .1), (.11, .1))]),
     'rocks': ('OUCH', lambda: [fill([(-.32, -.17), (-.27, .0), (-.12, .06), (.02, -.03), (.06, -.17)]), fill([(.1, -.17), (.14, -.05), (.25, -.02), (.34, -.17)]), fill([(0, .1), (.05, .22), (.18, .2), (.2, .08), (.08, .04)])]),
+    'gap': ('MIND IT', lambda: [fill([(-.38, .02), (-.13, .02), (-.13, -.2), (-.38, -.2)]), fill([(.13, -.04), (.38, -.04), (.38, -.2), (.13, -.2)])] + line([(-.2, .12), (-.06, .21), (.08, .2), (.2, .09)], .024) + [fill([(.12, .07), (.24, .16), (.26, .0)])]),
+    'loop': ('LOOPY', lambda: line([(.24 * math.sin(a), .04 - .22 * math.cos(a)) for a in np.linspace(0, 6.3, 22)], .034) + line([(-.38, -.19), (.38, -.19)], .032)),
+    'spring': ('BOING', lambda: line([(-.16, -.2), (.16, -.14), (-.16, -.08), (.16, -.02), (-.16, .04), (.16, .1)], .026) + [fill([(-.14, .14), (.14, .14), (0, .32)])]),
+    'boost': ('HOLD ON', lambda: [q for x in (-.24, 0, .24) for q in line([(x - .08, .17), (x + .07, 0), (x - .08, -.17)], .04)]),
+    'vent': ('WINDY', lambda: [q for x in (-.2, 0, .2) for q in line([(x + .045 * math.sin(z * 26), z) for z in np.linspace(-.2, .16, 9)], .026)] + [fill([(x - .07, .15), (x + .07, .15), (x, .26)]) for x in (-.2, 0, .2)]),
+    'current': ('WHOOSH', lambda: [q for z in (-.13, .02, .17) for q in line([(x, z + .035 * math.sin(x * 20)) for x in np.linspace(-.3 + abs(z - .02) * .7, .2 - abs(z - .02) * .7, 10)], .026)] + [fill([(.2, -.08), (.2, .12), (.36, .02)])]),
+    'dominoes': ('OOPS', lambda: [fill([(x - .045, -.2), (x + .045, -.2), (x + .045 + t, .16 - t * .4), (x - .045 + t, .16 - t * .1)]) for x, t in ((-.3, .16), (-.08, .09), (.13, .03), (.32, 0))]),
 }
 def signs(which=None):
     for i, (k, (word, shape)) in enumerate(SYMBOLS.items()):
+        if os.environ.get('SIGN', k) != k: continue
         reset(sun=3.8); a = np.random.default_rng(i).uniform(-.08, .08); d = .62; T = lambda f: turn(f, a, about=(0, 0, 1.75)); at = lambda f: T(move(f, (0, -.084, 1.77)))
         solid('post', rod((0, 0, -.1), (0, 0, 2.2), .034), (-.06, -.06, -.1), (.06, .06, 2.25), paint('post', '#6f7275', .75, .6, 0, .7), .006); dia = lambda s: lambda x, z: (np.abs(x) + np.abs(z - 1.75) - s) * .7071
         plate = lambda x, y, z: np.maximum(dia(d)(x, z) - .03, np.abs(y + .06) - .012); solid('plate', T(bumpy(plate, .4, .005, i)), (-.75, -.12, 1.0), (.75, 0, 2.5), paint('face', '#e0a412', .45, .5, 1.25), .008); ink = plain('ink', '#141312', .5)

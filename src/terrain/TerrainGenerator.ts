@@ -1,6 +1,6 @@
 import { routes } from './routes';
 import type { Tuning } from '../config/tuning';
-import { APRON, HazardPlan, hazardSlope, hillShare } from './hazards';
+import { APRON, HazardPlan, gapOf, hazardSlope, hillShare } from './hazards';
 import { noise } from './noise';
 
 export interface Point { x: number; y: number }
@@ -73,6 +73,7 @@ export class TerrainGenerator {
       return lerp(hills, profile, blend);
     }
     const total = hills * hillShare(h, x) + hazardSlope(h, x, this.risk);
+    if (h.kind === 'gap') return total;
     const limit = h.kind === 'bridge' ? this.risk.ravineSlope : Math.max(this.risk.maxSlope, this.maxSlope(x));
     return Math.min(limit, Math.max(-limit, total));
   }
@@ -98,9 +99,13 @@ export class TerrainGenerator {
     return lerp(this.sample(i), this.sample(i + 1), f - i);
   }
 
-  /** What the car drives on: the road, or the deck of a bridge. */
+  /** What the car drives on: the road, the deck of a bridge, or thin air between the edges of a gap. */
   surfaceAt(x: number): number {
     const h = this.hazards.at(x);
+    if (h?.kind === 'gap') {
+      const { from, to } = gapOf(h);
+      return x <= from || x >= to ? this.heightAt(x) : lerp(this.heightAt(from), this.heightAt(to), (x - from) / (to - from));
+    }
     if (h?.kind !== 'bridge') return this.heightAt(x);
     const a = h.from + APRON, b = h.to - APRON;
     if (x <= a || x >= b) return this.heightAt(x);

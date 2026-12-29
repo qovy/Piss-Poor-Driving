@@ -306,9 +306,9 @@ def gloss(name, colour, metal=.35, dirt=.45, coat=1.0, flip=None):
     return m.set(Base_Color=m.mix(low, m.mix(flake, colour, dark), '#5a4c3d'), Coat_Weight=up, Specular_IOR_Level=m.math('MULTIPLY', up, .5), Roughness=m.math('MULTIPLY_ADD', m.math('SUBTRACT', 1.0, up), .4, .3)).m
 matt = lambda c='#151517': plain('matt', c, .75)
 tinted_glass = lambda a=.62: Mat('tint', '#0b1216', .03, 0, Alpha=a, Coat_Weight=1).m
-def seat_and_wheel(sx, sy, hide, y=-.12, tall=True, rim=.38):
+def seat_and_wheel(sx, sy, hide, y=-.12, tall=True, rim=.38, wide=.42):
     """Bucket seat with a headrest, steering wheel and column, placed around the driver."""
-    seat = melt(.04, box((sx - .3, 0, sy + .2), (.07, .42, .32), .06), box((sx - .03, 0, sy - .1), (.32, .42, .08), .06), *([box((sx - .33, 0, sy + .56), (.05, .15, .08), .04)] if tall else []))
+    seat = melt(.04, box((sx - .3, 0, sy + .2), (.07, wide, .32), .06), box((sx - .03, 0, sy - .1), (.32, wide, .08), .06), *([box((sx - .33, 0, sy + .56), (.05, .15, .08), .04)] if tall else []))
     solid('seat', lambda x, y_, z: seat(x, y_, z) + .006 * np.cos(z * 80) * (z > sy), (sx - .5, -.5, sy - .25), (sx + .35, .5, sy + .7), leather(hide), .008)
     c = (sx + .37, y, sy + rim); solid('wheel', turn(join(ring(c, .15, .016, axis=0), rod((c[0], y - .15, c[2]), (c[0], y + .15, c[2]), .011), rod(c, (c[0], y, c[2] - .15), .011)), -.45, about=c), (c[0] - .2, -.35, c[2] - .25), (c[0] + .2, .1, c[2] + .25), plain('grip', '#141314', .5), .005)
     solid('column', rod(c, (c[0] + .3, y, c[2] - .2), .02), (c[0] - .1, y - .05, c[2] - .3), (c[0] + .4, y + .05, c[2] + .1), plain('column', '#1a191a', .5), .006)

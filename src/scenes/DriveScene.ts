@@ -50,7 +50,7 @@ function takeResume(): string | null {
   try { const on = sessionStorage.getItem(RESUME); sessionStorage.removeItem(RESUME); return on; } catch { return null; }
 }
 
-const STUNT_JOBS: Record<StuntKind, JobKind> = { flip: 'flips', air: 'air', perfect: 'perfect', wheelie: 'wheelie', close: 'close', cop: 'cops', escape: 'escapes' };
+const STUNT_JOBS: Partial<Record<StuntKind, JobKind>> = { flip: 'flips', air: 'air', perfect: 'perfect', wheelie: 'wheelie', close: 'close', cop: 'cops', escape: 'escapes' };
 
 /** Connects input, simulation, drawing and UI for a run. Holds no rules itself. */
 export class DriveScene extends Phaser.Scene {
@@ -92,6 +92,7 @@ export class DriveScene extends Phaser.Scene {
   private canCount = 0;
   private travelled = 0;
   private over!: GameOver;
+  private wasNitro = false;
   private crashedFor = 0;
   private readonly chassisPose = { x: 0, y: 0, angle: 0 };
 
@@ -221,7 +222,7 @@ export class DriveScene extends Phaser.Scene {
     this.sounds = new DriveSounds(this.speaker, this.sim, this.tuned, (strength) => this.damage.backfire(strength));
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
     this.bestBefore = this.save.best(this.chasing);
-    this.hud.begin(this.bestBefore);
+    this.hud.begin(this.bestBefore, this.sim.tuning.engine.topSpeed);
     this.jobs.begin();
     this.bonuses = this.canCount = this.travelled = 0;
     this.medals = medalsFor(this.save.best(), TUNING.medals);
@@ -269,9 +270,12 @@ export class DriveScene extends Phaser.Scene {
       speedX: sim.state === 'driving' ? sim.car.velocity.x : 0,
       groundAt: (x) => sim.terrain.surfaceAt(x),
       chased: sim.state !== 'crashed' && sim.police !== null && sim.police.gap < TUNING.chase.farBehind,
+      rush: sim.nitroActive && !CALM,
     });
     this.damage.update(dt, alpha);
-    if (sim.nitroActive) this.damage.nitro(dt);
+    if (sim.nitroActive && !this.wasNitro) { this.damage.launch(); if (!CALM) this.follow.jolt(TUNING.camera.rushJolt); }
+    this.wasNitro = sim.nitroActive;
+    if (sim.nitroActive) this.damage.nitro(dt, CALM);
     this.sounds.update(dt, this.controls);
     sim.car.shock = 0;
     this.dust.update(dt, sim.state === 'driving' && (this.controls.gas || this.controls.brake));
@@ -341,7 +345,8 @@ export class DriveScene extends Phaser.Scene {
     for (const e of this.sim.takeEvents()) {
       this.sounds.heard(e);
       if (e.type === 'pickup') { this.save.addCoins(e.pickup.value); this.hud.picked(e.pickup.kind); if (e.pickup.kind === 'coin') this.job('coins', 1); else this.job('cans', ++this.canCount); }
-      if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); this.job(STUNT_JOBS[e.stunt.kind], e.stunt.amount); this.job('combo', e.stunt.combo); }
+      if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); const job = STUNT_JOBS[e.stunt.kind]; if (job) this.job(job, e.stunt.amount); this.job('combo', e.stunt.combo); }
+      if (e.type === 'gadget') { if (e.gadget === 'spring') this.hazardView.used(this.sim.car.position.x); if (e.gadget === 'boost' && !CALM) this.follow.jolt(3); }
       if (e.type === 'end') { this.save.recordDistance(this.sim.distance, this.chasing); this.save.write(); }
     }
   }

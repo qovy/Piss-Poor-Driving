@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import type { Look } from '../config/looks';
 import { PARTS, type CarId, type MapId } from '../config/tuning';
-import { HAZARD_KINDS } from '../terrain/hazards';
+import { HAZARD_KINDS, type HazardKind } from '../terrain/hazards';
+import { routes } from '../terrain/routes';
 import { CAR_LOOKS } from './cars';
 import { picturesOf } from './driverLook';
 import index from './pictures.json';
@@ -27,10 +28,15 @@ export const widthOf = (name: string) => picture(name).w / (PPM * ART_SCALE);
 const inlined = (globalThis as { PPD_ART?: Record<string, string> }).PPD_ART;
 export const pictureUrl = (name: string) => inlined?.[name] ?? `${import.meta.env.BASE_URL}art/${name}.webp`;
 
-const ALWAYS = ['thigh', 'shin', 'fuel', 'coin', 'milestone', 'flag', 'seesaw', 'seesaw-foot', ...HAZARD_KINDS.map((k) => `warn-${k}`)];
+const ALWAYS = ['thigh', 'shin', 'fuel', 'coin', 'milestone', 'flag'];
+/** The hazards a map can have, each with a warning sign. */
+const kindsOn = (id: MapId): readonly HazardKind[] => {
+  const r = routes[id];
+  return r ? [...new Set([...r.obstacles, ...r.sections.map((s) => s.kind)])] : HAZARD_KINDS;
+};
 const ofMap = (id: MapId) => {
   const t = THEMES[id];
-  return [`${id}-sky`, `${id}-ground`, `${id}-bank`, `${id}-gully`, ...Object.values(t.hazards), ...t.layers.map((l) => l.art), ...t.props, ...t.foreground];
+  return [`${id}-sky`, `${id}-ground`, `${id}-bank`, ...(t.hazards ? [`${id}-gully`, 'seesaw', 'seesaw-foot', ...Object.values(t.hazards)] : []), ...(t.gadgets ?? []), ...kindsOn(id).map((k) => `warn-${k}`), ...t.layers.map((l) => l.art), ...t.props, ...t.foreground];
 };
 
 const POLICE = ['body', 'rear', 'front', ...PARTS.cruiser!.map((p) => `part-${p.name}`)].map((n) => `cruiser-${n}`);

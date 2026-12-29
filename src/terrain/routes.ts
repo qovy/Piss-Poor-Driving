@@ -3,7 +3,7 @@ import type { HazardKind } from './hazards';
 
 export interface RoadSection {
   name: string;
-  kind: 'ditch' | 'whoops' | 'steps' | 'kicker';
+  kind: HazardKind & ('ditch' | 'whoops' | 'steps' | 'kicker');
   length: number;
   slope: (u: number) => number;
   surface?: 'ice' | 'mud' | 'sand';
@@ -13,7 +13,7 @@ const wave = (u: number) => Math.sin(2 * Math.PI * u);
 const crest = (u: number) => Math.sin(Math.PI * u) ** 2;
 
 // Each slope starts and ends level so it can blend into seeded hills.
-export const routes: Partial<Record<MapId, Route>> = {
+const ROUTES: Partial<Record<MapId, Route>> = {
   desert: {
     approach: u => -.29 * wave(u),
     sections: [
@@ -62,4 +62,32 @@ export const routes: Partial<Record<MapId, Route>> = {
       { name: 'Polar bowl', kind: 'ditch', length: 42, slope: u => -.46 * wave(u) },
     ], obstacles: ['bridge','seesaw','kicker','bridge','rocks'],
   },
+  rooftops: {
+    sections: [
+      { name: 'Fire escape', kind: 'steps', length: 16, slope: u => .5 * crest(u) },
+      { name: 'Way up', kind: 'steps', length: 22, slope: u => .46 * crest(2*u) },
+    ], obstacles: ['gap','vent','gap','spring','gap'],
+  },
+  seabed: {
+    approach: u => -.3 * crest(u),
+    sections: [
+      { name: 'The deep end', kind: 'ditch', length: 46, slope: u => -.55 * wave(u) },
+      { name: 'Sand waves', kind: 'whoops', length: 27, surface: 'sand', slope: u => .36 * wave(3*u) },
+    ], obstacles: ['vent','current','spring','current','ditch'],
+  },
+  kitchen: {
+    sections: [
+      { name: 'Chopping boards', kind: 'steps', length: 18, slope: u => u < .5 ? .55 * crest(4*u % 1) : -.5 * crest((u-.5)*2) },
+      { name: 'Cheese wedge', kind: 'kicker', length: 15, slope: u => u < .5 ? .5 * crest(u) : -.62 * crest((u-.5)*2) },
+      { name: 'Corrugated pasta', kind: 'whoops', length: 16, slope: u => .4 * wave(6*u) },
+    ], obstacles: ['dominoes','spring','gap','dominoes','spring'],
+  },
+  funfair: {
+    approach: u => .45 * crest(u),
+    sections: [
+      { name: 'The big drop', kind: 'ditch', length: 52, slope: u => u < .4 ? .5 * crest(u/.4) : -.6 * crest((u-.4)/.6) },
+      { name: 'Camelbacks', kind: 'whoops', length: 48, slope: u => .42 * wave(2*u) },
+    ], obstacles: ['loop','gap','loop','spring','boost'],
+  },
 };
+export const routes: Readonly<Record<string, Route | undefined>> = ROUTES;

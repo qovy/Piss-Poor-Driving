@@ -15,7 +15,8 @@ import { Jobs } from '../game/Jobs';
 import { medalPay, medalsFor } from '../game/Medals';
 import { ICONS } from './icons';
 import { jobNote, jobRow } from './JobNote';
-import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO, MEDALS, MEDAL_NAMES } from './names';
+import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO, MEDALS, MEDAL_NAMES, MAP_KIND, nextUnlock } from './names';
+import { fillGoal } from './goal';
 
 interface Info { id: UpgradeId; name: string; text: string; art: string; helps: string; gain: (t: Tuning) => number }
 interface BoostInfo { id: BoostId; name: string; text: string; gain: (t: Tuning['boosts']) => string }
@@ -30,7 +31,7 @@ const INFO: readonly Info[] = [
 /** The Hill Climb style extras, each with its own levels and price. */
 const BOOST_INFO: readonly BoostInfo[] = [
   { id: 'magnet', name: 'Coin magnet', text: 'Pulls nearby coins straight into the car.', gain: (t) => `+${t.magnetRadius.toFixed(1)} m reach` },
-  { id: 'nitro', name: 'Nitro', text: 'Tap Nitro, or press N, for a burst of speed. It refills on its own.', gain: (t) => `+${Math.round(t.nitroPower * 100)}% power, +${t.nitroTime.toFixed(2)} s` },
+  { id: 'nitro', name: 'Nitro', text: 'A kick in the back, then a rocket. Works in the air too. Tap the bolt or press N.', gain: (t) => `+${Math.round((t.nitroKickPerLevel / t.nitroKick) * 100)}% kick, +${t.nitroTime.toFixed(2)} s` },
   { id: 'airTime', name: 'Air time bonus', text: 'Every second off the ground pays more coins.', gain: (t) => `+${Math.round(t.airTime * 100)}% air coins` },
   { id: 'coinBonus', name: 'Coin bonus', text: 'Every coin the car touches is worth more.', gain: (t) => `+${Math.round(t.coinBonus * 100)}% coin value` },
   { id: 'armour', name: 'Roll cage', text: 'Knocks do less damage to the car and its parts.', gain: (t) => `+${Math.round(t.armour * 100)}% protection` },
@@ -61,6 +62,7 @@ export interface GarageHooks {
   picture(name: string): string;
 }
 
+const BY_PRICE = { cars: [...CAR_IDS].sort((a, b) => CARS[a].price - CARS[b].price), maps: [...MAP_IDS].sort((a, b) => MAPS[a].price - MAPS[b].price) };
 const CAR_STATS = ['Pull', 'Top speed', 'Grip', 'Fuel range'] as const;
 const MAP_STATS = ['Grip', 'Gravity', 'Steepness', 'Coin pay'] as const;
 
@@ -142,6 +144,8 @@ export class Garage {
   private readonly jobList: HTMLElement;
   private readonly medals = new Map<string, HTMLElement>();
   private readonly blurb: HTMLElement;
+  /** The next thing to save up for, on the home view. */
+  private readonly next: HTMLButtonElement;
   private readonly ride: Portrait;
   private readonly swatches: Array<{ button: HTMLButtonElement; on: () => boolean }> = [];
   private readonly photo: HTMLImageElement;
@@ -200,8 +204,11 @@ export class Garage {
     const top = el('header', '', '', this.root);
     const logo = el('h1', 'logo', 'Piss Poor Driving', top);
     logo.setAttribute('aria-label', 'Piss Poor Driving');
+    this.next = el('button', 'goal saving', '', top);
+    this.next.type = 'button';
     this.coins = el('div', 'price purse', '', top);
     hooks.soundSwitch.add(top);
+    this.next.addEventListener('click', () => { const goal = nextUnlock(save); if (goal) this.offer(goal.tab, goal.id); });
 
     const rail = el('nav', 'tabs', '', this.root);
     this.bay = el('div', 'bay', '', this.root);
@@ -248,8 +255,9 @@ export class Garage {
     const jobs = this.tab('jobs', rail, card);
     this.jobList = el('ul', '', '', jobs);
     el('p', '', 'Finish one and the next is harder. That is how jobs work.', jobs);
-    for (const id of CAR_IDS) this.pick(cars, { tab: 'cars', id, name: CAR_INFO[id][0], price: CARS[id].price, owned: () => !!save.cars[id], chosen: () => save.car === id, choose: () => hooks.chooseCar(id) });
-    for (const id of MAP_IDS) this.pick(maps, { tab: 'maps', id, name: MAP_INFO[id][0], price: MAPS[id].price, owned: () => save.maps[id] !== undefined, chosen: () => save.map === id, choose: () => hooks.chooseMap(id) });
+    // Cheapest first, so the list reads as a ladder.
+    for (const id of BY_PRICE.cars) this.pick(cars, { tab: 'cars', id, name: CAR_INFO[id][0], price: CARS[id].price, owned: () => !!save.cars[id], chosen: () => save.car === id, choose: () => hooks.chooseCar(id) });
+    for (const id of BY_PRICE.maps) this.pick(maps, { tab: 'maps', id, name: MAP_INFO[id][0], price: MAPS[id].price, owned: () => save.maps[id] !== undefined, chosen: () => save.map === id, choose: () => hooks.chooseMap(id) });
 
     const foot = el('footer', '', '', this.root);
     this.pinned = el('div', 'pinned', '', foot);
@@ -676,7 +684,7 @@ export class Garage {
 
   /** The next car that is already paid for. */
   private swap(step: number): void {
-    const owned = CAR_IDS.filter((id) => this.save.cars[id]), at = owned.indexOf(this.save.car);
+    const owned = BY_PRICE.cars.filter((id) => this.save.cars[id]), at = owned.indexOf(this.save.car);
     if (owned.length > 1 && this.hooks.chooseCar(owned[(at + step + owned.length) % owned.length]!)) this.refresh();
   }
 
@@ -701,10 +709,12 @@ export class Garage {
   private pick(page: Element, p: Omit<Pick, 'tile' | 'face' | 'button'>): void {
     const tile = el('section', '', '', page);
     tile.dataset.pick = `${p.tab === 'cars' ? 'car' : 'map'}-${p.id}`;
+    tile.classList.toggle('grand', p.tab === 'cars' && p.price >= 100000);
     const face = el('button', 'face', '', tile);
     face.type = 'button';
     this.image(face, '', `card-${p.id}`);
     el('h3', '', p.name, face);
+    if (p.tab === 'maps') el('small', '', MAP_KIND[p.id as MapId], face);
     if (p.tab === 'maps') this.medals.set(p.id, el('div', 'medals', '', tile));
     const button = el('button', 'buy price', '', tile);
     button.type = 'button';
@@ -761,11 +771,15 @@ export class Garage {
     const levels = this.looking ? noUpgrades() : currentUpgrades(save);
     const now = maps ? conditionsOf(id as MapId) : statsOf(id as CarId, levels);
     const eye = this.eyeing;
+    // A locked car is measured against the one in use: green is what it adds, red what it loses.
+    const mine = this.looking && !maps ? statsOf(save.car, currentUpgrades(save)) : null;
     const then = eye && !maps && levels[eye] < this.cfg.upgrades.maxLevel ? statsOf(id as CarId, { ...levels, [eye]: levels[eye] + 1 }) : now;
     this.stats.forEach((s, i) => {
       s.name.textContent = (maps ? MAP_STATS : CAR_STATS)[i]!;
-      s.bar.style.transform = `scaleX(${now[i]!.toFixed(3)})`;
-      s.more.style.transform = `scaleX(${then[i]!.toFixed(3)})`;
+      const less = !!mine && mine[i]! > now[i]!;
+      s.bar.style.transform = `scaleX(${Math.min(now[i]!, mine?.[i] ?? 1).toFixed(3)})`;
+      s.more.style.transform = `scaleX(${(less ? mine![i]! : then[i]!).toFixed(3)})`;
+      s.more.classList.toggle('less', less);
     });
   }
 
@@ -775,11 +789,15 @@ export class Garage {
     const { save } = this;
     this.present();
     this.coins.textContent = save.coins.toLocaleString('en');
+    const goal = nextUnlock(save);
+    this.next.hidden = !goal;
+    if (goal) fillGoal(this.next, goal, this.hooks.picture, true);
     const best = save.maps[save.map];
     this.where.replaceChildren();
     el('b', '', MAP_INFO[save.map][0], this.where);
     const chased = save.chase[save.map];
-    el('span', '', best ? `Best ${best.toLocaleString('en')} m${chased ? `, chased ${chased.toLocaleString('en')} m` : ''}` : 'Never driven', this.where);
+    const far = el('span', '', best ? `Best ${best.toLocaleString('en')} m` : 'Never driven', this.where);
+    if (best && chased) el('em', '', `, chased ${chased.toLocaleString('en')} m`, far);
     const won = medalsFor(best ?? 0, DEFAULT_TUNING.medals);
     el('i', 'medals', '', this.where).append(...MEDALS.map((m, i) => el('i', i < won ? m : '')));
     this.where.style.setProperty('--view', `url("${this.hooks.picture(`card-${save.map}`)}")`);
@@ -842,6 +860,7 @@ export class Garage {
       p.tile.classList.toggle('looking', p === this.looking);
       p.button.textContent = chosen ? 'Selected' : owned ? 'Select' : p.price.toLocaleString('en');
       p.button.classList.toggle('maxed', owned);
+      p.button.style.setProperty('--got', owned ? '0' : Math.min(1, save.coins / p.price).toFixed(3));
       p.button.disabled = chosen || (!owned && p.price > save.coins);
       p.button.setAttribute('aria-label', chosen ? `${p.name} is selected` : owned ? `Select ${p.name}` : `Unlock ${p.name} for ${p.price} coins`);
       p.face.setAttribute('aria-label', owned ? `Select ${p.name}` : `Look at ${p.name}`);

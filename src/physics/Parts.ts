@@ -47,7 +47,8 @@ export class Parts {
   step(dt: number): void {
     const d = this.t.damage;
     for (const p of this.all) {
-      if (p.state === 'loose' && (p.hanging += dt) > d.hangTime) this.drop(p);
+      // Caught on something: the bolt gives, not the car.
+      if (p.state === 'loose' && ((p.hanging += dt) > d.hangTime || p.joint!.getReactionForce(1 / dt).length() > d.boltHolds)) this.drop(p);
       // Left behind for good, along with the road it is lying on.
       if (p.state === 'off' && this.chassis.getPosition().x - p.tracked!.body.getPosition().x > d.forget) p.tracked!.body.setActive(false);
     }

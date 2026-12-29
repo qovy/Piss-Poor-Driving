@@ -130,6 +130,8 @@ export class DriveSounds {
       this.sinceCoin = 0;
       this.sound.play('coin', 0.45, 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21][this.streak]! / 24));
     }
+    if (e.type === 'gadget' && e.gadget === 'spring') this.sound.play('boing', 0.7);
+    if (e.type === 'gadget' && e.gadget === 'boost') this.sound.play('nitro', 0.4, 0.8);
     if (e.type === 'stunt') this.sound.play('stunt', 0.5, 2 ** (Math.min(5, e.stunt.combo - 1) / 6));
     if (e.type === 'end' && e.state === 'crashed') { this.sound.play('smash', 1); this.sound.play('whistle', 0.16); }
     if (e.type === 'end' && e.state === 'busted') this.sound.play('busted', 0.7);

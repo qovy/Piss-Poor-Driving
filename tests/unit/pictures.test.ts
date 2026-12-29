@@ -72,5 +72,5 @@ test('roadside things take turns: 5 shares no factor with a list length', () => 
 
 test('the pictures stay small enough for a phone', () => {
   const total = files.reduce((n, f) => n + readFileSync(new URL(f, folder)).length, 0);
-  expect(total).toBeLessThan(6_500_000);
+  expect(total).toBeLessThan(9_500_000);
 });

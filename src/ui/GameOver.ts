@@ -3,6 +3,7 @@ import type { JobView } from '../game/Jobs';
 import type { HazardKind } from '../terrain/hazards';
 import { calm, el } from './dom';
 import { BLAME } from './hazardNames';
+import { fillGoal } from './goal';
 import type { Goal } from './names';
 import { jobNote } from './JobNote';
 
@@ -64,16 +65,9 @@ export class GameOver {
 
   /** What the coins are for: tap it to go and look at it. */
   private goal(goal: Goal, parent: Element): void {
-    const box = el('button', 'goal', '', parent), short = goal.price - goal.coins;
+    const box = el('button', 'goal', '', parent);
     box.type = 'button';
-    box.classList.toggle('ready', short <= 0);
-    const img = el('img', '', '', box);
-    img.alt = '';
-    img.src = this.picture(`card-${goal.id}`);
-    const words = el('div', '', '', box);
-    el('b', '', short <= 0 ? `You can afford ${goal.name}` : goal.name, words);
-    el('span', 'price', short <= 0 ? goal.price.toLocaleString('en') : `${short.toLocaleString('en')} to go`, words);
-    el('i', '', '', el('div', 'goal-bar', '', words)).style.width = `${Math.round(Math.min(1, goal.coins / goal.price) * 100)}%`;
+    fillGoal(box, goal, this.picture);
     box.addEventListener('click', () => this.onGoal(goal));
   }
 

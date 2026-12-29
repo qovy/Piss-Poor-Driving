@@ -1,12 +1,14 @@
-"""Side-view relief models. Coordinates are centimetres about the chassis, Y up.
+"""The two low hypercars. Each is a side view drawn from curves, in centimetres about the chassis, Y up.
+The drawing also says how far each piece stands out, so it can be rendered as real, painted bodywork.
 Render the same geometry into the driving layers, garage and shop card.
 """
 from pathlib import Path
-import json
+import json, sys, tempfile
 from math import sin, cos, tau
 import numpy as np
 from PIL import Image, ImageDraw, ImageColor
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import binary_dilation, binary_fill_holes, distance_transform_edt, gaussian_filter
+import kit
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'public/art'
@@ -15,21 +17,20 @@ PARTS = ROOT / 'src/config/parts.json'
 K = 3
 SIZE = (420*K, 360*K)
 STEEL, DARK, RUBBER, WHITE = '#abb6bb', '#303841', '#202126', '#f6f3e4'
+LIGHTS, GLASS = ('#a5000c','#ff1630','#f6f3e4'), ('#213644','#29303a')
 # Axles, height, radius, enamel, trim.
 FLEET = {
     'mortgage': (-119,120,-44,40,'#25272c','#ff770e'),
     'flightrisk': (-119,120,-44,40,'#e2e8ed','#bbfa26'),
-    'truck': (-100,104,-56,47,'#608533','#f3af21'),
-    'van': (-104,106,-52,44,'#198bc5','#a0faff'),
-    'bubble': (-105,108,-58,60,'#dd4187','#5ce1d6'),
-    'frank': (-119,120,-44,40,'#dc862b','#ffe325'),
-    'skipper': (-112,116,-52,47,'#156b8e','#fda334'),
 }
 
 class Layer:
     def __init__(self):
         self.img = Image.new('RGBA', SIZE)
         self.mask = Image.new('L', SIZE)
+        self.flat = Image.new('RGB', SIZE)
+        self.high = np.zeros(SIZE[::-1],np.float32)
+        self.kind = np.zeros(SIZE[::-1],np.uint8)
 
     def shape(self, color, coords, bevel=4, kind='polygon', radius=0, paint=False, alpha=255):
         pts = [((210+x)*K,(180-y)*K) for x,y in coords]
@@ -59,6 +60,63 @@ class Layer:
         tile.putalpha(matte.point(lambda n: n*alpha//255))
         self.img.alpha_composite(tile,(left,top))
         self.mask.paste(255 if paint else 0,(left,top,left+w,top+h),matte)
+        # The same piece as a solid: what it is made of, and how far it stands out.
+        self.flat.paste(color,(left,top,left+w,top+h),matte)
+        r,g,bl = ImageColor.getrgb(color); lum = (r+g+bl)/3
+        glow = color in LIGHTS
+        lift = .012 if paint else .008 if glow or lum>90 else -.022 if kind=='polygon' else -.007
+        kind_ = 4 if glow else 1 if paint else 3 if color in GLASS else 2 if lum<60 else 1
+        x0,y0 = max(left,0),max(top,0); part = np.s_[y0:top+h,x0:left+w]; own = np.s_[y0-top:,x0-left:]
+        on = (np.asarray(matte)>127)[own]
+        self.high[part] = np.where(on,(lift*np.sin(v*np.pi/2))[own],self.high[part])
+        self.kind[part] = np.where(on,kind_,self.kind[part])
+
+    def real(self,whole=None,waisted=False):
+        """Renders the pieces as bodywork: the outline swells towards the camera, arches flare, the cabin leans in."""
+        from cars import studio_car
+        import bpy
+        img = np.asarray(self.img)[...,3]
+        if not img.any(): return self.img
+        studio_car()
+        solid = binary_fill_holes((np.asarray((whole or self).img)[...,3]>127))
+        px = 100*K; d = np.minimum(distance_transform_edt(solid)/px/.2,1)
+        H,W = solid.shape; z = (180-np.arange(H)[:,None]/K)/100; x = (np.arange(W)[None]/K-210)/100
+        out = .2*np.sqrt(1-(1-d)**2)+.42*np.clip(-.02-z,0,.06)-.42*np.clip(z+.02,0,1)-.3*np.clip(-.42-z,0,1)
+        for cx in (-1.19,1.2):
+            q = np.hypot(x-cx,z+.44); out = out+.055*np.exp(-((q-.47)/.1)**2)*(z>-.5)
+        if waisted:  # A sharp shoulder with the door tucked in under it, and hips over the wheels.
+            line = -.11-.07*x; u = z-line
+            out = out+.034*np.exp(-np.abs(u)/.05)*(np.abs(x)<1.75)-.05*np.exp(-((u+.2)/.11)**2)*np.clip(1.1-np.abs(x)/.75,0,1)
+        out = gaussian_filter(out,5)+gaussian_filter(self.high,1.1)
+        n = 2 if kit.QUICK else 1  # Pixels to a side of each little square.
+        out = out[::n,::n]; x,z = x[:,::n],z[::n]; H,W = out.shape
+        X,Z = np.broadcast_arrays(x,z); v = np.stack([X,-out,Z],-1).reshape(-1,3)
+        i = np.arange(H*W).reshape(H,W); keep = binary_dilation(img>0,iterations=6)[::n,::n]
+        f = np.stack([i[1:,:-1],i[1:,1:],i[:-1,1:],i[:-1,:-1]],-1)[keep[:-1,:-1]]
+        used,f = np.unique(f,return_inverse=True); f = f.reshape(-1,4)
+        folder = tempfile.mkdtemp()
+        # Colours run a little past the edges, so nothing dark bleeds in.
+        far = distance_transform_edt(img<200,return_distances=False,return_indices=True)
+        flat = np.asarray(self.flat)[tuple(far)]; kinds = self.kind[tuple(far)]
+        # The camera's film pales strong colours, so they go in stronger.
+        a = flat.astype(float); lo,hi = a.min(-1,keepdims=True),a.max(-1,keepdims=True); rich = (hi-lo)/np.maximum(hi,1)
+        a = np.where(rich>.6,a*(.82+.18*a/np.maximum(hi,1)),a); a = np.where((rich<.1)&(lo>200),a+(255-a)*.7,a)
+        Image.fromarray(a.clip(0,255).astype(np.uint8)).save(folder+'/flat.png')
+        finish = np.stack([np.choose(kinds,[60,45,150,8,40]),np.choose(kinds,[0,90,0,0,0]),np.where(kinds==4,np.where(flat[...,1]>99,255,40),0)],-1).astype(np.uint8)
+        Image.fromarray(finish).save(folder+'/finish.png')
+        m = kit.Mat('body','#808080',.3,0,Coat_Roughness=.03)
+        at = m.node('CombineXYZ',X=m.math('MULTIPLY_ADD',m.axis(0),1/4.2,.5),Y=m.math('MULTIPLY_ADD',m.axis(2),1/3.6,.5))
+        def tex(n,data):
+            t = m.t.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f'{folder}/{n}.png'); t.extension = 'EXTEND'
+            if data: t.image.colorspace_settings.name = 'Non-Color'
+            m.t.links.new(at,t.inputs[0]); return t.outputs[0]
+        flat,finish = tex('flat',0),tex('finish',1); part = lambda k: m.node('SeparateColor',k,Color=finish)
+        m.set(Base_Color=flat,Roughness=part(0),Metallic=part(1),Coat_Weight=m.math('SUBTRACT',1.0,m.math('MULTIPLY',part(0),1.5)),Emission_Color=flat,Emission_Strength=m.math('MULTIPLY',part(2),.8))
+        kit.mesh('body',v[used],f[:,::-1],m.m,smooth=True)
+        shot = kit.shoot('ppd-relief',4.2,3.6,density=px,pitch=0,samples=72,folder=folder,lossless=True)
+        shot = np.array(shot); shot[...,3] = img
+        self.img = Image.fromarray(shot)
+        return self.img
 
     def oval(self,c,x,y,r,h=None,**kw):
         h = h or r
@@ -81,163 +139,74 @@ def cockpit(back,sx,sy,hx,hy,trim):
     back.line(STEEL,5,(hx+24,hy-26),(hx,hy))
     back.line(RUBBER,5,(hx-6,hy+14),(hx+6,hy-14))
 
-def truck(b,f,p,c,t):
-    cockpit(b,-20,12,19,50,t)
-    # Ute with a tipping tray, shovel, snorkel and exposed ladder frame.
-    b.line(DARK,8,(-119,-48),(-62,-25),(65,-25),(118,-48))
-    b.line(DARK,6,(-55,7),(-58,108),(-39,121),(13,121),(44,41))
-    b.line(t,3,(-53,6),(-56,108),(-38,118),(12,118),(42,40))
-    b.box(DARK,-12,123,69,7)
-    for x in range(-38,20,16): b.box('#fff5bf',x,124,10,5,2)
-    b.shape('#65412a',[(-144,54),(-120,82),(-95,68),(-79,78),(-61,48)])
-    f.shape(c,[(-151,20),(-48,15),(-45,40),(43,40),(50,52),(132,45),(150,28),(150,-9),(60,-12),(43,-32),(-48,-32),(-63,-7),(-149,-4)],7,paint=True)
-    f.shape(c,[(-161,72),(-63,55),(-60,13),(-142,14)],5,paint=True)
-    f.line(t,5,(-162,73),(-60,56))
-    for x in range(-136,-65,20): f.line('#344826',4,(x,20),(x-7,56-(x+70)*.15))
-    for x in (-100,104):
-        f.line(DARK,8,(x-51,-19),(x-32,2),(x+31,2),(x+49,-17))
-        for i in (-31,0,31): f.bolt(x+i,2)
-    f.box(DARK,0,-33,91,7)
-    for x in range(76,115,8): f.line(DARK,4,(x,17),(x+5,35))
-    f.line(DARK,8,(53,31),(43,100),(54,105))
-    f.box(STEEL,52,105,16,8)
-    p['winch'].box(DARK,148,-8,36,17)
-    p['winch'].box(t,150,-7,18,10)
-    p['lamp'].box(WHITE,137,24,16,19)
-    p['spade'].line('#ad7a43',5,(-133,41),(-82,98))
-    p['spade'].shape(STEEL,[(-96,92),(-74,83),(-64,103),(-71,113),(-81,112)])
-
-def van(b,f,p,c,t):
-    cockpit(b,0,72,31,105,t)
-    # An oversized slush cooler with a compressor, frozen lid and striped straw.
-    b.box('#253f69',-97,85,98,83,12)
-    for y in range(65,122,10): b.box(STEEL,-100,y,65,4,2)
-    b.box(WHITE,-97,127,107,14,6)
-    b.shape('#89deff',[(54,77),(36,137),(42,140),(94,77)],alpha=160)
-    f.shape(c,[(-151,87),(95,87),(143,52),(153,1),(133,-15),(60,-15),(48,-30),(-53,-30),(-67,-13),(-149,-8)],9,paint=True)
-    f.box(WHITE,-24,86,263,14,6)
-    for x in range(-140,103,19):
-        f.oval('#cdf4ff',x,81,9,8+x%13)
-    for x in (-128,85): f.box('#17537e',x,31,12,89)
-    f.box(DARK,-99,26,42,50,6)
-    for y in range(8,50,8): f.box(STEEL,-99,y,34,3,1)
-    f.line(t,5,(-53,-19),(47,-19))
-    p['tap'].box(STEEL,121,38,25,17)
-    p['tap'].line(WHITE,7,(120,37),(123,17),(136,17))
-    p['tap'].box('#e4424d',121,51,17,9)
-    p['straw'].line('#e52d42',11,(-106,130),(-119,163),(-149,169))
-    for i in range(3): p['straw'].line(WHITE,5,(-114-i*4,136+i*10),(-103-i*4,140+i*10))
-    p['ice'].box(t,-68,145,29,29,7)
-    p['ice'].box(WHITE,-72,153,13,4,2)
-
-def bubble(b,f,p,c,t):
-    cockpit(b,-22,6,20,40,t)
-    # Glass gumball hopper with a coin return and a spherical nose.
-    b.oval('#7bb6cb',-97,85,52,56,alpha=165)
-    for j in range(4):
-        for i in range(4):
-            if j==3 and i in (0,3): continue
-            b.oval([t,'#ed4758','#eab224','#9066e6',WHITE][(i+2*j)%5],-127+i*19+4*(j%2),56+j*19,11)
-    b.oval(WHITE,-131,102,6,16,alpha=180)
-    b.box(DARK,-96,39,74,16,7)
-    f.oval(c,0,3,139,47,paint=True)
-    f.oval(c,95,28,48,41,paint=True)
-    f.line(t,6,(-132,15),(-89,29),(-49,33),(52,33),(83,54),(117,55))
-    f.oval(STEEL,98,31,21)
-    f.oval(DARK,98,31,16)
-    f.box(WHITE,98,31,25,7)
-    f.bolt(98,31,4)
-    p['lid'].oval(c,-97,138,32,10)
-    p['lid'].oval(t,-97,149,9)
-    p['chute'].box(DARK,-107,17,41,28,8)
-    p['chute'].oval('#efbd30',-107,19,10)
-    p['lamp'].oval(t,138,28,13)
-    p['lamp'].oval(WHITE,141,31,8)
-
-def frank(b,f,p,c,t):
-    cockpit(b,-15,8,24,46,t)
-    b.box('#923624',0,6,345,49,24)
-    b.shape('#b82320',[(-149,7),(-165,94),(-123,68),(-82,12)])
-    b.line(WHITE,5,(-158,80),(-129,60),(-110,32))
-    f.box(c,0,1,303,53,26,paint=True)
-    f.box('#bf4220',96,30,144,31,15)
-    f.box('#bf4220',-103,30,103,31,15)
-    for start,end in [(-147,-52),(34,158)]:
-        f.line(t,6,*[(x,34+5*sin(x*.18)) for x in range(start,end,2)])
-    f.line('#95471e',4,(-126,-17),(126,-17))
-    for x in range(-117,125,21): f.oval('#ffdc92',x,17,3,1.4)
-    p['jet'].shape(STEEL,[(-140,19),(-184,26),(-184,-22),(-139,-16)])
-    p['jet'].box(DARK,-179,2,11,52)
-    p['jet'].box('#ff711e',-185,2,5,37)
-    p['pickle'].oval('#77a22b',104,52,27,9)
-    p['pickle'].oval('#c5ca42',104,54,20,5)
-    p['tip'].oval('#c04822',164,14,14,17)
-    p['tip'].oval(WHITE,167,17,7)
-
-def skipper(b,f,p,c,t):
-    cockpit(b,-24,15,18,52,t)
-    b.shape('#80c8de',[(28,37),(17,84),(32,83),(77,32)],alpha=190)
-    b.line(STEEL,4,(18,85),(31,84),(79,32))
-    b.box(DARK,-127,49,49,55,9)
-    b.box(t,-127,65,49,10)
-    for x in range(-140,-110,10): b.box(STEEL,x,45,5,12,2)
-    f.shape(c,[(-155,36),(-75,30),(53,30),(178,47),(137,3),(90,-24),(-136,-24)],7,paint=True)
-    f.line(WHITE,7,(-156,36),(-74,30),(52,30),(180,47))
-    f.line(t,6,(-136,-18),(91,-18),(138,6),(175,42))
-    for x in (79,103,127):
-        f.oval(STEEL,x,17+x*.04,9)
-        f.oval('#162b3a',x,17+x*.04,6)
-    p['flag'].line(STEEL,3,(-88,32),(-93,114))
-    p['flag'].shape(t,[(-92,114),(-151,99),(-91,86)])
-    p['buoy'].oval(WHITE,-97,8,22)
-    p['buoy'].oval(DARK,-97,8,12)
-    for i in range(4):
-        a=i*tau/4
-        p['buoy'].line('#ef5421',9,*[(-97+r*cos(a),8+r*sin(a)) for r in (12,22)])
-    p['rail'].line(STEEL,3,(104,39),(114,59),(162,65),(168,46))
-
 def curve(a,b,c,d):
     return [tuple(round((1-t)**3*u+3*t*(1-t)**2*v+3*t*t*(1-t)*w+t**3*z,2)
                   for u,v,w,z in zip(a,b,c,d)) for t in np.linspace(0,1,30)]
 
+def eased(*pts,r=8):
+    """The same corners, each turned with a radius. A corner given as (x, y, r) has its own."""
+    out = []; n = len(pts)
+    for i,q in enumerate(pts):
+        a,o,z = (np.array(pts[k%n][:2],float) for k in (i-1,i,i+1)); own = q[2] if len(q)>2 else r
+        u,v = (min(own,np.hypot(*(w-o))*.48)*(w-o)/max(np.hypot(*(w-o)),1e-6) for w in (a,z))
+        out += [tuple((1-t)**2*(o+u)+2*t*(1-t)*o+t*t*(o+v)) for t in np.linspace(0,1,9)]
+    return out
+
 def flightrisk(b,f,p,c,t):
-    ink,glass,metal='#101722','#213644','#c5deed'
-    roof=curve((-166,5),(-97,4),(-75,29),(-42,31))+curve((-42,31),(12,33),(15,28),(90,-4))
-    b.shape(glass,roof+[(90,-26),(-148,-20)])
-    b.line(metal,2,(-15,30),(20,25),(66,3))
-    b.box(ink,-34,-7,14,51)
-    b.line(ink,5,(25,-16),(14,4))
-    f.shape(ink,[(-180,-11),(-120,0),(137,-11),(181,-32),(177,-68),(-164,-68)])
-    top=curve((-184,7),(-134,10),(-92,14),(-68,-4))+curve((-68,-4),(0,-13),(66,0),(115,0))+curve((115,0),(141,0),(166,-15),(188,-38))
-    f.shape(c,top+[(187,-61),(165,-65),(-164,-65),(-181,-43)],paint=True)
-    f.line(c,5,*roof)
-    f.line(ink,3,(-38,31),(-12,31),(12,26),(74,0))
-    f.shape(c,[(-169,4),(-74,24),(-48,29),(-54,0),(-110,-5)],paint=True)
-    f.shape(ink,[(-97,4),(-56,16),(-56,0)])
-    f.shape(ink,[(-82,-6),(-28,-19),(-43,-41),(-72,-55),(-86,-54)])
-    f.shape('#354351',[(-79,-11),(-41,-21),(-65,-24)])
-    f.shape(c,[(-72,-57),(-23,-29),(64,-11),(76,-21),(65,-52)],paint=True)
-    f.line(t,3,(-74,-6),(-26,-17),(42,-7))
-    f.line(ink,5,(-82,-62),(-31,-60),(64,-51),(92,-44))
-    f.line(t,2,(-77,-63),(-33,-62),(73,-52))
-    for x in (-145,-136,-127): f.line(ink,3,(x,4),(x+5,9))
-    p['wing'].line(ink,6,(-137,6),(-150,30),(-181,37))
-    p['wing'].shape(ink,[(-191,43),(-135,35),(-141,29),(-190,30)])
-    p['wing'].line(t,2,(-189,42),(-139,35))
-    f.line(ink,8,(143,-9),(166,-22),(183,-40))
-    f.line(WHITE,3,(144,-8),(164,-21),(180,-38))
-    f.line(t,2,(114,-2),(145,-8),(165,-19))
-    f.shape(ink,[(160,-37),(181,-46),(191,-59),(156,-60)])
+    ink,glass,gap='#0d1116','#141d25','#39424b'
+    back=curve((-178,9),(-120,16),(-84,31),(-30,32)); screen=curve((-30,32),(16,32),(52,13),(104,-3)); roof=back+screen
+    b.shape(glass,roof+[(104,-26),(-150,-20)])
+    b.line('#3d4c57',2,*curve((-44,26),(-8,28),(26,16),(70,1)))
+    b.box(ink,-34,-7,13,48,6)
+    b.line(ink,5,(25,-16),(14,1))
+    # Body: the waist climbs from the front wheel to the tail, so the car leans into the road.
+    waist=curve((-186,9),(-160,15),(-122,18),(-84,10))+curve((-84,10),(-50,3),(16,-8),(104,-3))
+    front=curve((104,-3),(130,1),(158,-9),(184,-31))
+    low=eased((190,-38,5),(192,-58,5),(178,-66,5),(-158,-67,10),(-176,-60,12),(-181,-30,10),(-190,0,4))
+    f.shape(ink,waist+front+low); f.shape(c,waist+front+low,paint=True)
+    # Dark canopy: roof rail, rear pillar and engine cover are all one black piece.
+    f.line(ink,6,*roof[6:])
+    f.shape(ink,back+curve((-30,32),(-48,27),(-62,18),(-70,6))+waist[30:36]+waist[29:3:-1],bevel=5)
+    for k in range(4):
+        x = -146+k*12
+        f.line('#4a5661',1.6,*curve((x+14,13.6+k*2.0),(x+17,14.4+k*2.2),(x+20,15.6+k*2.3),(x+22,16.6+k*2.4)))
+    f.line('#5a6671',1.4,*roof[12:-3])
+    # Air: a tall hollow ahead of the rear wheel, tucked behind the door.
+    f.shape(ink,eased((-72,4,6),(-34,-6,8),(-38,-26,18),(-68,-55,8),(-80,-50,6),(-78,-20,16)))
+    f.line('#4a5661',1.5,*curve((-70,-6),(-58,-10),(-50,-14),(-46,-20)))
+    f.line('#4a5661',1.5,*curve((-72,-18),(-62,-21),(-56,-26),(-54,-32)))
+    # A blade of bodywork crosses it, lime along its edge.
+    f.shape(c,eased((-90,-13,2),(-60,-19,20),(-24,-22,20),(-28,-28,8),(-62,-27,20),(-90,-20,2)),paint=True)
+    f.line(t,1.7,*curve((-88,-13.4),(-66,-16),(-44,-20),(-27,-22.4)))
+    # The dark lower half: starts at a point behind the front wheel and swallows the sill.
+    f.shape(ink,curve((74,-24),(40,-34),(-10,-46),(-78,-52))+eased((-79,-66,3),(83,-66,9),r=5)+curve((82,-58),(83,-46),(80,-34),(74,-24)),bevel=6)
+    f.line(t,1.7,*curve((72,-26),(38,-35.5),(-10,-47.5),(-76,-53.5)))
+    f.line('#46525c',1.6,*curve((64,-40),(30,-50),(-20,-58),(-74,-60)))
+    # Gaps round the door, the bonnet and the rear clip.
+    f.line(gap,1,*curve((66,-7),(72,-14),(68,-22),(58,-28)))
+    f.line(gap,1,*curve((-32,-5),(-28,-10),(-27,-16),(-27,-22)))
+    f.line(gap,1,*curve((-160,12),(-166,2),(-168,-8),(-162,-18)))
+    f.line(gap,1,*curve((104,-6),(126,-4),(150,-14),(170,-27)))
+    f.line(gap,1.8,(-18,-12),(-6,-12.6))
+    for x in (68,74): f.line(ink,2,*curve((x,-12),(x+2,-16),(x+1,-20),(x-2,-24)))
+    p['wing'].line(ink,4,*curve((-140,14),(-142,22),(-146,30),(-160,36)))
+    p['wing'].shape(ink,curve((-191,44),(-172,43),(-152,40),(-133,35))+curve((-133,35),(-146,33),(-168,34),(-191,38)),bevel=2)
+    p['wing'].line(t,1.4,*curve((-189,43.4),(-172,42.4),(-152,39.4),(-137,35.8)))
+    p['wing'].shape(ink,eased((-193,49,3),(-180,48,3),(-178,30,4),(-193,28,3)),bevel=2)
+    # Corner intake in the nose.
+    f.shape(ink,eased((160,-40,6),(182,-46,6),(191,-50,3),(191,-60,3),(158,-63,3)))
+    f.line('#46525c',1.4,(166,-50),(190,-55))
     for x in (-119,120):
-        arch=[(x+43*cos(a),-44+43*sin(a)) for a in np.linspace(-.55,3.7,48)]
+        arch=[(x+42.5*cos(a),-44+42.5*sin(a)) for a in np.linspace(-.55,3.7,60)]
         f.shape(ink,arch)
-        f.line('#7b909e',2,*arch)
-    f.box(metal,-26,-12,10,2)
-    f.line('#ff1634',4,(-182,-2),(-166,-4))
-    f.shape(ink,[(-180,-18),(-166,-22),(-160,-51),(-176,-44)])
-    p['lip'].shape(ink,[(158,-58),(194,-64),(194,-67),(155,-67)])
-    p['mirror'].line(ink,3,(39,-4),(27,6))
-    p['mirror'].box(t,26,7,14,6)
+    # Lamp: one narrow slash of smoked glass with a single bright line through it.
+    f.shape(ink,curve((148,-8),(160,-11),(172,-20),(186,-35))+curve((186,-35),(176,-32),(162,-22),(148,-8)),bevel=1)
+    f.line(WHITE,1.5,*curve((151,-9.6),(162,-12.6),(173,-21.5),(184,-33.2)))
+    f.line('#a5000c',3,*curve((-188,3),(-180,5),(-168,7),(-150,6)))
+    f.shape(ink,eased((-185,-6),(-170,-10),(-163,-30),(-166,-54),(-180,-50),r=6))
+    p['lip'].shape(ink,eased((150,-63,2),(196,-62,2),(198,-65,1),(190,-68,2),(150,-68,2)),bevel=2)
+    p['mirror'].line(ink,2.4,*curve((46,-6),(42,-3),(39,0),(34,4)))
+    p['mirror'].shape(c,eased((23,4),(26,9),(38,9),(41,4),(30,2),r=3))
 
 def mortgage(b,f,p,c,t):
     ink, carbon, rim = '#08090b','#17191e','#9398a1'
@@ -295,49 +264,18 @@ def mortgage(b,f,p,c,t):
     p['mirror'].oval(ink,35,6,9,4)
     p['mirror'].line('#7a8088',1.5,(29,8),(39,8))
 
-def wheel(name,r,c,t):
-    a = Layer()
-    a.oval(RUBBER,0,0,r*.96)
-    if name in ('mortgage','flightrisk'):
-        a.oval('#121417',0,0,r*.98)
-        a.oval('#51555b' if name=='mortgage' else STEEL,0,0,32)
-        a.oval('#171b23',0,0,30)
-        a.oval('#383a40' if name=='mortgage' else '#646974',0,0,24)
-        a.box(t if name=='mortgage' else '#dc3826',-19,0,8,23)
-        for i in range(5):
-            for side in (-1,1):
-                u = tau*i/5
-                v = u+side*(.29 if name=='mortgage' else .16)
-                a.line('#141920',6,(0,0),(30*cos(v),30*sin(v)))
-                a.line('#696e79' if name=='mortgage' else STEEL,2,(6*cos(u),6*sin(u)),(30*cos(v),30*sin(v)))
-        a.oval(DARK,0,0,8)
-        a.oval(t,0,0,4)
-        return a.img.crop(tuple(i*K for i in (205-r,175-r,215+r,185+r)))
-    count = dict(truck=16,van=26,bubble=12,frank=34,skipper=20)[name]
-    for i in range(count):
-        u = tau*i/count
-        a.line('#343538',r*4/count,*[(d*r*cos(q),d*r*sin(q)) for d,q in [(.82,u),(.99,u+.07)]])
-    a.oval(STEEL,0,0,r*.66)
-    a.oval(DARK,0,0,r*.59)
-    for i in range(6):
-        u = i*tau/6
-        x,y = r*.4*cos(u),r*.4*sin(u)
-        if name=='bubble':
-            a.oval([t,c,'#fec630'][i%3],x,y,r*.18)
-        elif name=='truck':
-            a.line(t,10,(0,0),(x*1.5,y*1.5))
-            a.bolt(x,y)
-        elif name=='van':
-            a.line(t,4,(0,0),(x*1.5,y*1.5))
-            for k in (-1,1): a.line(WHITE,3,(x,y),(x*1.25-y*k*.32,y*1.25+x*k*.32))
-        elif name=='frank':
-            a.shape(t,[(0,0),(x*1.45,y*1.45),(x-y*.6,y+x*.6)])
-        else:
-            a.oval(t,x,y,r*.15)
-            a.line(STEEL,5,(0,0),(x,y))
-    a.oval(c,0,0,r*.22)
-    a.bolt(0,0,r*.11)
-    return a.img.crop(tuple(i*K for i in (205-r,175-r,215+r,185+r)))
+def wheel(name,c,t):
+    """The same five pairs of spokes, modelled."""
+    import cars
+    made = Path(tempfile.gettempdir())/f'ppd-{name}.webp'
+    if kit.QUICK and made.exists(): return Image.open(made).convert('RGBA')
+    was,cars.DENSITY,kit.OUT = kit.OUT,300,tempfile.gettempdir()
+    def shot(n,w,h,**k): kit.shoot(n,w,h,density=300,folder=tempfile.gettempdir(),lossless=True,**k)
+    keep,cars.shoot = cars.shoot,shot
+    dark = name=='mortgage'
+    cars.wheel('ppd-'+name,.4,.13,cars.alloy('#5a5e67' if dark else '#d9dee4',5,.29 if dark else .17,'#ff6a00' if dark else '#dc2a12',nuts=True),.84,30,.79,.005)
+    cars.shoot,kit.OUT = keep,was
+    return Image.open(Path(tempfile.gettempdir())/f'ppd-{name}.webp').convert('RGBA')
 
 def pedal(name,gas,c,t):
     a = Layer()
@@ -370,14 +308,16 @@ def render():
     parts = json.loads(PARTS.read_text())
     MASK.mkdir(parents=True,exist_ok=True)
     for name,(rear,front,y,r,c,t) in FLEET.items():
+        if len(sys.argv)>1 and name not in sys.argv: continue
         b,f,p = Layer(),Layer(),defaultdict(Layer)
         # Exposed trailing arms and dampers behind the independently moving wheels.
         for x in (rear,front):
             b.line(DARK,10,(x,y),(round(x*.42),-12))
-            b.line(STEEL,6,(x,y),(x,5))
-            for z in range(y+12,0,7):
+            b.line(STEEL,6,(x,y),(x,-12))
+            for z in range(y+12,-14,7):
                 b.line(t,4,(x-8,z),(x+8,z+4))
         globals()[name](b,f,p,c,t)
+        for layer in (b,f,*p.values()): layer.real(waisted=name=='flightrisk')
         for old in parts.get(name,{}):
             if old not in p: (ART/f'{name}-part-{old}.webp').unlink(missing_ok=True)
         parts[name] = {}
@@ -392,7 +332,7 @@ def render():
             save(scale(layer.img.crop(((x-w)*K,(z-h)*K,(x+w)*K,(z+h)*K))),f'{name}-part-{key}')
             f.img.alpha_composite(layer.img)
             f.mask.paste(0,(0,0),layer.img.getchannel('A'))
-        rim = wheel(name,r,c,t)
+        rim = wheel(name,c,t)
         for side,x in [('rear',rear),('front',front)]:
             save(scale(rim),name+'-'+side)
             pos = ((210+x)*K-rim.width//2,(180-y)*K-rim.height//2)
@@ -410,6 +350,8 @@ def render():
         card.alpha_composite(car,((360-car.width)//2,198-car.height))
         save(card,'card-'+name)
         for key in ('gas','brake'): save(pedal(name,key=='gas',c,t),name+'-'+key)
+    # Others may have added their cars in the meantime.
+    parts = {**json.loads(PARTS.read_text()),**{n: parts[n] for n in FLEET if len(sys.argv)<2 or n in sys.argv}}
     PARTS.write_text(json.dumps(dict(sorted(parts.items())),indent=1)+'\n')
 
 if __name__ == '__main__':

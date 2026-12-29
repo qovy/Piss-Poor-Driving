@@ -23,6 +23,7 @@ export class ForegroundView {
     const view = cam.worldView;
     const mid = view.centerX / px(1), half = view.width / px(1) / 2 + 2;
     const list = THEMES[this.theme].foreground;
+    if (!list.length) return;
     let used = 0;
     for (let i = Math.ceil((mid * SPEED - half) / GAP); i * GAP < mid * SPEED + half; i++) {
       const x = i * GAP + hash(this.seed, 50, i) * 1.2 - mid * (SPEED - 1);

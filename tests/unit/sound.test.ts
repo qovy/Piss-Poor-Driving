@@ -123,10 +123,11 @@ describe('what a run sounds like', () => {
     for (const car of CAR_IDS) {
       const t = tuned(car);
       t.terrain.flatStart = 1e6; t.hazards.density = 0;
-      const { r, flames, go } = ride(t), turbo = ['evader', 'mortgage', 'flightrisk'].includes(car), did = (n: string) => r.played.filter((p) => p === n).length;
+      const { r, flames, go } = ride(t), turbo = t.voice.turbo > 0, did = (n: string) => r.played.filter((p) => p === n).length;
       go(3, true);
       expect((r.loops.spool ?? 0) > 0.03).toBe(turbo);
-      expect(did('shift') >= 2).toBe(turbo);
+      // The jet and the rocket have hardly any gears to shift.
+      if (t.voice.gears > 2) expect(did('shift') >= 2).toBe(turbo);
       expect(did('bang')).toBe(0);
       go(3, false);
       expect(did('turbo')).toBe(turbo ? 1 : 0);

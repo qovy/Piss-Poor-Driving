@@ -161,6 +161,8 @@ export const DEFAULT_TUNING = {
     hangTime: 3.5,
     hangAngle: 1.5,
     boltTorque: 1.5,
+    /** Pull, in newtons, that snaps the last bolt. */
+    boltHolds: 500,
     partMass: 2.5,
     partFriction: 0.3,
     popUp: 1.8,
@@ -247,11 +249,13 @@ export const DEFAULT_TUNING = {
     closeGap: 0.55,
     closeCoins: 40,
     /** Each trick within this many seconds of the last pays one more time over, up to a limit. */
+    /** All the way round a loop. */
+    loopCoins: 60,
     comboTime: 6,
     comboMax: 5,
   },
   /** How much of the nitro tank tricks and coins fill: per flip, landing or shave, per second, and per coin. */
-  charge: { cop: 0.3, escape: 0.2, flip: 0.35, perfect: 0.12, close: 0.2, air: 0.1, wheelie: 0.14, coin: 0.006 },
+  charge: { loop: 0.3, cop: 0.3, escape: 0.2, flip: 0.35, perfect: 0.12, close: 0.2, air: 0.1, wheelie: 0.14, coin: 0.006 },
   /** Goals for each job, one after the other, and what finishing the first, second... of a kind pays. */
   jobs: {
     distance: [150, 300, 500, 800, 1200, 1800, 2500],
@@ -345,9 +349,16 @@ export const DEFAULT_TUNING = {
     /** Magnet: how far it reaches, and how fast it pulls coins in, per level (metres, metres per second). */
     magnetRadius: 1.5,
     magnetPull: 11,
-    /** Nitro: extra pull and top speed per level while boosting, seconds per burst, charge burnt and refilled per second. */
-    nitroPower: 0.14,
-    nitroTopSpeed: 0.04,
+    /** Nitro is a rocket out of the back, not a stronger engine. A kick in m/s, then a push in m/s per second, wherever the nose points and with or without road. */
+    nitroKick: 2.2,
+    nitroKickPerLevel: 0.13,
+    nitroPush: 8,
+    nitroPushPerLevel: 0.6,
+    /** The push fades to nothing between these shares of the car's top speed, and the extra speed wears off over this many seconds. */
+    nitroFadeFrom: 1.15,
+    nitroFadeTo: 1.9,
+    nitroGlide: 1.6,
+    /** Seconds per burst, charge burnt and refilled per second. */
     nitroBaseTime: 0.8,
     nitroTime: 0.12,
     nitroBurn: 0.4,
@@ -384,7 +395,7 @@ export const DEFAULT_TUNING = {
     backWallAt: -14,
   },
   hazards: {
-    route: 'country' as 'country' | 'desert' | 'snow' | 'moon' | 'volcano' | 'canyon' | 'bog' | 'aurora',
+    route: 'country' as string,
     /** 1 = normal. 0 = none. Higher packs them closer together. */
     density: 1,
     first: 34,
@@ -428,6 +439,31 @@ export const DEFAULT_TUNING = {
     rockGap: 3.4,
     rockHeightStart: 0.2,
     rockHeightEnd: 0.26,
+    /** Missing road. How wide, near the start and far out, how much lower the far side is, and how the edge tips a car up. */
+    gapWidthStart: 2.4,
+    gapWidthEnd: 4.4,
+    gapDrop: 1,
+    gapLip: 0.2,
+    gapDepth: 14,
+    /** This far below the edge there is no way back. */
+    gapFatal: 2.2,
+    /** A loop, and the booster in front of it: how hard it pushes, and up to what speed. */
+    loopRadius: 3.2,
+    boostPush: 26,
+    boostSpeed: 17.5,
+    boostLength: 8,
+    /** Upward speed a spring gives, and how much of a spin it takes away. */
+    springUp: 7.4,
+    springSteady: 0.7,
+    /** Rising air or bubbles: how hard they lift, in shares of gravity, and up to what height. */
+    ventLift: 1.75,
+    ventHeight: 4.5,
+    /** Push of a current, in m/s per second. */
+    currentPush: 6,
+    dominoHeight: 1.5,
+    dominoWidth: 0.24,
+    dominoGap: 0.95,
+    dominoMass: 3.5,
   },
   /** Loudness, 0 to 1, and when things are heard. */
   sound: {
@@ -477,6 +513,10 @@ export const DEFAULT_TUNING = {
     /** How much a hard knock shakes the picture, in metres per m/s, and how fast it settles. */
     shake: 0.022,
     maxShake: 0.12,
+    /** While nitro burns the car runs ahead by this share of the screen, and the view widens by this many metres. */
+    rushAhead: 0.09,
+    rushZoom: 1.1,
+    rushJolt: 9,
     shakeSettle: 7,
     /** World height visible on screen when parked. Smaller = closer. */
     viewHeight: 8.2,
@@ -708,6 +748,90 @@ export const CARS = {
     },
     scale: { engine: { torque: 3.05, reverseTorque: 1.6, brakeTorque: 2.34, topSpeed: 2.02, coastTorque: 1.65 }, tyres: { grip: 1.65 }, air: { tiltTorque: 2.62, groundTiltShare: 0.045 }, fuel: { capacity: 1.69, gasDrain: 1.15 } },
   },
+  /** All engine and no bonnet. */
+  hotrod: {
+    price: 175000,
+    outline: [[-1.65, -0.1], [-1.5, -0.36], [1.45, -0.36], [1.5, 0.15], [1.1, 0.52], [-1.3, 0.42]],
+    set: {
+      chassis: { mass: 150, inertia: 155, comX: 0.06, comY: -0.46 },
+      wheels: { radius: 0.48, mass: 13, rearX: -1.08, frontX: 1.16, y: -0.42 },
+      suspension: { travel: 0.34, frequency: 3.4, damping: 0.72 },
+      damage: { engineX: 0.86, engineY: 0.5 },
+      voice: { cylinders: 8, idle: 34, top: 430, boom: 58, lumpy: 0.9, bark: 0.95, hiss: 0.2, bright: 2600, layered: 1, gears: 4, exhaustX: -1.95, exhaustY: -0.2 },
+      driver: { seatX: -0.42, seatY: 0.02 },
+    },
+    scale: { engine: { torque: 4.14, reverseTorque: 1.9, brakeTorque: 3.2, topSpeed: 2.1, coastTorque: 1.7 }, tyres: { grip: 1.85 }, air: { tiltTorque: 2.9, groundTiltShare: 0.045 }, fuel: { capacity: 1.85, gasDrain: 1.15 } },
+  },
+  /** A fighter that never got off the ground, until the first hill. */
+  jet: {
+    price: 250000,
+    outline: [[-1.95, -0.05], [-1.6, -0.34], [1.2, -0.34], [2.05, -0.12], [0.7, 0.28], [-1.1, 0.4], [-1.9, 0.3]],
+    set: {
+      chassis: { mass: 140, inertia: 155, comX: 0.06, comY: -0.46 },
+      wheels: { radius: 0.44, mass: 11, rearX: -1.08, frontX: 1.14, y: -0.44 },
+      suspension: { travel: 0.34, frequency: 3.4, damping: 0.72 },
+      damage: { engineX: -1.5, engineY: 0.1 },
+      voice: { cylinders: 16, idle: 120, top: 1100, boom: 190, lumpy: 0.02, bark: 0.3, hiss: 0.6, bright: 5200, turbo: 0.9, layered: 1, gears: 1, exhaustX: -2.05, exhaustY: 0.05 },
+      driver: { seatX: -0.1, seatY: -0.02 },
+    },
+    scale: { engine: { torque: 3.68, reverseTorque: 1.6, brakeTorque: 2.9, topSpeed: 2.2, coastTorque: 1.6 }, tyres: { grip: 1.95 }, air: { tiltTorque: 3, groundTiltShare: 0.045 }, fuel: { capacity: 1.95, gasDrain: 1.15 } },
+  },
+  /** Wheels taller than most of what is in the way. */
+  monster: {
+    price: 375000,
+    outline: [[-1.74, 0], [-1.6, -0.15], [1.6, -0.15], [1.86, -0.05], [1.72, 0.35], [0.85, 0.5], [-1.7, 0.56]],
+    set: {
+      chassis: { mass: 230, inertia: 330, comX: 0.2, comY: -1.36 },
+      wheels: { radius: 0.82, mass: 34, rearX: -1.26, frontX: 1.28, y: -0.86 },
+      suspension: { travel: 0.6, frequency: 2.6, damping: 0.66 },
+      damage: { landingFrom: 0.4, engineX: 1.12, engineY: 0.6 },
+      voice: { cylinders: 8, idle: 26, top: 300, boom: 48, lumpy: 0.95, bark: 0.9, hiss: 0.25, bright: 2100, layered: 1, gears: 3, exhaustX: -1.8, exhaustY: -0.15 },
+      driver: { seatX: -0.18, seatY: 0.2 },
+    },
+    scale: { engine: { torque: 12.9, reverseTorque: 5.5, brakeTorque: 4.75, topSpeed: 2.28, coastTorque: 5 }, tyres: { grip: 2.1 }, air: { tiltTorque: 14.5, groundTiltShare: 0.045 }, fuel: { capacity: 2.05, gasDrain: 1.15 } },
+  },
+  /** Folded steel, a big tank, and somebody else's money. */
+  armoured: {
+    price: 550000,
+    outline: [[-1.8, -0.2], [-1.6, -0.42], [1.6, -0.42], [2, -0.2], [1.75, 0.2], [0.6, 0.38], [-0.65, 0.74], [-1.7, 0.74]],
+    set: {
+      chassis: { mass: 210, inertia: 230, comX: 0.06, comY: -0.76 },
+      wheels: { radius: 0.54, mass: 20, rearX: -1.16, frontX: 1.2, y: -0.5 },
+      suspension: { travel: 0.34, frequency: 3.4, damping: 0.72 },
+      damage: { engineX: 1.2, engineY: 0.2 },
+      voice: { cylinders: 12, idle: 38, top: 460, boom: 52, lumpy: 0.3, bark: 0.6, hiss: 0.4, bright: 1900, turbo: 0.8, layered: 1, gears: 6, exhaustX: -1.98, exhaustY: -0.36 },
+      driver: { seatX: 0, seatY: 0.1 },
+    },
+    scale: { engine: { torque: 7.47, reverseTorque: 3.2, brakeTorque: 4.2, topSpeed: 2.36, coastTorque: 3 }, tyres: { grip: 2.15 }, air: { tiltTorque: 6.2, groundTiltShare: 0.045 }, fuel: { capacity: 2.2, gasDrain: 1.15 } },
+  },
+  /** Countdown optional. */
+  rocket: {
+    price: 750000,
+    outline: [[-2, -0.25], [-1.4, -0.38], [0.7, -0.38], [2.1, 0], [0.7, 0.4], [-1.4, 0.42], [-2, 0.33]],
+    set: {
+      chassis: { mass: 150, inertia: 165, comX: 0.06, comY: -0.72 },
+      wheels: { radius: 0.5, mass: 14, rearX: -1.18, frontX: 1.18, y: -0.5 },
+      suspension: { travel: 0.34, frequency: 3.4, damping: 0.72 },
+      damage: { engineX: -1.5, engineY: 0.1 },
+      voice: { cylinders: 16, idle: 70, top: 900, boom: 70, lumpy: 0.12, bark: 1, hiss: 0.7, bright: 4300, turbo: 0.5, layered: 1, gears: 2, exhaustX: -2.08, exhaustY: 0.02 },
+      driver: { seatX: -0.3, seatY: 0.06 },
+    },
+    scale: { engine: { torque: 5.31, reverseTorque: 2, brakeTorque: 2.9, topSpeed: 2.5, coastTorque: 2 }, tyres: { grip: 2.25 }, air: { tiltTorque: 4.5, groundTiltShare: 0.045 }, fuel: { capacity: 2.3, gasDrain: 1.15 } },
+  },
+  /** The best car there is, in the worst taste there is. */
+  golden: {
+    price: 1000000,
+    outline: [[-1.98, -0.1], [-1.75, -0.46], [1.85, -0.46], [2.06, -0.3], [1.4, 0.12], [-0.5, 0.42], [-1.95, 0.2]],
+    set: {
+      chassis: { mass: 150, inertia: 160, comX: 0.06, comY: -0.5 },
+      wheels: { radius: 0.42, mass: 12, rearX: -1.22, frontX: 1.26, y: -0.42 },
+      suspension: { travel: 0.34, frequency: 3.4, damping: 0.72 },
+      damage: { engineX: -1.35, engineY: 0.2 },
+      voice: { cylinders: 12, idle: 85, top: 980, boom: 135, lumpy: 0.03, bark: 1, hiss: 0.1, bright: 5600, turbo: 0.45, layered: 1, gears: 8, exhaustX: -2.08, exhaustY: -0.1 },
+      driver: { seatX: 0.06, seatY: -0.12 },
+    },
+    scale: { engine: { torque: 4.72, reverseTorque: 1.7, brakeTorque: 3.5, topSpeed: 2.65, coastTorque: 1.7 }, tyres: { grip: 2.4 }, air: { tiltTorque: 3.2, groundTiltShare: 0.045 }, fuel: { capacity: 2.5, gasDrain: 1.15 } },
+  },
 } satisfies Record<string, Variant & { outline?: number[][]; open?: number[][] }>;
 
 export const MAPS = {
@@ -746,6 +870,30 @@ export const MAPS = {
   aurora: {
     price: 9500,
     scale: { voice: { squeal: 0, air: 1.35 }, tyres: { grip: 0.64 }, chassis: { friction: 0.3 }, terrain: { hillLength: 1.32, rollLength: 1.2, maxSlopeStart: 0.86, maxSlopeEnd: 0.84, bumpWeightEnd: 0.45 }, hazards: { gapStart: 1.05, gapEnd: 1.02, bridgeSag: 1.2, ravineDepth: 1.08, kickerLength: 1.05 }, fuel: { canGapStart: 1.12, canGapEnd: 1.12 }, coins: { value: 2 } },
+  },
+  /** Flat roofs a long way up. There is no road between them. */
+  rooftops: {
+    price: 20000,
+    set: { terrain: { hillWeight: 0, rollWeight: 0.12, bumpWeightStart: 0, bumpWeightEnd: 0.05 } },
+    scale: { voice: { squeal: 0.8, air: 1.2 }, hazards: { gapStart: 0.75, gapEnd: 0.9 }, coins: { value: 5 } },
+  },
+  /** Everything floats, sinks slowly and stops sooner. Bubbles lift, currents carry, jellyfish throw. */
+  seabed: {
+    price: 35000,
+    set: { chassis: { linearDamping: 0.3 }, world: { gravity: 5 } },
+    scale: { chase: { pace: 0.75 }, voice: { squeal: 0, air: 0.35 }, tyres: { grip: 0.95 }, engine: { torque: 0.51, brakeTorque: 0.33 }, air: { groundTiltShare: 0.3, tiltTorque: 0.85 }, terrain: { hillLength: 1.5, rollLength: 1.5, maxSlopeStart: 1.2, maxSlopeEnd: 0.95 }, hazards: { springUp: 0.8 }, stunts: { airMin: 2, airCoinsPerSecond: 0.6 }, fuel: { gasDrain: 0.8, canGapStart: 0.75, canGapEnd: 0.75 }, coins: { value: 7 } },
+  },
+  /** A car the size of a mouse, on somebody's kitchen worktop. */
+  kitchen: {
+    price: 60000,
+    set: { terrain: { hillWeight: 0, rollWeight: 0, bumpWeightStart: 0, bumpWeightEnd: 0 } },
+    scale: { voice: { squeal: 1 }, tyres: { grip: 0.95 }, hazards: { gapStart: 0.7, gapEnd: 0.9 }, coins: { value: 10 } },
+  },
+  /** A wooden rollercoaster. Long drops, real loops, and track somebody forgot. */
+  funfair: {
+    price: 100000,
+    set: { terrain: { rollWeight: 0.15, bumpWeightStart: 0, bumpWeightEnd: 0.06, hillWeight: 0.6 } },
+    scale: { voice: { squeal: 0.4 }, terrain: { hillLength: 1.5 }, hazards: { gapStart: 1.1, gapEnd: 2 }, coins: { value: 15 } },
   },
 } satisfies Record<string, Variant>;
 

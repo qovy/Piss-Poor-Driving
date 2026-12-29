@@ -26,7 +26,7 @@ SRC = os.environ.get('PPD_ART_SRC', ART)
 PARTS = os.path.join(ROOT, 'src', 'config', 'parts.json')
 PICTURES = os.path.join(ROOT, 'src', 'render', 'pictures.json')
 
-CARS = ['banger', 'trolley', 'bathtub', 'icecream', 'roadster', 'shark', 'evader']
+CARS = ['banger', 'trolley', 'bathtub', 'icecream', 'roadster', 'shark', 'evader', 'hotrod', 'jet', 'monster', 'armoured', 'rocket', 'golden', 'truck', 'van', 'frank', 'bubble', 'skipper']
 # How CarView and Portrait place the wheels of the big pictures, from tuning.ts and cars.ts.
 BIG = {
     'banger': dict(big=1, rear=-0.98, front=1.02, radius=0.43, y=-0.52),
@@ -36,6 +36,17 @@ BIG = {
     'roadster': dict(big=1, rear=-1.0, front=1.04, radius=0.42, y=-0.44),
     'shark': dict(big=1, rear=-1.02, front=1.06, radius=0.42, y=-0.44),
     'evader': dict(big=1.08, rear=-1.17, front=1.197, radius=0.36, y=-0.36),
+    'hotrod': dict(big=1.08, rear=-1.08, front=1.16, radius=0.48, y=-0.42),
+    'jet': dict(big=1.16, rear=-1.08, front=1.14, radius=0.44, y=-0.44),
+    'monster': dict(big=1.2, rear=-1.26, front=1.28, radius=0.82, y=-0.86),
+    'armoured': dict(big=1.12, rear=-1.16, front=1.2, radius=0.54, y=-0.5),
+    'rocket': dict(big=1.16, rear=-1.18, front=1.18, radius=0.5, y=-0.5),
+    'golden': dict(big=1.16, rear=-1.22, front=1.26, radius=0.42, y=-0.42),
+    'truck': dict(big=1, rear=-1.0, front=1.04, radius=0.47, y=-0.56),
+    'van': dict(big=1.08, rear=-1.04, front=1.06, radius=0.44, y=-0.52),
+    'frank': dict(big=1.08, rear=-1.19, front=1.2, radius=0.4, y=-0.44),
+    'bubble': dict(big=1, rear=-1.05, front=1.08, radius=0.6, y=-0.58),
+    'skipper': dict(big=1.08, rear=-1.12, front=1.16, radius=0.47, y=-0.52),
 }
 
 # New maps: which finished map they are graded from, and how.
@@ -108,6 +119,28 @@ def body_mask(car, name, img):
         m = (h > 20) & (h < 60) & (s > 0.22) & (v > 0.28)
     elif car == 'evader':
         m = (h > 222) & (h < 290) & (s > 0.16) & (v > 0.10)
+    elif car == 'hotrod':
+        m = (h > 12) & (h < 62) & (s > 0.45) & (v > 0.35)
+    elif car == 'jet':
+        m = (h > 190) & (h < 230) & (s > 0.08) & (v > 0.12)
+    elif car == 'monster':
+        m = (h > 72) & (h < 145) & (s > 0.3) & (v > 0.08)
+    elif car == 'armoured':
+        m = (h > 190) & (h < 232) & (s > 0.05) & (v > 0.12)
+    elif car == 'rocket':
+        m = ((h > 340) | (h < 14)) & (s > 0.5) & (v > 0.15)
+    elif car == 'golden':
+        m = (h > 18) & (h < 56) & (s > 0.3) & (v > 0.12)
+    elif car == 'truck':
+        m = (h > 66) & (h < 140) & (s > 0.3) & (v > 0.08)
+    elif car == 'van':
+        m = (h > 190) & (h < 232) & (s > 0.4) & (v > 0.12)
+    elif car == 'frank':
+        m = (h > 18) & (h < 44) & (s > 0.35) & (v > 0.25)
+    elif car == 'bubble':
+        m = (h > 300) & (h < 350) & (s > 0.3) & (v > 0.2)
+    elif car == 'skipper':
+        m = (h > 170) & (h < 205) & (s > 0.4) & (v > 0.08)
     else:
         raise ValueError(car)
     m = m & keep

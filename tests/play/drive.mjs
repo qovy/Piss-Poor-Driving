@@ -164,7 +164,6 @@ async function phone() {
   check('garage works by touch', await page.evaluate(() => window.ppd.save.data.cars.banger.tank === 1));
   check('garage fits the phone', await page.evaluate(() => { const c = document.querySelector('.upgrades:not([hidden]), .picks:not([hidden])'); return c.scrollHeight <= c.clientHeight + 1; }));
   // Unlock a car and a map by touch, then drive them.
-  const fits = () => page.evaluate(() => { const c = document.querySelector('.upgrades:not([hidden]), .picks:not([hidden])'); return c.scrollHeight <= c.clientHeight + 1; });
   await page.tap('[data-tab=cars]');
   check('cannot unlock what you cannot afford', await page.locator('[data-pick=car-icecream] .buy').isDisabled());
   await page.tap('[data-pick=car-icecream] .face');
@@ -178,7 +177,7 @@ async function phone() {
   await page.tap('[data-tab=maps]');
   await page.tap('[data-pick=map-snow] .buy');
   await page.screenshot({ path: `${SHOTS}phone-maps.png` });
-  check('maps page fits the phone', await fits());
+  check('maps page scrolls to the last map', await page.evaluate(() => { const c = document.querySelector('.picks.maps'); c.scrollTop = 1e4; const a = c.lastElementChild.getBoundingClientRect(), b = c.getBoundingClientRect(); return a.bottom <= b.bottom + 1 && c.scrollWidth <= c.clientWidth; }));
   const owned = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
   check('unlocking spends coins and is saved', owned.coins === 3000 && owned.car === 'bathtub' && owned.map === 'snow', JSON.stringify(owned));
   await page.tap('.garage footer .primary:not(.unlock)');

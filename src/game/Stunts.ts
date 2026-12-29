@@ -1,6 +1,6 @@
 import type { Tuning } from '../config/tuning';
 
-export type StuntKind = 'flip' | 'air' | 'perfect' | 'wheelie' | 'close' | 'cop' | 'escape';
+export type StuntKind = 'flip' | 'air' | 'perfect' | 'wheelie' | 'close' | 'cop' | 'escape' | 'loop';
 export interface Stunt {
   kind: StuntKind;
   name: string;
@@ -77,6 +77,8 @@ export class Stunts {
   police(kind: 'cop' | 'escape', coins: number): Stunt {
     return this.pay(kind, kind === 'cop' ? 'Police car written off' : 'Shook them off', coins, 1, this.fill[kind]);
   }
+
+  loop(): Stunt { return this.pay('loop', 'Round the loop', this.cfg.loopCoins, 1, this.fill.loop); }
 
   private pay(kind: StuntKind, name: string, coins: number, amount: number, charge: number): Stunt {
     this.combo++;

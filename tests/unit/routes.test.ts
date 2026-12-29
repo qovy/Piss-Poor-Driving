@@ -11,7 +11,7 @@ function road(map: MapId, seed = 3) {
   return new TerrainGenerator(seed, t.terrain, t.hazards);
 }
 
-it('gives the same seed eight different approaches while keeping a flat starting grid', () => {
+it('gives the same seed different approaches while keeping a flat starting grid', () => {
   const profiles = MAP_IDS.map(map => {
     const t = road(map);
     expect(t.heightAt(12)).toBe(0);

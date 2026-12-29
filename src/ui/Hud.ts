@@ -10,8 +10,8 @@ export interface HudState { distance: number; best: number; coins: number; fuel:
 const DRUMS = 4;
 /** Needle travel in degrees, from one end of a dial to the other. */
 const SWEEP = 250;
-/** Top of the speedometer, in km/h. */
-const TOP = 160;
+/** Tops of the two speedometers, in km/h: one for most cars and one for the silly ones. */
+const TOPS = [160, 240] as const;
 const at = (share: number, r: number): string => {
   const a = ((share - 0.5) * SWEEP - 90) * (Math.PI / 180);
   return `${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}`;
@@ -35,8 +35,10 @@ export class Hud {
   private readonly fuel: HTMLElement;
   private readonly needle: SVGElement;
   private readonly speed: HTMLElement;
-  private readonly speedNeedle: SVGElement;
-  private readonly kmh: SVGElement;
+  private speedNeedle!: SVGElement;
+  private kmh!: SVGElement;
+  /** Top of the speedometer that is fitted. */
+  private top = 0;
   private readonly can: HTMLElement;
   private readonly journey: HTMLElement;
   private readonly journeyDot: HTMLElement;
@@ -61,7 +63,6 @@ export class Hud {
     this.root = el('div', 'hud', '', parent);
     const dash = el('div', 'hud-dash', '', this.root);
     this.speed = el('div', 'dial hud-speed', '', dash);
-    this.speed.innerHTML = dial(16, 4, (s) => s > 0.8, [0, 40, 80, 120, 160].map((v) => label(v / TOP, String(v))).join('') + '<text class="kmh" x="50" y="75">0</text><text class="unit" x="50" y="83">km/h</text>');
     const left = el('div', 'hud-distance', '', dash);
     this.odometer = el('div', 'odometer', '', left);
     this.odometer.setAttribute('role', 'img');
@@ -76,8 +77,7 @@ export class Hud {
     this.fuel.innerHTML = dial(8, 4, (s) => s < 0.3, `${label(0.04, 'E')}${label(0.96, 'F')}<path class="pump" d="M44 83v-13h8v13M42.5 83h11M46 72.5h4v3.5h-4zM52 74.5h2.5v5a1.7 1.7 0 0 0 3 0v-6l-2.5-2.5"/>`);
     this.can = el('span', 'next-can', '', this.fuel);
     this.needle = this.fuel.querySelector('.needle')!;
-    this.speedNeedle = this.speed.querySelector('.needle')!;
-    this.kmh = this.speed.querySelector('.kmh')!;
+    this.speedometer(TOPS[0]);
 
     const right = el('div', 'hud-right', '', this.root);
     this.coins = el('div', 'hud-coins', '0', right);
@@ -123,6 +123,16 @@ export class Hud {
     apply(value);
   }
 
+  /** Fits the dial that goes up to this many km/h. */
+  private speedometer(top: number): void {
+    if (this.top === top) return;
+    this.top = top;
+    this.speed.innerHTML = dial(16, 4, (s) => s > 0.8, [0, 0.25, 0.5, 0.75, 1].map((v) => label(v, String(v * top))).join('') + '<text class="kmh" x="50" y="75">0</text><text class="unit" x="50" y="83">km/h</text>');
+    this.speedNeedle = this.speed.querySelector('.needle')!;
+    this.kmh = this.speed.querySelector('.kmh')!;
+    delete this.last['s']; delete this.last['k'];
+  }
+
   update(s: HudState): void {
     const metres = Math.floor(s.distance);
     this.set('d', String(Math.min(metres, 10 ** DRUMS - 1)).padStart(DRUMS, '0'), (v) => {
@@ -141,7 +151,7 @@ export class Hud {
     this.set('f', ((s.fuel - 0.5) * SWEEP).toFixed(0), (v) => { this.needle.style.transform = `rotate(${v}deg)`; });
     // Steps of 2: a needle that trembles over every km/h costs a repaint each frame.
     const kmh = Math.round(Math.abs(s.speed) * 1.8) * 2;
-    this.set('s', ((Math.min(1, kmh / TOP) - 0.5) * SWEEP).toFixed(0), (v) => { this.speedNeedle.style.transform = `rotate(${v}deg)`; });
+    this.set('s', ((Math.min(1, kmh / this.top) - 0.5) * SWEEP).toFixed(0), (v) => { this.speedNeedle.style.transform = `rotate(${v}deg)`; });
     this.set('k', String(kmh), (v) => { this.kmh.textContent = v; });
     this.set('l', String(s.fuelLow), () => { this.fuel.classList.toggle('low', s.fuelLow); });
     this.set('n', s.fuelLow ? `Can in ${Math.ceil(s.nextCan / 5) * 5} m` : '', (v) => { this.can.textContent = v; });
@@ -178,8 +188,8 @@ export class Hud {
     this.set('wa', Math.max(0, Math.min(1, 1.15 - gap / 14)).toFixed(1), (v) => { this.beacon.style.opacity = v; });
   }
 
-  /** Forgets the last run. best is the distance to beat. */
-  begin(best: number): void { this.passed = 0; this.last['best0'] = String(best); this.bonuses.replaceChildren(); }
+  /** Forgets the last run. best is the distance to beat, topSpeed the car's own in metres a second. */
+  begin(best: number, topSpeed: number): void { this.speedometer(topSpeed * 3.6 > TOPS[0] * 0.8 ? TOPS[1] : TOPS[0]); this.passed = 0; this.last['best0'] = String(best); this.bonuses.replaceChildren(); }
   show(on: boolean): void { this.set('v', String(on), () => { this.root.classList.toggle('faded', !on); }); }
 
   /** A coin or can was touched. */

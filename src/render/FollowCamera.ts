@@ -10,6 +10,8 @@ export interface CameraTarget {
   groundAt(x: number): number;
   /** Something behind the car is worth seeing. */
   chased?: boolean;
+  /** Nitro is burning: the car surges ahead of the camera. */
+  rush?: boolean;
 }
 
 /**
@@ -41,9 +43,9 @@ export class FollowCamera {
       high = Math.max(high, g + c.roadMargin);
     }
 
-    this.place += ((t.chased ? c.chasedScreenX : c.carScreenX) - this.place) * ease(c.placeSpeed, dt);
+    this.place += ((t.chased ? c.chasedScreenX : c.carScreenX) + (t.rush ? c.rushAhead : 0) - this.place) * ease(c.placeSpeed, dt);
     const { width, height } = this.cam;
-    const cruise = c.viewHeight + c.zoomOutAtSpeed * Math.min(1.2, Math.abs(t.speedX) / t.topSpeed);
+    const cruise = c.viewHeight + c.zoomOutAtSpeed * Math.min(1.2, Math.abs(t.speedX) / t.topSpeed) + (t.rush ? c.rushZoom : 0);
     // Upright phones are capped, or the car would shrink to a dot.
     const shape = Math.min(0.8, height / width);
     const needed = Math.max((high - low) / (1 - c.dashboard), ((Math.abs(look) + 1) / (1 - this.place)) * shape);

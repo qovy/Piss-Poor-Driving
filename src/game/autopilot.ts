@@ -6,7 +6,7 @@ import type { TerrainGenerator } from '../terrain/TerrainGenerator';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Speeds in m/s a sensible person would take each hazard at, in normal gravity. */
-const SPEED: Record<HazardKind, number> = { whoops: 4.2, ditch: 5, kicker: 7, steps: 6, bridge: 7, seesaw: 3.5, logs: 6, crates: 8, rocks: 4.5 };
+const SPEED: Record<HazardKind, number> = { whoops: 4.2, ditch: 5, kicker: 7, steps: 6, bridge: 7, seesaw: 3.5, logs: 6, crates: 8, rocks: 4.5, gap: 13, loop: 9, spring: 8, boost: 20, vent: 7, current: 10, dominoes: 7 };
 const BRAKING = 3;
 
 /**
@@ -15,6 +15,9 @@ const BRAKING = 3;
  */
 export function autopilot(car: Car, terrain: TerrainGenerator, gravity: number, cruise = Infinity, nerve = 1): Controls {
   const p = car.position, v = car.velocity;
+  const here = terrain.hazards.at(p.x);
+  // A loop only works flat out.
+  if (here?.kind === 'loop' && p.x > here.from + 6 && p.x < here.to - 10 && (!car.airborne || p.y - terrain.heightAt(p.x) > 2)) return { gas: !car.airborne, brake: false };
   if (car.airborne) {
     const want = Math.atan(terrain.slopeAt(p.x + v.x * 0.35));
     const err = wrap(want - car.angle) - car.chassis.body.getAngularVelocity() * 0.35;

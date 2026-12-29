@@ -11,7 +11,14 @@ export interface Theme {
   dust: number;
   props: readonly string[];
   foreground: readonly string[];
-  hazards: { plank: string; rail: string; log: string; logChip: string; crate: string; crateChip: string; rock: string };
+  /** Left out by maps that have none of these. */
+  hazards?: { plank: string; rail: string; log: string; logChip: string; crate: string; crateChip: string; rock: string };
+  /** Pictures of the things only this map has. */
+  gadgets?: readonly string[];
+  /** A road with nothing but air beyond its edge: no near bank, and the wall below it goes on down. */
+  open?: true;
+  /** What the cut end of the road looks like at a gap. */
+  cut?: number;
 }
 
 const near = (id: string, tops: readonly [number, number, number, number], heights: readonly [number, number, number, number]): Layer[] =>
@@ -74,5 +81,29 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     props: ['pine', 'pine-2', 'snowman', 'fence-snow', 'pine', 'igloo', 'pine-2', 'cone', 'sign-ice', 'sign-cold', 'sign-duck'],
     foreground: ['fg-drift', 'fg-snowrock', 'fg-drift', 'fg-ski'],
     hazards: { plank: 'plank', rail: 'rail', log: 'snowball', logChip: 'chip-snow', crate: 'crate', crateChip: 'chip', rock: 'rock-snow' },
+  },
+  rooftops: {
+    layers: near('rooftops', [0.28, 0.34, 0.41, 0.52], [0.42, 0.42, 0.46, 0.4]),
+    deep: '#120d1c', dust: 0x8a7f96, open: true, cut: 0x2c1719,
+    props: ['water-tower', 'cooler', 'laundry', 'dish', 'chimney', 'skylight', 'cooler', 'chimney'],
+    foreground: [], gadgets: ['spring-rooftops', 'vent-rooftops'],
+  },
+  seabed: {
+    layers: near('seabed', [0.24, 0.34, 0.41, 0.52], [0.44, 0.42, 0.46, 0.4]),
+    deep: '#06262e', dust: 0xc8c08a,
+    props: ['coral-fan', 'kelp-tall', 'chest', 'coral-tube', 'anchor', 'coral-brain', 'clam', 'kelp-tall', 'diver-sign'],
+    foreground: ['fg-coral', 'fg-kelp', 'fg-kelp', 'fg-coral'], gadgets: ['spring-seabed', 'vent-seabed'],
+  },
+  kitchen: {
+    layers: near('kitchen', [0.1, 0.24, 0.36, 0.5], [0.6, 0.5, 0.5, 0.42]),
+    deep: '#0e1a19', dust: 0xf4ead8, open: true, cut: 0x1c1410,
+    props: ['mug-big', 'shaker', 'lemons', 'toaster', 'egg', 'utensils', 'garlic'],
+    foreground: [], gadgets: ['spring-kitchen', 'domino', 'chip-ivory'],
+  },
+  funfair: {
+    layers: near('funfair', [0.24, 0.32, 0.4, 0.52], [0.46, 0.44, 0.46, 0.4]),
+    deep: '#2a2413', dust: 0xc8a878, open: true, cut: 0x5a2018,
+    props: ['ticket-booth', 'balloons', 'fair-lamp', 'popcorn', 'little-tent', 'fair-lamp', 'candyfloss'],
+    foreground: [], gadgets: ['spring-funfair', 'boost', 'loop-back', 'loop-front'],
   },
 };

@@ -17,6 +17,12 @@ export const CAR_INFO: Record<CarId, Info> = {
   frank: ['Fast Frank', 'Extra mustard. No speed limiter.'],
   mortgage: ['Second Mortgage', 'Sixteen cylinders. One very expensive shortcut.'],
   flightrisk: ['Flight Risk', 'Runs out of road before it runs out of gears.'],
+  hotrod: ['Past Due', 'All engine. The bonnet was repossessed.'],
+  jet: ['Jet Lag', 'Cannot fly. Has not been told.'],
+  monster: ['Crushing Debt', 'Parks on top of the problem.'],
+  armoured: ['Bank Job', 'Technically, this is a withdrawal.'],
+  rocket: ['Space Invoice', 'One small step, itemised, plus tax.'],
+  golden: ['Golden Parachute', 'The company folded. This did not.'],
   skipper: ['Ship Happens', 'Won a boat race. On a mountain.'],
   bubble: ['Bubble Trouble', 'Big wheels, soft springs, zero dignity.'],
 };
@@ -34,6 +40,15 @@ export const MAP_INFO: Record<MapId, Info> = {
   canyon: ['Sunset Canyon', 'Climb the mesas. Ease off before the bridges.'],
   bog: ['The Squelch', 'Carry speed through mud and tangled roots.'],
   aurora: ['Aurora Ice', 'Slide across frozen lakes into deep bowls.'],
+  rooftops: ['No Planning Permission', 'Jump from roof to roof. Mind the gaps.'],
+  seabed: ['Sunk Costs', 'Float, drift, and bounce off a jellyfish.'],
+  kitchen: ['Counter Offensive', 'A tiny car against a very large breakfast.'],
+  funfair: ['Rust Coaster', 'Real loops. Imaginary maintenance.'],
+};
+/** What a road is about, in two or three words, for its card. */
+export const MAP_KIND: Record<MapId, string> = {
+  country: 'Hills', desert: 'Dunes', snow: 'Ice and ski jumps', moon: 'Low gravity', volcano: 'Stairs of lava', canyon: 'Mesas and bridges', bog: 'Mud and roots', aurora: 'Frozen bowls',
+  rooftops: 'Gaps to jump', seabed: 'Underwater', kitchen: 'Dominoes and springs', funfair: 'Loop-the-loops',
 };
 
 /** Picture names, and what they are called. */

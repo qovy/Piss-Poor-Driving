@@ -71,6 +71,7 @@ export function applyLoadout(base: Tuning, levels: UpgradeLevels, out: Tuning, c
   if (spec.open) out.chassis.open = spec.open;
   out.chassis.parts = PARTS[car]!;
   apply(spec.set, out, (_, v) => v);
+  apply((MAPS[map] as Variant).set, out, (_, v) => v);
   for (const v of [spec, MAPS[map] as Variant]) apply(v.scale, out, (now, by) => now * by);
   out.hazards.route = map;
 
@@ -93,6 +94,7 @@ export function policeTuning(base: Tuning, player: Tuning, out: Tuning, map: Map
   out.chassis.outline = out.chassis.open = CRUISER.outline;
   out.chassis.parts = PARTS.cruiser!;
   apply(CRUISER.set, out, (_, v) => v);
+  apply((MAPS[map] as Variant).set, out, (_, v) => v);
   for (const v of [CRUISER, MAPS[map] as Variant]) apply(v.scale, out, (now, by) => now * by);
   const { edge, morePull } = base.chase, mine = out.engine, theirs = player.engine;
   mine.torque = Math.min(mine.torque * morePull, Math.max(mine.torque, (theirs.torque / player.chassis.mass) * out.chassis.mass * edge));

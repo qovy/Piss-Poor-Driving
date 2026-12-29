@@ -682,7 +682,7 @@ export const CARS = {
     },
     scale: { engine: { torque: 2.82, reverseTorque: 2, brakeTorque: 2.25, topSpeed: 1.56, coastTorque: 1.6 }, tyres: { grip: 1.55 }, air: { tiltTorque: 2, groundTiltShare: 0.45 }, fuel: { capacity: 1.55, gasDrain: 1.12 } },
   },
-  chiron: {
+  mortgage: {
     price: 100000,
     outline: [[-1.73, -0.14], [-1.37, -0.39], [1.34, -0.39], [1.78, -0.28], [1.33, -0.02], [-0.45, 0.09], [-1.62, 0.04]],
     set: {
@@ -695,7 +695,7 @@ export const CARS = {
     },
     scale: { engine: { torque: 3.32, reverseTorque: 1.6, brakeTorque: 2.55, topSpeed: 1.83, coastTorque: 1.65 }, tyres: { grip: 1.76 }, air: { tiltTorque: 2.9, groundTiltShare: 0.045 }, fuel: { capacity: 1.74, gasDrain: 1.15 } },
   },
-  jesko: {
+  flightrisk: {
     price: 125000,
     outline: [[-1.73, -0.14], [-1.37, -0.39], [1.34, -0.39], [1.78, -0.28], [1.33, -0.02], [-0.45, 0.09], [-1.62, 0.04]],
     set: {

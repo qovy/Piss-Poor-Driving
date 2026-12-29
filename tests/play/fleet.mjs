@@ -14,10 +14,10 @@ try {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   const url = `http://localhost:4194${server.config.base}?debug&seed=3`;
-  for (const [i, car] of ['truck','van','bubble','frank','skipper','chiron','jesko'].entries()) {
+  for (const [i, car] of ['truck','van','bubble','frank','skipper','mortgage','flightrisk'].entries()) {
     await page.goto(url);
     await page.waitForFunction(() => window.ppd?.ready);
-    await page.evaluate(price => { window.ppd.save.data.coins = price; window.ppd.garage.open(); }, car === "jesko" ? 125000 : car === "chiron" ? 100000 : 50000);
+    await page.evaluate(price => { window.ppd.save.data.coins = price; window.ppd.garage.open(); }, car === "flightrisk" ? 125000 : car === "mortgage" ? 100000 : 50000);
     await page.tap('[data-tab=cars]');
     await page.tap(`[data-pick=car-${car}] .buy`);
     await page.waitForFunction(c => document.querySelector('.ride').dataset.shown?.startsWith(c+' '), car);

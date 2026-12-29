@@ -41,6 +41,18 @@ describe('save data', () => {
     expect(s).toEqual({ ...emptySave(), coins: 70, maps: { country: 812 }, cars: { banger: { engine: 2, suspension: 0, tyres: 1, tank: 3 } } });
   });
 
+  it('keeps renamed cars from older saves, with everything bought for them', () => {
+    const levels = { engine: 4, suspension: 1, tyres: 2, tank: 3 }, kit = { magnet: 1, nitro: 5, airTime: 0, coinBonus: 2, armour: 0 };
+    const old = JSON.stringify({ version: 3, car: 'jesko', cars: { banger: noUpgrades(), chiron: levels, jesko: levels }, boosts: { chiron: kit, jesko: kit }, custom: { jesko: { paint: 'grape' } } });
+    const s = readSave(old, 8);
+    expect(s.car).toBe('flightrisk');
+    expect(s.cars).toEqual({ banger: noUpgrades(), mortgage: levels, flightrisk: levels });
+    expect(s.boosts.mortgage).toEqual(kit);
+    expect(s.boosts.flightrisk).toEqual(kit);
+    expect(s.custom.flightrisk?.paint).toBe('grape');
+    expect(readSave(JSON.stringify(s), 8)).toEqual(s);
+  });
+
   it('keeps bests per map', () => {
     const s = new SaveStore(memory(), 8);
     s.recordDistance(500);

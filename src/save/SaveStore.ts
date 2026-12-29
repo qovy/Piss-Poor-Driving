@@ -54,6 +54,15 @@ const whole = (v: unknown, max: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0;
 const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
+/** Cars that were called something else in older saves. */
+const OLD_IDS: Partial<Record<CarId, string>> = { mortgage: 'chiron', flightrisk: 'jesko' };
+/** A list kept per car, with cars from older saves under the name they have now. */
+function perCar(v: unknown): Record<string, unknown> {
+  const all = { ...record(v) };
+  for (const [id, old] of Object.entries(OLD_IDS)) if (old in all && !(id in all)) all[id] = all[old];
+  return all;
+}
+
 /** Turns anything found in storage into a safe save, keeping whatever is usable. */
 export function readSave(text: string | null, maxLevel: number, maxBoost = 10): SaveData {
   const save = emptySave();
@@ -62,8 +71,8 @@ export function readSave(text: string | null, maxLevel: number, maxBoost = 10): 
   const r = record(raw);
   save.coins = whole(r.coins, LIMIT);
   // Version 1 had a single car and a single map.
-  const cars = record(r.cars ?? { banger: r.upgrades });
-  const boosts = record(r.boosts);
+  const cars = perCar(r.cars ?? { banger: r.upgrades });
+  const boosts = perCar(r.boosts);
   const maps = record(r.maps ?? { country: r.best });
   for (const id of CAR_IDS) {
     if (!(id in cars)) continue;
@@ -75,10 +84,10 @@ export function readSave(text: string | null, maxLevel: number, maxBoost = 10): 
     save.boosts[id] = b;
   }
   for (const id of MAP_IDS) if (id in maps) save.maps[id] = whole(maps[id], LIMIT);
-  save.car = CAR_IDS.find((id) => id === r.car && save.cars[id]) ?? save.car;
+  save.car = CAR_IDS.find((id) => (id === r.car || OLD_IDS[id] === r.car) && save.cars[id]) ?? save.car;
   save.map = MAP_IDS.find((id) => id === r.map && save.maps[id] !== undefined) ?? save.map;
   save.look = readLook(record(r.look));
-  const custom = record(r.custom);
+  const custom = perCar(r.custom);
   for (const id of CAR_IDS) {
     if (!save.cars[id] || !(id in custom)) continue;
     const style = readStyle(custom[id]);

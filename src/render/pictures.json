@@ -143,14 +143,6 @@
 "w": 897,
 "h": 736
 },
-"big-chiron-back": {
-"w": 897,
-"h": 736
-},
-"big-chiron-front": {
-"w": 897,
-"h": 736
-},
 "big-evader-back": {
 "w": 969,
 "h": 795
@@ -166,6 +158,14 @@
 "big-evader-roof": {
 "w": 969,
 "h": 795
+},
+"big-flightrisk-back": {
+"w": 897,
+"h": 736
+},
+"big-flightrisk-front": {
+"w": 897,
+"h": 736
 },
 "big-foreArm-mask": {
 "w": 230,
@@ -239,11 +239,11 @@
 "w": 897,
 "h": 736
 },
-"big-jesko-back": {
+"big-mortgage-back": {
 "w": 897,
 "h": 736
 },
-"big-jesko-front": {
+"big-mortgage-front": {
 "w": 897,
 "h": 736
 },
@@ -485,10 +485,6 @@
 "w": 640,
 "h": 360
 },
-"card-chiron": {
-"w": 360,
-"h": 200
-},
 "card-country": {
 "w": 640,
 "h": 360
@@ -501,6 +497,10 @@
 "w": 360,
 "h": 200
 },
+"card-flightrisk": {
+"w": 360,
+"h": 200
+},
 "card-frank": {
 "w": 360,
 "h": 200
@@ -509,13 +509,13 @@
 "w": 360,
 "h": 200
 },
-"card-jesko": {
-"w": 360,
-"h": 200
-},
 "card-moon": {
 "w": 640,
 "h": 360
+},
+"card-mortgage": {
+"w": 360,
+"h": 200
 },
 "card-roadster": {
 "w": 360,
@@ -568,42 +568,6 @@
 "chip": {
 "w": 40,
 "h": 16
-},
-"chiron-back": {
-"w": 420,
-"h": 360
-},
-"chiron-body": {
-"w": 420,
-"h": 360
-},
-"chiron-brake": {
-"w": 272,
-"h": 289
-},
-"chiron-front": {
-"w": 90,
-"h": 90
-},
-"chiron-gas": {
-"w": 272,
-"h": 289
-},
-"chiron-part-lip": {
-"w": 34,
-"h": 8
-},
-"chiron-part-mirror": {
-"w": 26,
-"h": 20
-},
-"chiron-part-tail": {
-"w": 28,
-"h": 8
-},
-"chiron-rear": {
-"w": 90,
-"h": 90
 },
 "clouds": {
 "w": 2048,
@@ -859,6 +823,42 @@
 "w": 180,
 "h": 300
 },
+"flightrisk-back": {
+"w": 420,
+"h": 360
+},
+"flightrisk-body": {
+"w": 420,
+"h": 360
+},
+"flightrisk-brake": {
+"w": 272,
+"h": 289
+},
+"flightrisk-front": {
+"w": 90,
+"h": 90
+},
+"flightrisk-gas": {
+"w": 272,
+"h": 289
+},
+"flightrisk-part-lip": {
+"w": 44,
+"h": 14
+},
+"flightrisk-part-mirror": {
+"w": 26,
+"h": 20
+},
+"flightrisk-part-wing": {
+"w": 60,
+"h": 42
+},
+"flightrisk-rear": {
+"w": 90,
+"h": 90
+},
 "foreArm-mask": {
 "w": 50,
 "h": 67
@@ -1027,42 +1027,6 @@
 "w": 340,
 "h": 190
 },
-"jesko-back": {
-"w": 420,
-"h": 360
-},
-"jesko-body": {
-"w": 420,
-"h": 360
-},
-"jesko-brake": {
-"w": 272,
-"h": 289
-},
-"jesko-front": {
-"w": 90,
-"h": 90
-},
-"jesko-gas": {
-"w": 272,
-"h": 289
-},
-"jesko-part-lip": {
-"w": 44,
-"h": 14
-},
-"jesko-part-mirror": {
-"w": 26,
-"h": 20
-},
-"jesko-part-wing": {
-"w": 60,
-"h": 42
-},
-"jesko-rear": {
-"w": 90,
-"h": 90
-},
 "lander": {
 "w": 340,
 "h": 360
@@ -1138,6 +1102,42 @@
 "moon-sky": {
 "w": 1600,
 "h": 800
+},
+"mortgage-back": {
+"w": 420,
+"h": 360
+},
+"mortgage-body": {
+"w": 420,
+"h": 360
+},
+"mortgage-brake": {
+"w": 272,
+"h": 289
+},
+"mortgage-front": {
+"w": 90,
+"h": 90
+},
+"mortgage-gas": {
+"w": 272,
+"h": 289
+},
+"mortgage-part-lip": {
+"w": 34,
+"h": 8
+},
+"mortgage-part-mirror": {
+"w": 26,
+"h": 20
+},
+"mortgage-part-tail": {
+"w": 28,
+"h": 8
+},
+"mortgage-rear": {
+"w": 90,
+"h": 90
 },
 "part-engine": {
 "w": 225,

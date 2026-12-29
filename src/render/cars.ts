@@ -35,7 +35,7 @@ export const CAR_LOOKS: Readonly<Record<CarId, CarLook>> = {
   van: { wheelRadius: 0.44, hands: { x: 0.31, y: 1.05 }, shadow: 1.08, outerWheels: true, trim: '#a0faff', mount: 1.03, decal: { x: 0, y: 0.27, w: 1.44, h: 0.78 }, nose: { x: 1.46, y: 0.15 }, tail: { x: -1.39, y: 0.84 } },
   bubble: { wheelRadius: 0.6, hands: { x: 0.2, y: 0.4 }, shadow: 1.12, outerWheels: true, trim: '#5ce1d6', mount: 0.9, decal: { x: 0, y: 0.02, w: 1.16, h: 0.55 }, nose: { x: 1.33, y: 0.17 }, tail: { x: -1.23, y: 0.19 } },
   frank: { wheelRadius: 0.4, hands: { x: 0.24, y: 0.46 }, shadow: 1.2, outerWheels: true, trim: '#ffe325', mount: 0.94, decal: { x: 0, y: 0.01, w: 1.7, h: 0.43 }, nose: { x: 1.65, y: 0.06 }, tail: { x: -1.42, y: 0.33 } },
-  jesko: { wheelRadius: 0.4, hands: { x: 0.15, y: -0.03 }, shadow: 1.2, outerWheels: true, trim: '#bbfa26', mount: 0.94, decal: { x: 0, y: -0.32, w: 1.1, h: 0.34 }, nose: { x: 1.79, y: -0.44 }, tail: { x: -1.55, y: 0.08 } },
-  chiron: { wheelRadius: 0.4, hands: { x: 0.15, y: -0.03 }, shadow: 1.2, outerWheels: true, trim: '#ff770e', mount: 0.94, decal: { x: 0, y: -0.32, w: 1.1, h: 0.34 }, nose: { x: 1.79, y: -0.44 }, tail: { x: -1.55, y: 0.08 } },
+  flightrisk: { wheelRadius: 0.4, hands: { x: 0.15, y: -0.03 }, shadow: 1.2, outerWheels: true, trim: '#bbfa26', mount: 0.94, decal: { x: 0, y: -0.32, w: 1.1, h: 0.34 }, nose: { x: 1.79, y: -0.44 }, tail: { x: -1.55, y: 0.08 } },
+  mortgage: { wheelRadius: 0.4, hands: { x: 0.15, y: -0.03 }, shadow: 1.2, outerWheels: true, trim: '#ff770e', mount: 0.94, decal: { x: 0, y: -0.32, w: 1.1, h: 0.34 }, nose: { x: 1.79, y: -0.44 }, tail: { x: -1.55, y: 0.08 } },
   skipper: { wheelRadius: 0.47, hands: { x: 0.18, y: 0.52 }, shadow: 1.16, outerWheels: true, trim: '#fda334', mount: 1, decal: { x: 0, y: 0.055, w: 1.58, h: 0.45 }, nose: { x: 1.59, y: 0.29 }, tail: { x: -1.45, y: 0.32 } },
 };

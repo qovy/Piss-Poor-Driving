@@ -17,8 +17,8 @@ SIZE = (420*K, 360*K)
 STEEL, DARK, RUBBER, WHITE = '#abb6bb', '#303841', '#202126', '#f6f3e4'
 # Axles, height, radius, enamel, trim.
 FLEET = {
-    'chiron': (-119,120,-44,40,'#25272c','#ff770e'),
-    'jesko': (-119,120,-44,40,'#e2e8ed','#bbfa26'),
+    'mortgage': (-119,120,-44,40,'#25272c','#ff770e'),
+    'flightrisk': (-119,120,-44,40,'#e2e8ed','#bbfa26'),
     'truck': (-100,104,-56,47,'#608533','#f3af21'),
     'van': (-104,106,-52,44,'#198bc5','#a0faff'),
     'bubble': (-105,108,-58,60,'#dd4187','#5ce1d6'),
@@ -200,7 +200,7 @@ def curve(a,b,c,d):
     return [tuple(round((1-t)**3*u+3*t*(1-t)**2*v+3*t*t*(1-t)*w+t**3*z,2)
                   for u,v,w,z in zip(a,b,c,d)) for t in np.linspace(0,1,30)]
 
-def jesko(b,f,p,c,t):
+def flightrisk(b,f,p,c,t):
     ink,glass,metal='#101722','#213644','#c5deed'
     roof=curve((-166,5),(-97,4),(-75,29),(-42,31))+curve((-42,31),(12,33),(15,28),(90,-4))
     b.shape(glass,roof+[(90,-26),(-148,-20)])
@@ -239,7 +239,7 @@ def jesko(b,f,p,c,t):
     p['mirror'].line(ink,3,(39,-4),(27,6))
     p['mirror'].box(t,26,7,14,6)
 
-def chiron(b,f,p,c,t):
+def mortgage(b,f,p,c,t):
     ink, carbon, rim = '#08090b','#17191e','#9398a1'
     # Longtail profile. The glass sits behind the moving driver.
     rear=curve((-192,-1),(-154,11),(-67,34),(-11,31))
@@ -298,18 +298,18 @@ def chiron(b,f,p,c,t):
 def wheel(name,r,c,t):
     a = Layer()
     a.oval(RUBBER,0,0,r*.96)
-    if name in ('chiron','jesko'):
+    if name in ('mortgage','flightrisk'):
         a.oval('#121417',0,0,r*.98)
-        a.oval('#51555b' if name=='chiron' else STEEL,0,0,32)
+        a.oval('#51555b' if name=='mortgage' else STEEL,0,0,32)
         a.oval('#171b23',0,0,30)
-        a.oval('#383a40' if name=='chiron' else '#646974',0,0,24)
-        a.box(t if name=='chiron' else '#dc3826',-19,0,8,23)
+        a.oval('#383a40' if name=='mortgage' else '#646974',0,0,24)
+        a.box(t if name=='mortgage' else '#dc3826',-19,0,8,23)
         for i in range(5):
             for side in (-1,1):
                 u = tau*i/5
-                v = u+side*(.29 if name=='chiron' else .16)
+                v = u+side*(.29 if name=='mortgage' else .16)
                 a.line('#141920',6,(0,0),(30*cos(v),30*sin(v)))
-                a.line('#696e79' if name=='chiron' else STEEL,2,(6*cos(u),6*sin(u)),(30*cos(v),30*sin(v)))
+                a.line('#696e79' if name=='mortgage' else STEEL,2,(6*cos(u),6*sin(u)),(30*cos(v),30*sin(v)))
         a.oval(DARK,0,0,8)
         a.oval(t,0,0,4)
         return a.img.crop(tuple(i*K for i in (205-r,175-r,215+r,185+r)))
@@ -355,7 +355,7 @@ def pedal(name,gas,c,t):
         if name=='bubble':
             for i in range(-x+5,x,20): a.oval(t if i%3 else c,i,y-20,7)
         if name=='frank': a.line(t,6,*[(i,y-20+4*sin(i*.18)) for i in range(-x,x)])
-        if name in ('chiron','jesko'): a.line(t,5,(-x,y-22),(x,y-16))
+        if name in ('mortgage','flightrisk'): a.line(t,5,(-x,y-22),(x,y-16))
         if name=='skipper': a.line(STEEL,6,(-x,y-20),(x,y-20))
     return a.img.crop((130*K,95*K,290*K,265*K)).resize((272,289),Image.Resampling.LANCZOS)
 

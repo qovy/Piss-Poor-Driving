@@ -123,7 +123,7 @@ describe('what a run sounds like', () => {
     for (const car of CAR_IDS) {
       const t = tuned(car);
       t.terrain.flatStart = 1e6; t.hazards.density = 0;
-      const { r, flames, go } = ride(t), turbo = ['evader', 'chiron', 'jesko'].includes(car), did = (n: string) => r.played.filter((p) => p === n).length;
+      const { r, flames, go } = ride(t), turbo = ['evader', 'mortgage', 'flightrisk'].includes(car), did = (n: string) => r.played.filter((p) => p === n).length;
       go(3, true);
       expect((r.loops.spool ?? 0) > 0.03).toBe(turbo);
       expect(did('shift') >= 2).toBe(turbo);

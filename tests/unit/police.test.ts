@@ -116,7 +116,7 @@ describe('a police chase', () => {
   }, 90000);
 
   it('keeps up with a fully upgraded car', () => {
-    const levels = { engine: 8, suspension: 8, tyres: 8, tank: 8 }, own = applyLoadout(DEFAULT_TUNING, levels, cloneTuning(), 'jesko'), cop = policeTuning(DEFAULT_TUNING, own, cloneTuning());
+    const levels = { engine: 8, suspension: 8, tyres: 8, tank: 8 }, own = applyLoadout(DEFAULT_TUNING, levels, cloneTuning(), 'flightrisk'), cop = policeTuning(DEFAULT_TUNING, own, cloneTuning());
     expect(cop.engine.topSpeed).toBeGreaterThan(own.engine.topSpeed);
     expect(cop.engine.torque).toBeGreaterThan(policeTuning(DEFAULT_TUNING, DEFAULT_TUNING, cloneTuning()).engine.torque);
   });

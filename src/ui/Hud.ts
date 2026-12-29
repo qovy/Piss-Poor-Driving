@@ -39,11 +39,13 @@ export class Hud {
   private readonly combo: HTMLElement;
   private readonly comboTimes: HTMLElement;
   private readonly comboBar: HTMLElement;
+  private readonly nitro: HTMLButtonElement;
+  private readonly nitroFill: HTMLElement;
   private readonly last: Record<string, string> = {};
   /** Where the car was at the last update, to notice passing a mark. */
   private passed = 0;
 
-  constructor(parent: Element, onPause: () => void) {
+  constructor(parent: Element, onPause: () => void, onNitro: (down: boolean) => void = () => {}) {
     this.root = el('div', 'hud', '', parent);
     const dash = el('div', 'hud-dash', '', this.root);
     this.speed = el('div', 'dial hud-speed', '', dash);
@@ -78,6 +80,16 @@ export class Hud {
     el('span', '', 'chain', this.combo);
     this.comboBar = el('i', '', '', el('div', '', '', this.combo));
     this.bonuses = el('div', 'bonuses', '', this.root);
+    // Nitro: tap to boost while the gauge has charge. Hidden until the current car has some.
+    this.nitro = el('button', 'nitro-button', '', this.root);
+    this.nitro.type = 'button';
+    this.nitro.tabIndex = -1;
+    this.nitro.hidden = true;
+    this.nitro.setAttribute('aria-label', 'Nitro');
+    el('span', 'nitro-word', 'Nitro', this.nitro);
+    this.nitroFill = el('i', '', '', el('span', 'nitro-gauge', '', this.nitro));
+    this.nitro.addEventListener('pointerdown', (e) => { e.preventDefault(); this.nitro.classList.add('down'); onNitro(true); });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) this.nitro.addEventListener(type, () => { this.nitro.classList.remove('down'); onNitro(false); });
   }
 
   private set(key: string, value: string, apply: (v: string) => void): void {
@@ -117,6 +129,14 @@ export class Hud {
     }
   }
 
+  /** Nitro button state: level 0 hides it, charge fills the gauge, boosting lights it up. */
+  updateNitro(level: number, charge: number, active: boolean): void {
+    this.set('nl', String(level > 0), (v) => { this.nitro.hidden = v !== 'true'; });
+    this.set('nc', charge.toFixed(2), (v) => { this.nitroFill.style.transform = `scaleX(${v})`; });
+    this.set('na', String(active), (v) => { this.nitro.classList.toggle('active', v === 'true'); });
+    this.set('nr', String(charge >= 0.2), (v) => { this.nitro.classList.toggle('ready', v === 'true'); });
+  }
+
   /** Forgets the last run. best is the distance to beat. */
   begin(best: number): void { this.passed = 0; this.last['best0'] = String(best); this.bonuses.replaceChildren(); }
   show(on: boolean): void { this.set('v', String(on), () => { this.root.classList.toggle('faded', !on); }); }
@@ -128,8 +148,6 @@ export class Hud {
   /** A job or a medal, with what it paid. */
   reward(words: string, coins: number): void { el('b', '', `+${coins.toLocaleString('en')}`, this.say(words, 'notice reward')); pop(this.coins, 1.2); }
 
-  /** Something to read, once. */
-  tell(words: string): void { this.say(words, 'notice'); }
 
   private say(words: string, kind = ''): HTMLElement {
     const node = el('div', `bonus ${kind}`, words, this.bonuses);

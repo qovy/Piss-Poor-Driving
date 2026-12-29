@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PPM } from '../render/units';
 import { TUNING, cloneTuning } from '../config/tuning';
-import { applyLoadout, buyUpgrade, chooseCar, chooseMap, currentUpgrades } from '../game/Upgrades';
+import { applyLoadout, buyBoost, buyUpgrade, chooseCar, chooseMap, currentUpgrades } from '../game/Upgrades';
 import { Jobs, type JobKind } from '../game/Jobs';
 import { medalPay, medalsFor } from '../game/Medals';
 import { Simulation } from '../game/Simulation';
@@ -14,7 +14,8 @@ import { ForegroundView } from '../render/ForegroundView';
 import { HazardView } from '../render/HazardView';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
-import { SaveStore, browserStorage } from '../save/SaveStore';
+import { SaveStore, boostsOf, browserStorage, styleOf } from '../save/SaveStore';
+import { preloadPlayCar } from '../render/carArt';
 import { dress } from '../render/driverLook';
 import { dropOtherMaps, loadPictures, pictureUrl, picturesFor } from '../render/pictures';
 import { THEMES } from '../render/themes';
@@ -71,7 +72,7 @@ export class DriveScene extends Phaser.Scene {
   private ready = false;
   /** Set when a run was asked for, so the garage closes once the road is ready. */
   private leaving = false;
-  private readonly save = new SaveStore(browserStorage(), TUNING.upgrades.maxLevel);
+  private readonly save = new SaveStore(browserStorage(), TUNING.upgrades.maxLevel, TUNING.boosts.maxLevel);
   /** Base tuning plus bought upgrades. This is what the car actually uses. */
   private readonly tuned = cloneTuning();
   private readonly speaker = new Sound(TUNING.sound, this.save.data.sound);
@@ -84,9 +85,6 @@ export class DriveScene extends Phaser.Scene {
   private medals = 0;
   private canCount = 0;
   private travelled = 0;
-  /** The boost button bobs, once full, until it has been tried. */
-  private boostTried = false;
-  private boostTold = false;
   private over!: GameOver;
   private crashedFor = 0;
   private readonly chassisPose = { x: 0, y: 0, angle: 0 };
@@ -101,7 +99,7 @@ export class DriveScene extends Phaser.Scene {
     ui.style.setProperty('--dial', `url("${pictureUrl('dial')}")`);
     ui.style.setProperty('--logo', `url("${pictureUrl('logo')}")`);
     this.controls = new InputControls(window);
-    this.hud = new Hud(ui, () => this.setPaused(true));
+    this.hud = new Hud(ui, () => this.setPaused(true), (down) => { this.controls.touch.nitro = down; });
     this.pedals = new Pedals(ui, this.controls);
     this.over = new GameOver(ui, () => this.restart(false));
     const { data } = this.save;
@@ -112,13 +110,16 @@ export class DriveScene extends Phaser.Scene {
     // Before the button's own action, so that a purchase can be told from a look around.
     ui.addEventListener('click', (e) => {
       purse = data.coins;
-      if (e.target instanceof Element && e.target.closest('button:not(.pedal, .boost)')) this.speaker.play('click', 0.35);
+      if (e.target instanceof Element && e.target.closest('button:not(.pedal)')) this.speaker.play('click', 0.35);
     }, true);
-    this.garage = new Garage(ui, data, TUNING.upgrades, {
+    this.garage = new Garage(ui, data, TUNING, {
       buyUpgrade: (id) => keep(buyUpgrade(data, id, TUNING.upgrades)),
+      buyBoost: (id) => keep(buyBoost(data, id, TUNING.boosts)),
       chooseCar: (id) => keep(chooseCar(data, id)),
       chooseMap: (id) => keep(chooseMap(data, id)),
       changeLook: () => this.save.write(),
+      changeStyle: (car, style) => { data.custom[car] = style; this.save.write(); },
+      changePedals: (pedals) => { data.pedals = pedals; this.pedals.applyStyle(pedals); this.save.write(); },
       drive: () => this.restart(false),
       picture: pictureUrl,
       soundSwitch,
@@ -170,6 +171,7 @@ export class DriveScene extends Phaser.Scene {
   private equip(): void {
     const { data } = this.save;
     applyLoadout(TUNING, currentUpgrades(data), this.tuned, data.car, data.map);
+    this.pedals.applyStyle(data.pedals);
   }
 
   /** Starts at once if the pictures are already here, or as soon as they are. */
@@ -177,9 +179,13 @@ export class DriveScene extends Phaser.Scene {
     const { car, map, look } = this.save.data;
     const names = picturesFor(car, map, look);
     this.ready = false;
-    if (names.every((n) => this.textures.exists(n))) { this.begin(seed); return; }
-    this.loading.show(MAP_INFO[map][0], pictureUrl(`card-${map}`));
-    loadPictures(this.textures, names).then(() => this.begin(seed), () => this.loading.failed(() => this.start(seed)));
+    const go = () => {
+      if (names.every((n) => this.textures.exists(n))) { this.begin(seed); return; }
+      this.loading.show(MAP_INFO[map][0], pictureUrl(`card-${map}`));
+      loadPictures(this.textures, names).then(() => this.begin(seed), () => this.loading.failed(() => this.start(seed)));
+    };
+    // Paint masks come alongside the pictures; if one will not load, the car simply keeps its stock paint.
+    preloadPlayCar(car, styleOf(this.save.data, car)).then(go, go);
   }
 
   private begin(seed: number): void {
@@ -188,7 +194,7 @@ export class DriveScene extends Phaser.Scene {
     const { car, look } = this.save.data;
     dress(this.textures, look);
     this.pedals.fit(car);
-    this.sim = new Simulation(this.tuned, seed);
+    this.sim = new Simulation(this.tuned, seed, boostsOf(this.save.data, car));
     const theme = this.save.data.map;
     const groundAt = (x: number) => this.sim.terrain.surfaceAt(x);
     this.backdrop.setTheme(theme);
@@ -196,7 +202,7 @@ export class DriveScene extends Phaser.Scene {
     this.terrainView = new TerrainView(this, theme, seed, this.save.best, this.sim.terrain);
     this.hazardView = new HazardView(this, this.sim.hazards, theme, this.tuned.world.gravity);
     this.sim.chunks.listen(this.terrainView);
-    this.carView = new CarView(this, this.sim.car, this.tuned, car, { ...look }, groundAt);
+    this.carView = new CarView(this, this.sim.car, this.tuned, car, { ...look }, groundAt, styleOf(this.save.data, car));
     this.dust = new Dust(this, this.sim.car, this.tuned.wheels.radius, THEMES[theme].dust);
     this.damage = new DamageView(this, this.sim.car, this.tuned);
     this.foreground = new ForegroundView(this, theme, seed, groundAt);
@@ -251,8 +257,8 @@ export class DriveScene extends Phaser.Scene {
       groundAt: (x) => sim.terrain.surfaceAt(x),
     });
     this.damage.update(dt, alpha);
+    if (sim.nitroActive) this.damage.nitro(dt);
     this.sounds.update(dt, this.controls);
-    if (sim.boost.active) { this.damage.boost(dt); if (!CALM) this.follow.jolt(TUNING.camera.boostShake); }
     sim.car.shock = 0;
     this.dust.update(dt, sim.state === 'driving' && (this.controls.gas || this.controls.brake));
     const cam = this.cameras.main;
@@ -261,15 +267,15 @@ export class DriveScene extends Phaser.Scene {
     this.backdrop.follow(dt, cam.worldView.centerX / PPM, -cam.worldView.centerY / PPM);
     this.pickupView.update(dt);
     this.pedals.show(sim.state === 'driving', !sim.fuel.started);
-    this.pedals.fill(sim.boost.level, sim.boost.active, this.tuned.boost.least, !this.boostTried && sim.state === 'driving');
     this.react();
-    this.work(dt);
+    this.work();
     this.hud.show(sim.state === 'driving');
     this.hud.update({
       distance: sim.distance, best: Math.max(this.bestBefore, Math.floor(sim.distance)),
       coins: this.save.data.coins, fuel: sim.fuel.share, fuelLow: sim.fuel.low,
       speed: sim.car.forwardSpeed, combo: sim.stunts.combo, comboLeft: sim.stunts.left / this.tuned.stunts.comboTime, nextCan: sim.pickups.nextCan(sim.car.position.x),
     });
+    this.hud.updateNitro(sim.nitroLevel, sim.nitroCharge, sim.nitroActive);
 
     if (sim.state !== 'driving') {
       this.crashedFor += dt;
@@ -285,15 +291,10 @@ export class DriveScene extends Phaser.Scene {
     }
   }
 
-  /** Jobs and medals that go by distance and time. */
-  private work(dt: number): void {
+  /** Jobs and medals that go by distance. */
+  private work(): void {
     const { sim } = this;
-    if (sim.boost.active) { this.boostTried = true; this.job('boost', dt); }
     if (sim.state !== 'driving') return;
-    if (sim.boost.level >= 1 && !this.boostTried && !this.boostTold) {
-      this.boostTold = true;
-      this.hud.tell(matchMedia('(pointer: coarse)').matches ? 'Boost is full. Press the flame' : 'Boost is full. Hold Space');
-    }
     if (sim.distance > this.travelled) { this.job('distance', sim.distance); this.job('total', sim.distance - this.travelled); this.travelled = sim.distance; }
     if (medalsFor(sim.distance, TUNING.medals) <= this.medals) return;
     // Kept at once, so that a medal is never paid for twice.

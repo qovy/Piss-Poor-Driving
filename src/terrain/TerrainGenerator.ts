@@ -1,3 +1,4 @@
+import { routes } from './routes';
 import type { Tuning } from '../config/tuning';
 import { APRON, HazardPlan, hazardSlope, hillShare } from './hazards';
 import { noise } from './noise';
@@ -56,7 +57,21 @@ export class TerrainGenerator {
       lerp(c.bumpWeightStart, c.bumpWeightEnd, this.difficulty(x)) * noise(this.seed, 2, x / c.bumpLength);
     const hills = this.maxSlope(x) * Math.tanh(n * 1.5) * smooth((x - c.flatStart) / c.fadeIn);
     const h = this.hazards.at(x);
-    if (!h) return hills;
+    if (!h) {
+      const route = routes[this.risk.route];
+      if (route?.approach && this.risk.density > 0 && x < this.risk.first && this.risk.first > c.flatStart) {
+        const u = (x - c.flatStart) / (this.risk.first - c.flatStart);
+        const approach = route.approach(u) * .85 + hills * .15;
+        return lerp(approach, hills, smooth((u - .9) * 10));
+      }
+      return hills;
+    }
+    if (h.section) {
+      const u = (x - h.from) / (h.to - h.from);
+      const blend = smooth(Math.min(x - h.from, h.to - x) / 2);
+      const profile = h.section.slope(u) * (.9 + .18 * h.nerve);
+      return lerp(hills, profile, blend);
+    }
     const total = hills * hillShare(h, x) + hazardSlope(h, x, this.risk);
     const limit = h.kind === 'bridge' ? this.risk.ravineSlope : Math.max(this.risk.maxSlope, this.maxSlope(x));
     return Math.min(limit, Math.max(-limit, total));

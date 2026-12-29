@@ -33,7 +33,6 @@ export function drawEffects(scene: Phaser.Scene): void {
       p.save(); p.translate(x, y); glow(p, r, [[0, '#ffffff70'], [0.6, '#ffffff38'], [1, '#ffffff00']]); p.restore();
     }
   });
-  draw(scene, 'jet', 48, 48, (p) => { p.translate(24, 24); glow(p, 24, [[0, '#ffffff'], [0.25, '#bfe4ffe0'], [0.6, '#3f8dff80'], [1, '#1d3cff00']]); });
   draw(scene, 'flame', 48, 48, (p) => { p.translate(24, 24); glow(p, 24, [[0, '#fff3b0'], [0.3, '#ffb02ed0'], [0.65, '#f0480e70'], [1, '#c0200000']]); });
   draw(scene, 'spark', 12, 12, (p) => { p.translate(6, 6); glow(p, 6, [[0, '#ffffff'], [0.35, '#ffd873'], [1, '#ff8a0000']]); });
 }

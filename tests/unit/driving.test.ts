@@ -74,6 +74,38 @@ describe('driving', () => {
     expect(s.car.chassis.body.getAngularVelocity()).toBeGreaterThan(0);
   });
 
+  it('slows a midair spin faster with both pedals than with neither', () => {
+    const spin = (both: boolean) => {
+      const s = flat();
+      run(s, 1);
+      lift(s, 10);
+      s.car.forEachBody(b => b.body.setAngularVelocity(3));
+      run(s, 0.35, { gas: both, brake: both });
+      expect(s.car.airborne).toBe(true);
+      return Math.abs(s.car.chassis.body.getAngularVelocity());
+    };
+    expect(spin(true)).toBeLessThan(spin(false) * 0.75);
+  });
+
+  it('judges a landing by compression, independent of wheel spin', () => {
+    const impact = (spin: number) => {
+      const s = flat();
+      run(s, 1);
+      lift(s, 10);
+      run(s, 0.2);
+      s.car.shock = 0;
+      const wheel = s.car.front.tracked.body;
+      const p = wheel.getPosition().clone();
+      p.y += s.tuning.suspension.travel * 0.8;
+      wheel.setTransform(p, wheel.getAngle());
+      wheel.setAngularVelocity(spin);
+      s.step(NONE);
+      return s.car.shock;
+    };
+    expect(impact(-40)).toBeGreaterThan(0);
+    expect(impact(-40)).toBeCloseTo(impact(40));
+  });
+
   it('leaves the ground regularly on early hills', () => {
     let air = 0, steps = 0;
     for (const seed of [1, 2, 3, 4]) {
@@ -101,27 +133,25 @@ describe('driving', () => {
     expect(s.car.driver.limp).toBe(true);
   });
 
-  it('throws a full, connected ragdoll that never falls through the road', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const s = new Simulation(cloneTuning(), seed);
-      for (let i = 0; i < 120 * 60 && s.state === 'driving'; i++) s.step(GAS);
-      expect(s.state).toBe('crashed');
-      const { torso, head, limbs } = s.car.driver;
-      expect(limbs.length).toBe(9);
-      let highest = -Infinity;
-      const start = torso.body.getPosition().y;
-      for (let i = 0; i < 120 * 5; i++) {
-        s.step(NONE);
-        highest = Math.max(highest, torso.body.getPosition().y - start);
-        for (const b of [torso, head, ...limbs.map((l) => l.body)]) {
-          const p = b.body.getPosition();
-          expect(p.y - s.terrain.heightAt(p.x)).toBeGreaterThan(-0.15);
-          expect(Math.hypot(b.body.getLinearVelocity().x, b.body.getLinearVelocity().y)).toBeLessThan(45);
-        }
+  it.each(Array.from({ length: 6 }, (_, i) => i + 1))('throws a full, connected ragdoll that never falls through the road (seed %i)', (seed) => {
+    const s = new Simulation(cloneTuning(), seed);
+    for (let i = 0; i < 120 * 60 && s.state === 'driving'; i++) s.step(GAS);
+    expect(s.state).toBe('crashed');
+    const { torso, head, limbs } = s.car.driver;
+    expect(limbs.length).toBe(9);
+    let highest = -Infinity;
+    const start = torso.body.getPosition().y;
+    for (let i = 0; i < 120 * 5; i++) {
+      s.step(NONE);
+      highest = Math.max(highest, torso.body.getPosition().y - start);
+      for (const b of [torso, head, ...limbs.map((l) => l.body)]) {
+        const p = b.body.getPosition();
+        expect(p.y - s.terrain.heightAt(p.x)).toBeGreaterThan(-0.15);
+        expect(Math.hypot(b.body.getLinearVelocity().x, b.body.getLinearVelocity().y)).toBeLessThan(45);
       }
-      expect(highest).toBeGreaterThan(0.5);
-      for (const l of limbs) if (l.kind !== 'helmet') expect(Math.hypot(l.body.body.getPosition().x - torso.body.getPosition().x, l.body.body.getPosition().y - torso.body.getPosition().y)).toBeLessThan(1.1);
     }
+    expect(highest).toBeGreaterThan(0.5);
+    for (const l of limbs) if (l.kind !== 'helmet') expect(Math.hypot(l.body.body.getPosition().x - torso.body.getPosition().x, l.body.body.getPosition().y - torso.body.getPosition().y)).toBeLessThan(1.1);
   });
 
   it('gives the same run at 30, 60 and 144 frames per second', () => {

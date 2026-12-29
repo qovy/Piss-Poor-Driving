@@ -55,7 +55,8 @@ describe.each(CAR_IDS)('picking things up with a %s', (id) => {
 it.each(MAP_IDS)('nobody runs dry early on %s when driving with care', (map) => {
   for (let seed = 1; seed <= 6; seed++) {
     const s = new Simulation(applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), 'banger', map), seed);
-    while (s.state === 'driving' && s.distance < 450) s.step(botControls(s, cautious('banger', map)));
+    const cruise = cautious('banger', map);
+    while (s.state === 'driving' && s.distance < 450) s.step(botControls(s, cruise));
     expect(`${seed}: ${s.state} ${s.distance >= 450}`).toBe(`${seed}: driving true`);
   }
 }, 30000);

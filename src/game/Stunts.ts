@@ -10,8 +10,8 @@ export interface Stunt {
   combo: number;
   /** Flips turned, or seconds. */
   amount: number;
-  /** What it adds to the boost bottle. */
-  boost: number;
+  /** What it adds to the nitro tank. */
+  charge: number;
 }
 
 /** How the car sits, for tricks that need more than being in the air. */
@@ -41,7 +41,7 @@ export class Stunts {
   private nearest = Infinity;
   private wheelie = 0;
 
-  constructor(private readonly cfg: Tuning['stunts'], private readonly boost: Tuning['boost']) {}
+  constructor(private readonly cfg: Tuning['stunts'], private readonly fill: Tuning['charge']) {}
 
   step(dt: number, airborne: boolean, angularVelocity: number, pose: Pose = LEVEL): Stunt[] {
     if (airborne) {
@@ -57,7 +57,7 @@ export class Stunts {
     const up = pose.rear && !pose.front && pose.lift > this.cfg.wheelieLift && pose.speed > this.cfg.wheelieSpeed;
     if (up) this.wheelie += dt;
     else if (pose.front) {
-      if (this.wheelie >= this.cfg.wheelieMin) earned.push(this.pay('wheelie', `${this.wheelie.toFixed(1)}s wheelie`, this.wheelie * this.cfg.wheelieCoinsPerSecond, this.wheelie, this.wheelie * this.boost.wheelie));
+      if (this.wheelie >= this.cfg.wheelieMin) earned.push(this.pay('wheelie', `${this.wheelie.toFixed(1)}s wheelie`, this.wheelie * this.cfg.wheelieCoinsPerSecond, this.wheelie, this.wheelie * this.fill.wheelie));
       this.wheelie = 0;
     }
     if (this.air > 0) {
@@ -73,14 +73,14 @@ export class Stunts {
     return earned;
   }
 
-  private pay(kind: StuntKind, name: string, coins: number, amount: number, boost: number): Stunt {
+  private pay(kind: StuntKind, name: string, coins: number, amount: number, charge: number): Stunt {
     this.combo++;
     this.left = this.cfg.comboTime;
-    return { kind, name, coins: Math.round(coins * Math.min(this.combo, this.cfg.comboMax)), combo: this.combo, amount, boost };
+    return { kind, name, coins: Math.round(coins * Math.min(this.combo, this.cfg.comboMax)), combo: this.combo, amount, charge };
   }
 
   private score(): Stunt[] {
-    const c = this.cfg, b = this.boost, out: Stunt[] = [];
+    const c = this.cfg, b = this.fill, out: Stunt[] = [];
     const flips = Math.floor((Math.abs(this.spin) + c.flipTolerance) / TURN);
     if (flips > 0) {
       const kind = this.spin > 0 ? 'Backflip' : 'Front flip';

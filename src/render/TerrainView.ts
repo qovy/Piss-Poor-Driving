@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { hash } from '../terrain/noise';
 import type { Chunk, ChunkListener } from '../terrain/ChunkManager';
 import { APRON } from '../terrain/hazards';
@@ -7,6 +7,25 @@ import { drawPlain } from './effects';
 import { widthOf } from './pictures';
 import { THEMES, type ThemeId } from './themes';
 import { ART_SCALE, px } from './units';
+
+// Phaser's Rope has no Canvas renderer. Shear each vertical texture slice
+// between the same pair of sampled road vertices used by WebGL.
+function drawRoad(renderer: Phaser.Renderer.Canvas.CanvasRenderer, rope: Phaser.GameObjects.Rope, camera: Phaser.Cameras.Scene2D.Camera) {
+  const ctx = renderer.currentContext;
+  if (!Phaser.Renderer.Canvas.SetTransform(renderer, ctx, rope, camera)) return;
+  const image = rope.frame.source.image as HTMLImageElement;
+  const v = rope.vertices, uv = rope.uv;
+  for (let i = 0; i + 7 < v.length; i += 4) {
+    const x = v[i]!, y = v[i+1]!, width = v[i+4]! - x;
+    const sx = uv[i]! * image.width, sy = uv[i+1]! * image.height;
+    if (width <= 0) continue;
+    ctx.save();
+    ctx.transform(1, (v[i+5]! - y) / width, 0, 1, x, y);
+    ctx.drawImage(image, sx, sy, uv[i+4]! * image.width - sx, image.height - sy, 0, 0, width + 1, v[i+3]! - y);
+    ctx.restore();
+  }
+  ctx.restore();
+}
 
 /** Heights below the wheels' path, in metres. They match the pictures made by art/ground.py. */
 const GROUND_TOP = -0.85;
@@ -81,6 +100,7 @@ export class TerrainView implements ChunkListener {
     });
     // The strip is finished: stop Phaser rebuilding it from its points.
     rope.dirty = false;
+    Object.assign(rope, { renderCanvas: drawRoad });
     return rope;
   }
 
@@ -107,11 +127,29 @@ export class TerrainView implements ChunkListener {
       const sign = h.from - WARN_AHEAD;
       busy.push([sign - 2, sign + 2]);
       if (h.kind === 'bridge' || h.kind === 'seesaw') busy.push([h.from, h.to]);
-      if (sign >= first.x && sign < last.x) stand(`warn-${h.kind}`, sign, 0.8, 2.6);
+      if (sign >= first.x && sign < last.x) {
+        const post = stand(`warn-${h.kind}`, sign, 0.8, 2.6);
+        if (h.section) parts.push(this.scene.add.text(post.x, post.y - post.displayHeight, h.section.name.toUpperCase(), {
+          fontFamily: 'sans-serif', fontSize: '15px', fontStyle: 'bold', color: '#ffdc84',
+          backgroundColor: '#231f23', padding: { x: 6, y: 3 },
+        }).setOrigin(.5, 1).setResolution(2).setDepth(2.7));
+      }
+      const surface = h.section?.surface;
+      if (!surface || h.from >= last.x || h.to <= first.x) continue;
+      const color = { ice: 0xa0eaff, mud: 0x552d1d, sand: 0xffd17a }[surface];
+      const paint = this.scene.add.graphics().setDepth(5.1);
+      parts.push(paint);
+      const end = Math.min(last.x, h.to);
+      for (let x = Math.max(first.x, h.from); x < end; x += .4) {
+        const b = Math.min(x+.4, end), y = -at(x).y, z = -at(b).y;
+        paint.lineStyle(px(.27), color, .65).lineBetween(px(x), px(y), px(b), px(z));
+        if (Math.floor(x*2) % 3) paint.lineStyle(2, 0xffffff, surface === 'ice' ? .8 : .25)
+          .lineBetween(px(x), px(y-.07), px(b), px(z-.07));
+      }
     }
 
     const list = THEMES[this.theme].props;
-    const offset = Math.floor((hash(this.seed, 41, 0) * 0.5 + 0.5) * list.length);
+    const offset = Math.floor((hash(this.seed, 41, Math.floor(first.x / 80)) * 0.5 + 0.5) * list.length);
     for (let i = Math.ceil(first.x / PROP_GAP); i * PROP_GAP < last.x; i++) {
       const x = i * PROP_GAP + hash(this.seed, 40, i) * PROP_GAP * 0.35;
       if (x < first.x || x >= last.x || Math.abs(x) < 3 || busy.some(([a, b]) => x > a && x < b)) continue;

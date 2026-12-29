@@ -9,12 +9,11 @@ export class DamageView {
   private readonly smoke: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly fire: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly exhaust: Phaser.GameObjects.Particles.ParticleEmitter;
-  private readonly jet: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly pose = { x: 0, y: 0, angle: 0 };
   private wait = 0;
   private scrape = 0;
-  private burn = 0;
+  private nitroWait = 0;
 
   constructor(scene: Phaser.Scene, private readonly car: Car, private readonly t: Tuning) {
     this.smoke = scene.add.particles(0, 0, 'smoke', {
@@ -29,10 +28,6 @@ export class DamageView {
       emitting: false, maxAliveParticles: 40, lifespan: { min: 70, max: 170 }, blendMode: 'ADD',
       scale: { start: 0.46, end: 0.06 }, alpha: { start: 0.9, end: 0 },
     }).setDepth(11.25);
-    this.jet = scene.add.particles(0, 0, 'jet', {
-      emitting: false, maxAliveParticles: 60, lifespan: { min: 110, max: 230 }, blendMode: 'ADD',
-      scale: { start: 0.72, end: 0.08 }, alpha: { start: 1, end: 0 },
-    }).setDepth(11.25);
     this.sparks = scene.add.particles(0, 0, 'spark', {
       emitting: false, maxAliveParticles: 60, lifespan: { min: 180, max: 480 }, blendMode: 'ADD', gravityY: 900,
       scale: { start: 0.55, end: 0.1 }, alpha: { start: 1, end: 0.2 }, speedX: { min: -260, max: 90 }, speedY: { min: -260, max: -30 },
@@ -46,7 +41,6 @@ export class DamageView {
     const c = car.chassis.pose(alpha, this.pose);
     this.fire.setPosition(px(c.x), px(-c.y));
     this.exhaust.setPosition(px(c.x), px(-c.y));
-    this.jet.setPosition(px(c.x), px(-c.y));
     if (hurt > d.smokeFrom && this.wait <= 0) {
       const p = car.chassis.body.getWorldPoint({ x: d.engineX, y: d.engineY });
       // Light and thin at first, then black and thick.
@@ -72,9 +66,24 @@ export class DamageView {
     }
   }
 
+  /** Blue flames out of the exhaust while nitro is burning. */
+  nitro(dt: number): void {
+    this.nitroWait -= dt;
+    if (this.nitroWait > 0) return;
+    this.nitroWait = 0.022;
+    const { voice: v } = this.t, { body } = this.car.chassis, c = body.getPosition();
+    for (let i = 0; i < 2; i++) {
+      const back = body.getWorldVector({ x: -(3.6 + Math.random() * 2.4), y: (Math.random() - 0.5) * 0.7 + 0.12 });
+      const p = body.getWorldPoint({ x: v.exhaustX - i * 0.22, y: v.exhaustY + (Math.random() - 0.5) * 0.05 });
+      this.exhaust.setParticleSpeed(px(back.x), px(-back.y));
+      this.exhaust.setParticleTint(i ? 0xa8e8ff : 0x4fb8ff);
+      this.exhaust.emitParticleAt(px(p.x - c.x), px(c.y - p.y), 1);
+    }
+  }
+
   /** A burst of flame out of the exhaust. */
   backfire(strength: number): void {
-    const { boost: v } = this.t, { body } = this.car.chassis, c = body.getPosition(), n = Math.round(5 + strength * 8);
+    const { voice: v } = this.t, { body } = this.car.chassis, c = body.getPosition(), n = Math.round(5 + strength * 8);
     for (let i = 0; i < n; i++) {
       // The first ones go furthest, so the flame has a point.
       const far = 1 - i / n, back = body.getWorldVector({ x: -(0.6 + 3.2 * far) * strength, y: (Math.random() - 0.5) * 0.5 + 0.15 });
@@ -85,19 +94,6 @@ export class DamageView {
     }
   }
 
-  /** Blue fire for as long as the boost burns. */
-  boost(dt: number): void {
-    this.burn -= dt;
-    if (this.burn > 0) return;
-    this.burn = 0.016;
-    const { boost: b } = this.t, { body } = this.car.chassis, c = body.getPosition();
-    for (let i = 0; i < 3; i++) {
-      const back = body.getWorldVector({ x: -(3.5 + Math.random() * 4), y: (Math.random() - 0.5) * 0.9 }), p = body.getWorldPoint({ x: b.exhaustX - Math.random() * 0.12, y: b.exhaustY });
-      this.jet.setParticleSpeed(px(back.x), px(-back.y));
-      this.jet.emitParticleAt(px(p.x - c.x), px(c.y - p.y), 1);
-    }
-  }
-
   private spray(at: { x: number; y: number }, count: number): void { this.sparks.emitParticleAt(px(at.x), px(-at.y), count); }
-  destroy(): void { this.smoke.destroy(); this.fire.destroy(); this.exhaust.destroy(); this.jet.destroy(); this.sparks.destroy(); }
+  destroy(): void { this.smoke.destroy(); this.fire.destroy(); this.exhaust.destroy(); this.sparks.destroy(); }
 }

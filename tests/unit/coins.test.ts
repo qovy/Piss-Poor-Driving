@@ -57,19 +57,19 @@ describe('stunt bonuses', () => {
   };
 
   it('pays for flips in both directions, and more for doubles', () => {
-    let s = new Stunts(t.stunts, t.boost);
+    let s = new Stunts(t.stunts, t.charge);
     jump(s, 0.9, 1);
     expect(land(s)).toMatchObject([{ kind: 'flip', name: 'Backflip', coins: t.stunts.flipCoins }]);
-    s = new Stunts(t.stunts, t.boost);
+    s = new Stunts(t.stunts, t.charge);
     jump(s, 0.9, -1);
     expect(land(s)).toMatchObject([{ name: 'Front flip', coins: t.stunts.flipCoins }]);
-    s = new Stunts(t.stunts, t.boost);
+    s = new Stunts(t.stunts, t.charge);
     jump(s, 0.9, 2);
     expect(land(s)).toMatchObject([{ name: '2x backflip', coins: t.stunts.flipCoins * 3, amount: 2 }]);
   });
 
   it('forgives a slightly short flip but not half of one', () => {
-    const s = new Stunts(t.stunts, t.boost);
+    const s = new Stunts(t.stunts, t.charge);
     jump(s, 0.9, 0.9);
     expect(land(s)).toHaveLength(1);
     jump(s, 0.9, 0.6);
@@ -77,7 +77,7 @@ describe('stunt bonuses', () => {
   });
 
   it('pays for long air time once, and nothing for small hops', () => {
-    const s = new Stunts(t.stunts, t.boost);
+    const s = new Stunts(t.stunts, t.charge);
     jump(s, 2, 0);
     expect(land(s)).toMatchObject([{ name: '2.0s air', coins: 2 * t.stunts.airCoinsPerSecond }]);
     expect(land(s)).toEqual([]);

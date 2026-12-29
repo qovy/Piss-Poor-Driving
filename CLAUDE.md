@@ -34,7 +34,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Only our own rendered pictures: no outside models, photos, textures or sounds
 - Pictures are 100 px per metre; cars are drawn around the chassis middle, props stand on the bottom edge
 - `src/ui/stage.ts` turns the whole game sideways on an upright phone. In `style.css` use `cqw`/`cqh` and `@container`, never `vw`/`vh` or size `@media`, so the UI follows the game's size and not the phone's
-- Tricks (`Stunts.ts`) are paid only after a landing on the wheels, and multiply when chained. They and coins fill the boost (`Boost.ts`), which must stay optional: the fairness bot never uses it, and holding gas and boost together must still fail (`tricks.test.ts`)
+- Tricks (`Stunts.ts`) are paid only after a landing on the wheels, and multiply when chained. They and coins top up the nitro of cars that have it (`Simulation.topUp`). Nitro must stay optional: the fairness bot never uses it, and holding gas while using it must still fail (`tricks.test.ts`)
 - Jobs (`Jobs.ts`) live in the save and hand out the next kind in order; finished ones are swapped when the next run or the garage opens. Medals (`Medals.ts`) are worked out from the best distance, so nothing extra is saved
 - Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them
 - Never redraw art every frame. Skip hidden pixels in the backdrop

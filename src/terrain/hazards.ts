@@ -1,3 +1,4 @@
+import { routes, type RoadSection } from './routes';
 import type { Tuning } from '../config/tuning';
 import { hash } from './noise';
 
@@ -14,6 +15,7 @@ export interface Hazard {
   /** 0 near the start, approaching 1 far out. */
   nerve: number;
   count: number;
+  section?: RoadSection;
 }
 
 const ORDER = 60, GAP = 61, COUNT = 62;
@@ -30,12 +32,17 @@ export class HazardPlan {
 
   constructor(private readonly seed: number, private readonly cfg: Tuning['hazards'], private readonly step: number) { this.nextX = cfg.first; }
 
-  /** Every kind comes up once, in a shuffled order, before any comes up again. */
+  /** Shuffle a local mix, keeping repeated obstacles apart. */
   private draw(id: number): HazardKind {
+    const last = this.list.at(-1)?.kind;
+    const route = routes[this.cfg.route];
     if (!this.bag.length) {
-      const last = this.list.at(-1)?.kind;
-      this.bag = [...HAZARD_KINDS].map((k, i) => ({ k, s: hash(this.seed, ORDER, id * 16 + i) })).sort((a, b) => a.s - b.s).map((e) => e.k);
+      this.bag = [...(route?.obstacles ?? HAZARD_KINDS)].map((k, i) => ({ k, s: hash(this.seed, ORDER, id * 16 + i) })).sort((a, b) => a.s - b.s).map((e) => e.k);
       if (this.bag.at(-1) === last) this.bag.reverse();
+    }
+    if (route && this.bag.at(-1) === last) {
+      const other = this.bag.findIndex(k => k !== last);
+      if (other >= 0) return this.bag.splice(other, 1)[0]!;
     }
     return this.bag.pop()!;
   }
@@ -43,11 +50,14 @@ export class HazardPlan {
   private plan(until: number): void {
     const c = this.cfg;
     while (this.cfg.density > 0 && this.nextX < until) {
-      const id = this.list.length, kind = this.draw(id);
+      const id = this.list.length, route = routes[c.route];
+      const section = route && id % 3 === 0 ? route.sections[Math.floor(id / 3) % route.sections.length] : undefined;
+      const kind = section?.kind ?? this.draw(id);
       const nerve = 1 - Math.exp(-this.nextX / c.growDistance);
       const r = hash(this.seed, COUNT, id) * 0.5 + 0.5;
       const more = (low: number, high: number) => Math.round(lerp(low, high, nerve * 0.6 + r * 0.4));
       const [count, length] = (() => {
+        if (section) return [1, section.length * (0.92 + r * 0.16)];
         switch (kind) {
           case 'whoops': { const n = more(3, 8); return [n, n * c.whoopLength]; }
           case 'ditch': { const n = more(1, 3); return [n, n * c.ditchLength]; }
@@ -57,12 +67,12 @@ export class HazardPlan {
           case 'seesaw': return [1, c.seesawLength + APRON * 2];
           case 'logs': { const n = more(1, 3); return [n, 4 + n * 2.5]; }
           case 'crates': { const n = more(2, 4); return [n, 5 + n * c.crateSize]; }
-          case 'rocks': { const n = more(1, 4); return [n, 2 + n * c.rockGap]; }
+          case 'rocks': { const n = more(1, c.route === 'desert' ? 2 : 4); return [n, 2 + n * c.rockGap]; }
         }
       })();
       const snap = (x: number) => Math.round(x / this.step) * this.step;
       const from = snap(this.nextX), to = snap(from + length);
-      this.list.push({ id, kind, from, to, nerve, count });
+      this.list.push({ id, kind, from, to, nerve, count, section });
       this.nextX = to + (lerp(c.gapStart, c.gapEnd, nerve) * (1 + c.gapJitter * hash(this.seed, GAP, id))) / c.density;
     }
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cloneTuning } from '../../src/config/tuning';
-import { Boost } from '../../src/game/Boost';
+import { noBoosts } from '../../src/save/SaveStore';
 import { medalPay, medalsFor } from '../../src/game/Medals';
 import { Simulation } from '../../src/game/Simulation';
 import { Stunts, type Pose, type Stunt } from '../../src/game/Stunts';
@@ -16,7 +16,7 @@ const names = (all: Stunt[]) => all.map((s) => s.kind);
 
 describe('tricks', () => {
   it('pays for landing on both wheels at once, but not for a hop or a lopsided landing', () => {
-    const s = new Stunts(t.stunts, t.boost);
+    const s = new Stunts(t.stunts, t.charge);
     run(s, 0.8, true);
     expect(names(run(s, 0.3, false))).toEqual(['perfect']);
     run(s, 0.3, true);
@@ -26,7 +26,7 @@ describe('tricks', () => {
   });
 
   it('pays for a wheelie once the front comes down, and only a proper one', () => {
-    const s = new Stunts(t.stunts, t.boost), up = { front: false, lift: 0.4 };
+    const s = new Stunts(t.stunts, t.charge), up = { front: false, lift: 0.4 };
     expect(run(s, 1.5, false, 0, up)).toEqual([]);
     const [paid] = run(s, 0.1, false);
     expect(paid).toMatchObject({ kind: 'wheelie', name: '1.5s wheelie' });
@@ -38,7 +38,7 @@ describe('tricks', () => {
   });
 
   it('pays for nearly landing on the head', () => {
-    const s = new Stunts(t.stunts, t.boost);
+    const s = new Stunts(t.stunts, t.charge);
     run(s, 0.4, true, 0, { headroom: 0.2 });
     expect(names(run(s, 0.3, false))).toEqual(['close']);
     run(s, 0.4, true, 0, { headroom: 2 });
@@ -46,7 +46,7 @@ describe('tricks', () => {
   });
 
   it('multiplies tricks in a row, up to a limit, and forgets them after a while', () => {
-    const s = new Stunts(t.stunts, t.boost);
+    const s = new Stunts(t.stunts, t.charge);
     const paid = Array.from({ length: t.stunts.comboMax + 2 }, () => { run(s, 0.8, true); return run(s, 0.3, false)[0]!; });
     expect(paid.map((p) => p.coins / t.stunts.perfectCoins)).toEqual([1, 2, 3, 4, 5, 5, 5]);
     expect(paid.at(-1)!.combo).toBe(t.stunts.comboMax + 2);
@@ -57,58 +57,37 @@ describe('tricks', () => {
   });
 
   it('does not run out of time in the air', () => {
-    const s = new Stunts(t.stunts, t.boost);
+    const s = new Stunts(t.stunts, t.charge);
     run(s, 0.8, true); run(s, 0.3, false);
     run(s, t.stunts.comboTime + 1, true);
     expect(s.combo).toBe(1);
   });
 });
 
-describe('boost', () => {
-  it('empties while held, never below zero, and needs a little to light', () => {
-    const b = new Boost(t.boost);
-    b.add(9);
-    expect(b.level).toBe(1);
-    let used = 0;
-    while (b.step(DT, true)) used += DT;
-    expect(used).toBeCloseTo(t.boost.seconds, 1);
-    expect(b.level).toBe(0);
-    b.add(t.boost.least / 2);
-    expect(b.step(DT, true)).toBe(false);
-    b.add(t.boost.least);
-    expect(b.step(DT, true)).toBe(true);
-    expect(b.step(DT, false)).toBe(false);
-  });
-
-  const flat = (boost: boolean) => {
+describe('nitro', () => {
+  const after = (nitro: number) => {
     const u = cloneTuning();
-    u.terrain.flatStart = 1e6; u.hazards.density = 0; u.boost.start = 1;
-    const s = new Simulation(u, 1);
-    for (let i = 0; i < 120 * 2; i++) s.step({ gas: true, brake: false, boost });
+    u.terrain.flatStart = 1e6; u.hazards.density = 0; u.boosts.nitroRefill = 0; u.stunts.perfectAir = 0.1;
+    const s = new Simulation(u, 1, { ...noBoosts(), nitro });
+    for (let i = 0; i < 60; i++) s.step({ gas: false, brake: false });
+    s.nitroCharge = 0.3;
+    s.car.forEachBody(({ body }) => body.setLinearVelocity({ x: 0, y: 5 }));
+    for (let i = 0; i < 240; i++) s.step({ gas: false, brake: false });
     return s;
   };
-  it('makes the car faster, without flipping it on the flat', () => {
-    const plain = flat(false), quick = flat(true);
-    expect(quick.car.velocity.x).toBeGreaterThan(plain.car.velocity.x * 1.2);
-    expect(quick.state).toBe('driving');
-    expect(plain.boost.level).toBe(1);
+  it('is topped up by tricks, for cars that have it', () => {
+    expect(after(1).trickCoins).toBeGreaterThan(0);
+    expect(after(1).nitroCharge).toBeCloseTo(0.3 + t.charge.perfect, 5);
+    expect(after(0).nitroCharge).toBe(0.3);
   });
 
-  it('is no use without fuel', () => {
-    const u = cloneTuning();
-    u.boost.start = 1;
-    const s = new Simulation(u, 1);
-    s.fuel.level = 0;
-    s.step({ gas: false, brake: false, boost: true });
-    expect(s.boost.active).toBe(false);
-  });
-
-  it('does not get a careless driver any further', () => {
+  it('never fills past the top, and does not get a careless driver any further', () => {
     const far = Array.from({ length: 12 }, (_, i) => {
       const u = cloneTuning();
       u.fuel.capacity = 1e9;
-      const s = new Simulation(u, i + 1);
-      while (s.state === 'driving' && s.time < 120 && s.distance < 1000) s.step({ gas: true, brake: false, boost: true });
+      const s = new Simulation(u, i + 1, { ...noBoosts(), nitro: 3 });
+      let on = false;
+      while (s.state === 'driving' && s.time < 120 && s.distance < 1000) { s.step({ gas: true, brake: false, nitro: on = !on }); if (s.nitroCharge > 1) throw new Error('overfull'); }
       return s.distance;
     }).sort((a, b) => a - b);
     expect(far[6]).toBeLessThan(250);

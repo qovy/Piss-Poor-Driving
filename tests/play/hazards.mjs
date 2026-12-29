@@ -26,22 +26,23 @@ const desktop = { viewport: { width: 1280, height: 720 } }, phone = { viewport: 
 
 async function tour(map, size, seed) {
   const { page, errors } = await open(`?debug&play&seed=${seed}`, size, { v: 2, coins: 9999, car: 'banger', map, cars: { banger: { engine: 0, suspension: 0, tyres: 0, tank: 0 } }, maps: { country: 0, [map]: 0 } });
+  const expected = await page.evaluate(() => [...new Set(window.ppd.sim.terrain.hazards.between(0, 800).map(h => h.section?.name ?? h.kind))]);
   const seen = new Set();
-  for (let i = 0; i < 40 && seen.size < 9; i++) {
+  for (let i = 0; i < 40 && seen.size < expected.length; i++) {
     // Skips ahead at full physics quality, then lets the game draw where the car ended up.
     const kind = await page.evaluate((known) => {
       const { sim } = window.ppd, { hazards } = sim.terrain, x = sim.car.position.x;
-      const next = hazards.between(x + 1, x + 900).find((h) => !known.includes(h.kind) && h.from > x + 1);
+      const next = hazards.between(x + 1, x + 900).find((h) => !known.includes(h.section?.name ?? h.kind) && h.from > x + 1);
       const target = (next.from + next.to) / 2 - 1;
       for (let n = 0; n < 60000 && sim.state === 'driving' && sim.car.position.x < target; n++) { sim.fuel.level = sim.tuning.fuel.capacity; sim.step(ppdBot.botControls(sim)); }
-      return sim.state === 'driving' ? next.kind : `lost at ${next.kind}`;
+      return sim.state === 'driving' ? (next.section?.name ?? next.kind) : `lost at ${next.kind}`;
     }, [...seen]);
     if (kind.startsWith('lost')) { check(`${map}: careful driver survives`, false, kind); break; }
     seen.add(kind);
     await page.waitForTimeout(160);
     await page.screenshot({ path: `${SHOTS}hazard-${map}-${kind}.png` });
   }
-  check(`${map}: every hazard met`, seen.size === 9, [...seen].join(' '));
+  check(`${map}: every hazard met`, expected.length > 0 && expected.every(k => seen.has(k)), [...seen].join(' '));
   check(`${map}: console is clean`, errors.length === 0, errors.join(' | '));
   await page.close();
 }
@@ -77,7 +78,7 @@ async function screens(name, size) {
   check(`${name}: console is clean`, errors.length === 0, errors.join(' | '));
   await page.close();
 }
-const parts = { country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desert: () => tour('desert', desktop, 5), volcano: () => tour('volcano', phone, 7), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }), small: () => screens('small', { viewport: { width: 600, height: 500 } }), upright: () => screens('upright', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) };
+const parts = { canyon: () => tour('canyon', phone, 3), bog: () => tour('bog', phone, 3), aurora: () => tour('aurora', phone, 3), country: () => tour('country', desktop, 3), snow: () => tour('snow', phone, 4), moon: () => tour('moon', desktop, 6), desert: () => tour('desert', desktop, 5), volcano: () => tour('volcano', phone, 7), desktop: () => screens('desktop', desktop), phone: () => screens('phone', phone), narrow: () => screens('narrow', { viewport: { width: 400, height: 820 } }), small: () => screens('small', { viewport: { width: 600, height: 500 } }), upright: () => screens('upright', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) };
 const asked = process.argv.slice(2);
 await Promise.all(Object.entries(parts).filter(([n]) => !asked.length || asked.includes(n)).map(([, run]) => run()));
 await browser.close(); await server.close();

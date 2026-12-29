@@ -62,6 +62,6 @@ describe('jobs', () => {
       expect(() => new Jobs(got, cfg).views).not.toThrow();
     }
     // Saves from before there were jobs keep everything else.
-    expect(readSave(JSON.stringify({ version: 2, coins: 77 }), 8)).toMatchObject({ coins: 77, jobs: newJobs() });
+    expect(readSave(JSON.stringify({ version: 3, coins: 77 }), 8)).toMatchObject({ coins: 77, jobs: newJobs() });
   });
 });

@@ -12,6 +12,13 @@ export const CAR_INFO: Record<CarId, Info> = {
   roadster: ['The Midlife', 'Red, loud, and fooling absolutely nobody.'],
   shark: ['Loan Shark', 'All corners. 84 easy payments remaining.'],
   evader: ['Tax Evader', 'Outruns everything except the paperwork.'],
+  truck: ['Mud Mule', 'Half truck, half rust, all pull.'],
+  van: ['Brain Freeze', 'Chilly, heavy and quicker than it looks.'],
+  frank: ['Fast Frank', 'Extra mustard. No speed limiter.'],
+  chiron: ['Bugatti Chiron', 'Sixteen cylinders. One very expensive shortcut.'],
+  jesko: ['Koenigsegg Jesko', 'Runs out of road before it runs out of gears.'],
+  skipper: ['Ship Happens', 'Won a boat race. On a mountain.'],
+  bubble: ['Bubble Trouble', 'Big wheels, soft springs, zero dignity.'],
 };
 export const DRIVER_INFO: Record<Look['body'], Info> = {
   guy: ['This Guy', 'Full licence. Partial attention.'],
@@ -20,10 +27,13 @@ export const DRIVER_INFO: Record<Look['body'], Info> = {
 export const HAT_NAMES: Record<Look['hat'], string> = { helmet: 'Helmet', beanie: 'Bobble hat', cowboy: 'Cowboy hat', cone: 'Traffic cone', crown: 'Crown', duck: 'Rubber duck', none: 'No hat' };
 export const MAP_INFO: Record<MapId, Info> = {
   country: ['Back of Beyond', 'Rolling hills and unhelpful road signs.'],
-  desert: ['Dead Clutch Desert', 'Big dunes, loose sand, and petrol is a rumour.'],
-  snow: ['Mount Nope', 'Ice everywhere. Brakes are a suggestion.'],
-  moon: ['Moon, Probably', 'Low gravity, lower standards.'],
-  volcano: ['Hot Mess', 'Steep, crowded, and technically on fire.'],
+  desert: ['Dead Clutch Desert', 'Build speed over dunes to cross soft sand.'],
+  snow: ['Mount Nope', 'Brake before the ice chute. Watch the ski jump.'],
+  moon: ['Moon, Probably', 'Float over crater rims and launch pads.'],
+  volcano: ['Hot Mess', 'Climb basalt stairs and ride the lava teeth.'],
+  canyon: ['Sunset Canyon', 'Climb the mesas. Ease off before the bridges.'],
+  bog: ['The Squelch', 'Carry speed through mud and tangled roots.'],
+  aurora: ['Aurora Ice', 'Slide across frozen lakes into deep bowls.'],
 };
 
 /** Picture names, and what they are called. */

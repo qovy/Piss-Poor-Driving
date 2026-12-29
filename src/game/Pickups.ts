@@ -43,6 +43,18 @@ export class Pickups {
     return taken;
   }
 
+  /** Pulls coins inside `radius` towards a point at `pull` metres per second. Fuel cans stay where they are. */
+  attract(x: number, y: number, radius: number, pull: number, dt: number): void {
+    if (radius <= 0 || pull <= 0) return;
+    for (const p of this.active.values()) {
+      if (p.kind !== 'coin') continue;
+      const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+      if (d > radius || d < 1e-6) continue;
+      const step = Math.min(d, pull * dt);
+      p.x += (dx / d) * step; p.y += (dy / d) * step;
+    }
+  }
+
   /** Metres to the nearest can ahead, or to where the next one is planned. */
   nextCan(carX: number): number {
     let best = this.nextCanX;

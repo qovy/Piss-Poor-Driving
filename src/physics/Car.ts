@@ -6,13 +6,13 @@ import { GROUND, LOOSE } from './TerrainBodies';
 import { Parts, SCRAP } from './Parts';
 import { TrackedBody } from './TrackedBody';
 
-export interface Controls { gas: boolean; brake: boolean; boost?: boolean }
+export interface Controls { gas: boolean; brake: boolean; nitro?: boolean }
 
 const CAR_GROUP = -1;
 export const CAR = 'car';
 const polygon = (points: readonly number[][]) => new Polygon(points.map(([a, b]) => new Vec2(a!, b!)));
 
-interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean; bottomed: boolean }
+interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean; bottomed: boolean; compression: number }
 
 /** Corners run anticlockwise, so inside is left of every edge. */
 function nearPolygon(p: Vec2, corners: readonly Vec2[], r: number): boolean {
@@ -47,6 +47,8 @@ export class Car {
   shockAt = new Vec2();
   private readonly knocks: Array<{ x: number; y: number; nx: number; ny: number; speed: number }> = [];
   private readonly lastVelocity = new Vec2();
+  /** Share of every knock soaked up by the roll cage, 0 to 1. */
+  armour = 0;
   /** How far the springs settle under the car's own weight. */
   private readonly droop: number;
   private throttle = 0;
@@ -80,7 +82,7 @@ export class Car {
       shape: new Circle(w.radius), density: w.mass / (Math.PI * w.radius ** 2), filterGroupIndex: CAR_GROUP,
     });
     const joint = world.createJoint(new WheelJoint({ enableMotor: true }, chassis, body, pos, new Vec2(0, 1)))!;
-    return { tracked: new TrackedBody(body), joint, share: 0, grounded: false, bottomed: false };
+    return { tracked: new TrackedBody(body), joint, share: 0, grounded: false, bottomed: false, compression: 0 };
   }
 
   /** Pushes live-editable values into the physics bodies. */
@@ -130,13 +132,13 @@ export class Car {
     return hit;
   }
 
-  step(dt: number, controls: Controls, enginePower: number): void {
+  /** nitroPower and nitroSpeed are extra shares of pull and top speed while boosting; 0 = none. */
+  step(dt: number, controls: Controls, enginePower: number, nitroPower = 0, nitroSpeed = 0): void {
     for (const w of this.wheels) w.grounded = touchesGround(w.tracked.body);
     this.airTime = this.rear.grounded || this.front.grounded ? 0 : this.airTime + dt;
-    if (controls.boost) this.push();
-    this.drive(dt, controls, enginePower);
+    this.drive(dt, controls, enginePower, nitroPower, nitroSpeed);
     this.tilt(controls, enginePower);
-    this.stiffenAtLimit();
+    this.stiffenAtLimit(dt);
     this.driver.step();
     this.suffer(dt);
   }
@@ -160,9 +162,10 @@ export class Car {
   private suffer(dt: number): void {
     let bent = false;
     for (const k of this.knocks) {
-      this.parts.hit(k.x, k.y, k.speed);
-      if (this.bodywork.hit(k.x, k.y, k.nx, k.ny, k.speed)) bent = true;
-      if (k.speed > this.shock) { this.shock = k.speed; this.shockAt = this.chassis.body.getWorldPoint(new Vec2(k.x, k.y)); }
+      const speed = k.speed * (1 - this.armour);
+      this.parts.hit(k.x, k.y, speed);
+      if (this.bodywork.hit(k.x, k.y, k.nx, k.ny, speed)) bent = true;
+      if (speed > this.shock) { this.shock = speed; this.shockAt = this.chassis.body.getWorldPoint(new Vec2(k.x, k.y)); }
     }
     this.knocks.length = 0;
     if (bent) this.reshape();
@@ -201,18 +204,11 @@ export class Car {
     this.lostRoof = new TrackedBody(body);
   }
 
-  /** The boost: a shove along the nose, on the road or off it, that fades near its own top speed. */
-  private push(): void {
-    const { boost: b, engine: e, wheels: w, chassis: c } = this.t, body = this.chassis.body;
-    const room = Math.min(1, Math.max(0, 1 - this.forwardSpeed / (e.topSpeed * b.topSpeed)) * 4);
-    body.applyForceToCenter(body.getWorldVector(new Vec2(b.push * room * (c.mass + 2 * w.mass), 0)), true);
-  }
-
-  private drive(dt: number, { gas, brake, boost }: Controls, power: number): void {
+  private drive(dt: number, { gas, brake }: Controls, power: number, nitroPower = 0, nitroSpeed = 0): void {
     const e = this.t.engine;
     const speed = this.forwardSpeed;
     // Pressing both pedals brakes.
-    const wantGas = (gas || !!boost) && !brake && power > 0;
+    const wantGas = gas && !brake && power > 0;
     const braking = brake && speed > e.reverseBelowSpeed;
     const reversing = brake && !braking && !gas && power > 0;
     this.throttle = wantGas || reversing ? Math.min(1, this.throttle + dt / Math.max(0.01, e.throttleRise)) : 0;
@@ -221,10 +217,11 @@ export class Car {
       let target = 0;
       let torque = e.coastTorque * w.share;
       if (wantGas) {
-        target = (-e.topSpeed * (boost ? this.t.boost.topSpeed : 1)) / this.t.wheels.radius;
-        // Strong pull at low speed, tapering off near the top.
-        const fade = 1 - 0.55 * Math.min(1, Math.max(0, speed / e.topSpeed)) ** 2;
-        torque = e.torque * w.share * fade * this.throttle;
+        const top = e.topSpeed * (1 + nitroSpeed);
+        target = -top / this.t.wheels.radius;
+        // Strong pull at low speed, tapering off near the top. Nitro adds pull all the way up.
+        const fade = 1 - 0.42 * Math.min(1, Math.max(0, speed / top)) ** 2;
+        torque = e.torque * (1 + nitroPower) * w.share * fade * this.throttle;
       } else if (reversing) {
         target = e.reverseSpeed / this.t.wheels.radius;
         torque = e.reverseTorque * w.share * this.throttle;
@@ -232,6 +229,12 @@ export class Car {
         torque = e.brakeTorque * 0.5;
       }
       if (!w.grounded && (wantGas || reversing)) torque *= e.airSpinShare;
+      // Ease off a spinning driven wheel without taking power away from the other axle.
+      if (wantGas && w.grounded) {
+        const tread = -w.joint.getJointSpeed() * this.t.wheels.radius;
+        const slip = Math.max(0, tread - Math.max(0, speed) - 2);
+        torque *= 1 - 0.3 * Math.min(1, slip / 6);
+      }
       w.joint.setMotorSpeed(target);
       w.joint.setMaxMotorTorque(torque);
     }
@@ -243,12 +246,17 @@ export class Car {
     const c = this.t.chassis;
     body.setAngularDamping(c.angularDamping);
     const dir = (gas ? 1 : 0) - (brake ? 1 : 0);
+    // Squeeze both pedals to arrest rotation without auto-levelling the car.
+    if (gas && brake && this.airborne) {
+      body.setAngularDamping(c.angularDamping + 3 * a.restDamping);
+      return;
+    }
     if (dir === 0 || (power <= 0 && !this.airborne)) {
       if (this.airborne) body.setAngularDamping(c.angularDamping + a.restDamping);
       return;
     }
     const inAir = Math.min(1, this.airTime / Math.max(0.01, a.blendTime));
-    const blend = a.groundTiltShare + (1 - a.groundTiltShare) * inAir;
+    const blend = a.groundTiltShare + (1 - a.groundTiltShare) * (1 - (1 - inAir) ** 2);
     // Fade out near the spin limit; full strength when countering a spin.
     const room = Math.min(1, Math.max(0, 1 - (dir * body.getAngularVelocity()) / a.maxSpin) * 2);
     const against = this.airborne ? Math.min(1, Math.max(0, (-dir * body.getAngularVelocity()) / a.maxSpin)) : 0;
@@ -256,13 +264,21 @@ export class Car {
     body.applyTorque(dir * a.tiltTorque * blend * room * boost, true);
   }
 
-  private stiffenAtLimit(): void {
+  private stiffenAtLimit(dt: number): void {
     const s = this.t.suspension;
     for (const w of this.wheels) {
-      const squash = Math.max(0, w.joint.getJointTranslation() - this.droop) / s.travel;
+      // WheelJoint.getJointSpeed() measures axle spin, not spring travel.
+      const compression = w.joint.getJointTranslation() - this.droop;
+      const rate = (compression - w.compression) / dt;
+      w.compression = compression;
+      const squash = Math.max(0, compression) / s.travel;
+      // Let the tyre move up over bumps, then slow the rebound on deep landings.
+      const depth = Math.min(1, squash);
+      w.joint.setSpringDampingRatio(s.damping * (1 + depth * (rate < 0 ? 0.35 : -0.12)));
       // A landing that uses up the springs is felt by everything bolted on nearby.
-      if (squash > this.t.damage.landingFrom && !w.bottomed) this.knocks.push({ x: w === this.rear ? this.t.wheels.rearX : this.t.wheels.frontX, y: 0.2, nx: 0, ny: 0, speed: w.joint.getJointSpeed() * this.t.damage.landing });
-      w.bottomed = squash > this.t.damage.landingFrom * 0.7;
+      // Slow load transfer during acceleration should never damage a car.
+      if (rate > 3 && squash > this.t.damage.landingFrom && !w.bottomed) this.knocks.push({ x: w === this.rear ? this.t.wheels.rearX : this.t.wheels.frontX, y: 0.2, nx: 0, ny: 0, speed: rate * this.t.damage.landing });
+      w.bottomed = squash > this.t.damage.landingFrom * (w.bottomed ? 0.7 : 1);
       w.joint.setSpringFrequencyHz(s.frequency * Math.sqrt(1 + s.bumpStop * squash * squash));
     }
   }

@@ -1,5 +1,6 @@
 import { defaultLook, readLook, type Look } from '../config/looks';
 import { newJobs, readJobs, type JobsData } from '../game/Jobs';
+import { defaultPedals, defaultStyle, readPedals, readStyle, type CarStyle, type PedalStyle } from '../config/customise';
 import { CAR_IDS, MAP_IDS, type CarId, type MapId } from '../config/tuning';
 
 export const UPGRADE_IDS = ['engine', 'suspension', 'tyres', 'tank'] as const;
@@ -8,18 +9,31 @@ export type UpgradeLevels = Record<UpgradeId, number>;
 
 export const noUpgrades = (): UpgradeLevels => ({ engine: 0, suspension: 0, tyres: 0, tank: 0 });
 
+/** The separate Hill Climb style extras, bought per car. */
+export const BOOST_IDS = ['magnet', 'nitro', 'airTime', 'coinBonus', 'armour'] as const;
+export type BoostId = (typeof BOOST_IDS)[number];
+export type BoostLevels = Record<BoostId, number>;
+
+export const noBoosts = (): BoostLevels => ({ magnet: 0, nitro: 0, airTime: 0, coinBonus: 0, armour: 0 });
+
 export interface SaveData {
-  version: 2;
+  version: 3;
   coins: number;
   /** What the player has picked. Always something they own. */
   car: CarId;
   map: MapId;
   /** Owned cars and their upgrades. */
   cars: Partial<Record<CarId, UpgradeLevels>>;
+  /** Owned cars and their boost kit levels. Kept beside cars so old saves and tests read the same. */
+  boosts: Partial<Record<CarId, BoostLevels>>;
   /** Unlocked maps and the best distance on each. */
   maps: Partial<Record<MapId, number>>;
   /** How the driver looks. Saves from before this existed get the default. */
   look: Look;
+  /** Paint, decals and bolt-ons, per car. Cars without an entry use the stock look. */
+  custom: Partial<Record<CarId, CarStyle>>;
+  /** Size, place and opacity of the on-screen pedals. */
+  pedals: PedalStyle;
   sound: boolean;
   jobs: JobsData;
 }
@@ -28,15 +42,18 @@ export const SAVE_KEY = 'piss-poor-driving.save';
 const LIMIT = 1e9;
 
 export function emptySave(): SaveData {
-  return { version: 2, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, maps: { country: 0 }, look: defaultLook(), sound: true, jobs: newJobs() };
+  return {
+    version: 3, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, boosts: { banger: noBoosts() },
+    maps: { country: 0 }, look: defaultLook(), custom: {}, pedals: defaultPedals(), sound: true, jobs: newJobs(),
+  };
 }
 
 const whole = (v: unknown, max: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0;
-const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? v as Record<string, unknown> : {});
+const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
 /** Turns anything found in storage into a safe save, keeping whatever is usable. */
-export function readSave(text: string | null, maxLevel: number): SaveData {
+export function readSave(text: string | null, maxLevel: number, maxBoost = 10): SaveData {
   const save = emptySave();
   let raw: unknown;
   try { raw = JSON.parse(text ?? ''); } catch { return save; }
@@ -44,17 +61,28 @@ export function readSave(text: string | null, maxLevel: number): SaveData {
   save.coins = whole(r.coins, LIMIT);
   // Version 1 had a single car and a single map.
   const cars = record(r.cars ?? { banger: r.upgrades });
+  const boosts = record(r.boosts);
   const maps = record(r.maps ?? { country: r.best });
   for (const id of CAR_IDS) {
     if (!(id in cars)) continue;
     const from = record(cars[id]), levels = noUpgrades();
     for (const u of UPGRADE_IDS) levels[u] = whole(from[u], maxLevel);
     save.cars[id] = levels;
+    const kit = record(boosts[id]), b = noBoosts();
+    for (const k of BOOST_IDS) b[k] = whole(kit[k], maxBoost);
+    save.boosts[id] = b;
   }
   for (const id of MAP_IDS) if (id in maps) save.maps[id] = whole(maps[id], LIMIT);
   save.car = CAR_IDS.find((id) => id === r.car && save.cars[id]) ?? save.car;
   save.map = MAP_IDS.find((id) => id === r.map && save.maps[id] !== undefined) ?? save.map;
   save.look = readLook(record(r.look));
+  const custom = record(r.custom);
+  for (const id of CAR_IDS) {
+    if (!save.cars[id] || !(id in custom)) continue;
+    const style = readStyle(custom[id]);
+    if (JSON.stringify(style) !== JSON.stringify(defaultStyle())) save.custom[id] = style;
+  }
+  save.pedals = readPedals(r.pedals);
   save.sound = r.sound !== false;
   save.jobs = readJobs(r.jobs);
   return save;
@@ -66,10 +94,10 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 export class SaveStore {
   readonly data: SaveData;
 
-  constructor(private readonly storage: Storage | null, maxLevel: number) {
+  constructor(private readonly storage: Storage | null, maxLevel: number, maxBoost = 10) {
     let text: string | null = null;
     try { text = storage?.getItem(SAVE_KEY) ?? null; } catch { /* storage blocked */ }
-    this.data = readSave(text, maxLevel);
+    this.data = readSave(text, maxLevel, maxBoost);
   }
 
   addCoins(n: number): void { this.data.coins = Math.min(LIMIT, this.data.coins + Math.max(0, Math.floor(n))); }
@@ -93,4 +121,14 @@ export class SaveStore {
 /** Reading the property itself can throw when a browser blocks storage. */
 export function browserStorage(): Storage | null {
   try { return window.localStorage; } catch { return null; }
+}
+
+/** The look of a car: what the player chose, with stock filling any gaps. */
+export function styleOf(save: SaveData, car: CarId = save.car): CarStyle {
+  return save.custom[car] ?? defaultStyle();
+}
+
+/** The boost kit of a car. Cars never bought have none. */
+export function boostsOf(save: SaveData, car: CarId = save.car): BoostLevels {
+  return save.boosts[car] ?? noBoosts();
 }

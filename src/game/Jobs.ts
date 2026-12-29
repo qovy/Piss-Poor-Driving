@@ -1,7 +1,7 @@
 import type { Tuning } from '../config/tuning';
 
 /** In the order they are handed out. */
-export const JOB_KINDS = ['distance', 'perfect', 'flips', 'air', 'coins', 'wheelie', 'total', 'combo', 'cans', 'close'] as const;
+export const JOB_KINDS = ['distance', 'perfect', 'flips', 'air', 'coins', 'wheelie', 'total', 'combo', 'cans', 'close', 'cops', 'escapes'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 /** Jobs to be done in a single run, or a single go. The rest add up over many. */
@@ -18,6 +18,8 @@ const WORDS: Record<JobKind, (n: number) => string> = {
   total: (n) => `Drive ${n.toLocaleString('en')} m in total`,
   combo: (n) => `Chain ${n} tricks in a row`,
   cans: (n) => `Grab ${s(n, 'fuel can')} in one run`,
+  cops: (n) => `Get ${s(n, 'police car')} written off`,
+  escapes: (n) => `Shake off the police ${n === 1 ? 'once' : `${n} times`}`,
   close: (n) => `Survive ${s(n, 'close shave')}`,
 };
 

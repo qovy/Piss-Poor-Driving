@@ -4,7 +4,7 @@ import type { Chunk, ChunkListener } from '../terrain/ChunkManager';
 import { APRON, type Hazard } from '../terrain/hazards';
 import { hash } from '../terrain/noise';
 import type { TerrainGenerator } from '../terrain/TerrainGenerator';
-import { CAR, type Car } from './Car';
+import { CAR, COP } from './Car';
 import { DECK, GROUND, LOOSE, ROAD } from './TerrainBodies';
 import { TrackedBody } from './TrackedBody';
 
@@ -50,14 +50,15 @@ export class Hazards implements ChunkListener {
   }
 
   /** Loose things break up instead of wedging under the car. */
-  step(dt: number, car: Car): void {
+  step(dt: number): void {
     for (const p of this.pieces) {
       const { body } = p.tracked;
       if (!body.isDynamic()) continue;
       p.tracked.remember();
       if (body.getUserData() !== LOOSE) continue;
-      if (touchesCar(body)) {
-        const v = car.velocity, w = body.getLinearVelocity();
+      const hit = carOn(body);
+      if (hit) {
+        const v = hit.getLinearVelocity(), w = body.getLinearVelocity();
         p.shoved += dt;
         if (p.shoved > this.t.smashAfter || (p.shoved > dt * 2 && Math.hypot(v.x - w.x, v.y - w.y) > this.t.smashSpeed)) this.remove(p, true);
       } else if (body.getPosition().y < this.terrain.heightAt(body.getPosition().x) - 8) this.remove(p);
@@ -159,7 +160,8 @@ export class Hazards implements ChunkListener {
   }
 }
 
-function touchesCar(body: Body): boolean {
-  for (let c = body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.other?.getUserData() === CAR) return true;
-  return false;
+/** Whatever part of a car is touching this. */
+function carOn(body: Body): Body | null {
+  for (let c = body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && (c.other?.getUserData() === CAR || c.other?.getUserData() === COP)) return c.other;
+  return null;
 }

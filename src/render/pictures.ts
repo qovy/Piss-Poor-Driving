@@ -33,8 +33,10 @@ const ofMap = (id: MapId) => {
   return [`${id}-sky`, `${id}-ground`, `${id}-bank`, `${id}-gully`, ...Object.values(t.hazards), ...t.layers.map((l) => l.art), ...t.props, ...t.foreground];
 };
 
-export function picturesFor(car: CarId, map: MapId, look: Look): string[] {
-  return [...new Set([...ALWAYS, ...picturesOf(look), ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...(CAR_LOOKS[car].roof ? [`${car}-roof-back`, `${car}-roof`] : []), ...PARTS[car]!.map((p) => `${car}-part-${p.name}`), ...ofMap(map)])];
+const POLICE = ['body', 'rear', 'front', ...PARTS.cruiser!.map((p) => `part-${p.name}`)].map((n) => `cruiser-${n}`);
+
+export function picturesFor(car: CarId, map: MapId, look: Look, chase = false): string[] {
+  return [...new Set([...ALWAYS, ...(chase ? POLICE : []), ...picturesOf(look), ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...(CAR_LOOKS[car].roof ? [`${car}-roof-back`, `${car}-roof`] : []), ...PARTS[car]!.map((p) => `${car}-part-${p.name}`), ...ofMap(map)])];
 }
 
 /** Loads whatever is missing. Rejects if any picture cannot be fetched. */

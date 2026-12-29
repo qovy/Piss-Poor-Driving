@@ -6,7 +6,9 @@ import { BLAME } from './hazardNames';
 import { jobNote } from './JobNote';
 
 export interface RunResult {
-  cause: 'crashed' | 'stopped'; culprit: HazardKind | null; distance: number; best: number; record: boolean; goal: string | null;
+  /** Whether the police were involved. */
+  chase: boolean;
+  cause: 'crashed' | 'stopped' | 'busted'; culprit: HazardKind | null; distance: number; best: number; record: boolean; goal: string | null;
   /** Coins by where they came from. */
   found: number; tricks: number; bonuses: number;
   combo: number; jobs: readonly JobView[];
@@ -33,7 +35,7 @@ export class GameOver {
     const card = el('div', 'report');
     const papers = el('div', 'papers', '', card);
     const form = el('div', 'form', '', papers);
-    el('h2', '', 'Incident report', form);
+    el('h2', '', r.chase ? 'Police report' : 'Incident report', form);
     el('p', 'joke', this.lines.pick(r.record ? 'record' : r.cause), form);
     const rows = el('dl', '', '', form);
     const row = (name: string, value: string) => { const d = el('div', '', '', rows); el('dt', '', name, d); return el('dd', '', value, d); };
@@ -48,8 +50,8 @@ export class GameOver {
     const from = [[r.found, 'found'], [r.tricks, 'from tricks'], [r.bonuses, 'in bonuses']] as const;
     if (r.tricks || r.bonuses) el('small', '', from.filter(([n]) => n > 0).map(([n, what]) => `${n.toLocaleString('en')} ${what}`).join(', '), coins);
     if (r.combo > 1) row('Best chain', `${r.combo} tricks in a row`);
-    row('Blamed on', r.cause === 'stopped' ? 'An empty tank' : r.culprit ? BLAME[r.culprit] : 'The driver');
-    el('div', r.record ? 'stamp good' : 'stamp', r.record ? 'New record' : r.cause === 'crashed' ? 'Wrecked' : 'Out of fuel', form);
+    row('Blamed on', r.cause === 'busted' ? 'The whole police force' : r.cause === 'stopped' ? 'An empty tank' : r.culprit ? BLAME[r.culprit] : 'The driver');
+    el('div', r.record ? 'stamp good' : 'stamp', r.record ? 'New record' : r.cause === 'crashed' ? 'Wrecked' : r.cause === 'busted' ? 'Busted' : 'Out of fuel', form);
     jobNote(r.jobs, papers);
     if (r.goal) el('p', 'goal price', r.goal, card);
     card.append(this.buttons);

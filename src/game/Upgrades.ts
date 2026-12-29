@@ -1,4 +1,4 @@
-import { PARTS, CARS, MAPS, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
+import { CRUISER, PARTS, CARS, MAPS, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
 import { noBoosts, noUpgrades, type BoostId, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 
 /** Price of the next level, or null when fully upgraded. */
@@ -84,6 +84,20 @@ export function applyLoadout(base: Tuning, levels: UpgradeLevels, out: Tuning, c
   out.tyres.grip *= boost(levels.tyres, u.tyreGrip);
   out.engine.brakeTorque *= boost(levels.tyres, u.tyreBraking);
   out.fuel.capacity *= boost(levels.tank, u.tankCapacity);
+  return out;
+}
+
+/** Tuning for the police car on this map. It keeps up with whatever the player drives, and with their upgrades. */
+export function policeTuning(base: Tuning, player: Tuning, out: Tuning, map: MapId = 'country'): Tuning {
+  for (const k of Object.keys(base) as Array<keyof Tuning>) Object.assign(out[k], base[k]);
+  out.chassis.outline = out.chassis.open = CRUISER.outline;
+  out.chassis.parts = PARTS.cruiser!;
+  apply(CRUISER.set, out, (_, v) => v);
+  for (const v of [CRUISER, MAPS[map] as Variant]) apply(v.scale, out, (now, by) => now * by);
+  const { edge, morePull } = base.chase, mine = out.engine, theirs = player.engine;
+  mine.torque = Math.min(mine.torque * morePull, Math.max(mine.torque, (theirs.torque / player.chassis.mass) * out.chassis.mass * edge));
+  mine.topSpeed = Math.max(mine.topSpeed, theirs.topSpeed * edge);
+  out.tyres.grip = Math.max(out.tyres.grip, player.tyres.grip);
   return out;
 }
 

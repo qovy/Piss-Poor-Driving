@@ -4,10 +4,10 @@ import type { Sound } from '../../src/audio/Sound';
 import { RATE, SOUNDS, engine, engineLayer, layerSpeeds, type SoundName } from '../../src/audio/synth';
 import { CAR_IDS, DEFAULT_TUNING, MAP_IDS, cloneTuning, type CarId, type MapId } from '../../src/config/tuning';
 import { Simulation } from '../../src/game/Simulation';
-import { applyLoadout } from '../../src/game/Upgrades';
-import { noUpgrades, readSave } from '../../src/save/SaveStore';
+import { applyLoadout, policeTuning } from '../../src/game/Upgrades';
+import { noBoosts, noUpgrades, readSave } from '../../src/save/SaveStore';
 
-const LOOPS = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire', 'spool'];
+const LOOPS = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire', 'spool', 'siren'];
 const tuned = (car: CarId = 'banger', map: MapId = 'country') => applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), car, map);
 const peak = (s: Float32Array) => s.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const loudness = (s: Float32Array) => Math.sqrt(s.reduce((m, v) => m + v * v, 0) / s.length);
@@ -85,6 +85,19 @@ describe('what a run sounds like', () => {
     expect(s.state).toBe('stopped');
     expect(r.loops.engine).toBe(0);
     expect(r.played.filter((n) => n === 'sputter' || n === 'womp')).toEqual(['sputter', 'womp']);
+  });
+
+  it('the police are heard coming, and stop once they have you', () => {
+    const t = tuned(), s = new Simulation(t, 2, noBoosts(), policeTuning(DEFAULT_TUNING, t, cloneTuning())), r = recorder(), d = new DriveSounds(r.sound, s, t);
+    const go = (seconds: number, gas: boolean) => { for (let i = 0; i < seconds * 60; i++) { for (let k = 0; k < 2; k++) s.step({ gas, brake: false }); d.update(1 / 60, { gas, brake: false }); for (const e of s.takeEvents()) d.heard(e); } };
+    go(0.3, true);
+    expect(r.loops.siren).toBe(0);
+    go(4.5, false);
+    expect(r.loops.siren).toBeGreaterThan(0.1);
+    go(20, false);
+    expect(s.state).toBe('busted');
+    expect(r.loops.siren).toBe(0);
+    expect(r.played.filter((n) => n === 'busted')).toHaveLength(1);
   });
 
   it('a wreck is loud, once', () => {

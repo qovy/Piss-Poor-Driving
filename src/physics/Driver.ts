@@ -20,6 +20,7 @@ export class Driver {
   private readonly neck: RevoluteJoint;
   private readonly cfg: Tuning['driver'];
   limp = false;
+  private gone = false;
 
   constructor(private readonly world: World, private readonly chassis: Body, private readonly t: Tuning, private readonly group: number) {
     const cfg = this.cfg = t.driver;
@@ -49,7 +50,7 @@ export class Driver {
   }
 
   step(): void {
-    if (this.limp) return;
+    if (this.limp || this.gone) return;
     const c = this.cfg;
     spring(this.hip, this.chassis, this.torso.body, c.leanStiffness, c.leanDamping);
     spring(this.neck, this.torso.body, this.head.body, c.neckStiffness, c.neckDamping);
@@ -106,7 +107,15 @@ export class Driver {
     return body;
   }
 
+  /** For cars whose driver is part of the picture: nobody to simulate. Must not be called during a physics step. */
+  leave(): void {
+    this.gone = true;
+    this.world.destroyBody(this.head.body);
+    this.world.destroyBody(this.torso.body);
+  }
+
   forEachBody(fn: (b: TrackedBody) => void): void {
+    if (this.gone) return;
     fn(this.torso); fn(this.head);
     for (const l of this.limbs) fn(l.body);
   }

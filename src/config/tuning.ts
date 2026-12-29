@@ -251,7 +251,7 @@ export const DEFAULT_TUNING = {
     comboMax: 5,
   },
   /** How much of the nitro tank tricks and coins fill: per flip, landing or shave, per second, and per coin. */
-  charge: { flip: 0.35, perfect: 0.12, close: 0.2, air: 0.1, wheelie: 0.14, coin: 0.006 },
+  charge: { cop: 0.3, escape: 0.2, flip: 0.35, perfect: 0.12, close: 0.2, air: 0.1, wheelie: 0.14, coin: 0.006 },
   /** Goals for each job, one after the other, and what finishing the first, second... of a kind pays. */
   jobs: {
     distance: [150, 300, 500, 800, 1200, 1800, 2500],
@@ -264,7 +264,62 @@ export const DEFAULT_TUNING = {
     combo: [2, 3, 4, 5, 6],
     cans: [2, 3, 4, 6, 8],
     close: [1, 2, 4, 8],
+    cops: [1, 3, 6, 12],
+    escapes: [1, 3, 6, 12],
     pay: [100, 200, 350, 550, 800, 1200],
+  },
+  /** A police chase. Distances in metres, times in seconds. */
+  chase: {
+    /** Until the first car turns up, and until the next once one has gone. A second joins from `secondFrom` metres. */
+    firstAfter: 3,
+    nextAfter: 6,
+    secondFrom: 350,
+    /** How far back they arrive, how far behind they give up, and how far back a wreck is cleared away. */
+    behind: 19,
+    leash: 42,
+    /** The road starts at a wall. No police car is put further left than this. */
+    firstRoad: -11,
+    forgetWreck: 40,
+    /** Road kept behind the player for them to drive on, in chunks. */
+    chunksBehind: 2,
+    /** Give up after being stuck this long; the next car then comes this soon. */
+    stuckFor: 5,
+    lostFor: 2.5,
+    /** Nearer to the bumper than `reach` for `bustTime` seconds is busted. It wears off in `easeTime`. */
+    reach: 2.6,
+    bustTime: 3.6,
+    easeTime: 2.4,
+    /** Shaking them off after being this nearly caught is worth coins. */
+    scare: 0.35,
+    /** How boldly they take hazards: 1 is careful. Grows with every kilometre, and when far behind. */
+    nerve: 0.95,
+    nervePerKm: 0.35,
+    nerveMost: 1.45,
+    nerveBehind: 0.3,
+    farBehind: 14,
+    /** Cruising speed in m/s, and what every kilometre adds. */
+    pace: 7.6,
+    pacePerKm: 4,
+    /** Their pull and top speed compared with the player's car, and the most extra pull they get to match it. */
+    edge: 1.1,
+    morePull: 1.5,
+    braking: 5,
+    spacing: 0.7,
+    /** At first they only follow: this much further back, until `shyFor` metres. Unless the player dawdles below `slow` m/s. */
+    shy: 5,
+    shyFor: 260,
+    slow: 2.5,
+    /** Bumps from behind: how near, how often, and how hard in m/s. Only dents, never a shove. */
+    ramGap: 1,
+    ramEvery: 1.2,
+    ramLeast: 0.7,
+    ramMost: 1.9,
+    /** What a coin is worth with the police watching, and the pay for losing them, in coins of the map. */
+    coinPay: 2,
+    wreckPay: 12,
+    escapePay: 8,
+    /** Seconds to enjoy being caught before the report. */
+    showTime: 1.1,
   },
   /** Medals for distance, on every map, and what they pay. */
   medals: { at: [500, 1000, 2000], pay: [200, 500, 1200] },
@@ -441,6 +496,9 @@ export const DEFAULT_TUNING = {
     /** Where the car sits: 0 = left or top, 1 = right or bottom. */
     carScreenX: 0.36,
     carScreenY: 0.54,
+    /** The same with the police near, and how fast it gets there. The road ahead stays in view. */
+    chasedScreenX: 0.52,
+    placeSpeed: 1.6,
     followSpeed: 6,
     zoomOutSpeed: 4,
     zoomInSpeed: 1,
@@ -690,6 +748,18 @@ export const MAPS = {
     scale: { voice: { squeal: 0, air: 1.35 }, tyres: { grip: 0.64 }, chassis: { friction: 0.3 }, terrain: { hillLength: 1.32, rollLength: 1.2, maxSlopeStart: 0.86, maxSlopeEnd: 0.84, bumpWeightEnd: 0.45 }, hazards: { gapStart: 1.05, gapEnd: 1.02, bridgeSag: 1.2, ravineDepth: 1.08, kickerLength: 1.05 }, fuel: { canGapStart: 1.12, canGapEnd: 1.12 }, coins: { value: 2 } },
   },
 } satisfies Record<string, Variant>;
+
+/** The police car. Nobody gets to buy one. */
+export const CRUISER = {
+  outline: [[-1.8, 0.05], [-1.7, -0.3], [1.72, -0.3], [1.86, -0.1], [1.74, 0.2], [0.42, 0.68], [-0.78, 0.68], [-1.76, 0.24]],
+  set: {
+    chassis: { mass: 135, inertia: 135, comX: 0.05, comY: -0.24 },
+    wheels: { radius: 0.42, mass: 11, rearX: -1.12, frontX: 1.14, y: -0.42 },
+    damage: { engineX: 1.25, engineY: 0.12 },
+    driver: { seatX: 0, seatY: -0.3, neckLength: 0.24, headRadius: 0.2, neckLimit: 0.2, leanLimit: 0.15 },
+  },
+  scale: { engine: { torque: 1.4, reverseTorque: 1.2, brakeTorque: 1.4 }, air: { tiltTorque: 1.7 } },
+} satisfies Omit<Variant, 'price'> & { outline: number[][] };
 
 export type CarId = keyof typeof CARS;
 export type MapId = keyof typeof MAPS;

@@ -70,6 +70,11 @@ export class DriveSounds {
     const moving = Math.min(1, car.velocity.length() / 9);
     const drags = moving > 0.15 && (touchesGround(car.chassis.body) || car.parts.all.some((p) => p.state === 'loose' && touchesGround(p.tracked!.body)));
     sound.set('scrape', drags ? 0.25 + 0.45 * moving : 0, 0.7 + moving * 0.5);
+    if (sim.police) {
+      // Louder the nearer they are, and never quite steady.
+      const near = driving && Number.isFinite(sim.police.gap) ? Math.max(0, 1 - sim.police.gap / 32) : 0;
+      sound.set('siren', 0.34 * near ** 1.5, 1 + 0.02 * near);
+    }
     sound.set('fire', car.parts.engine > t.damage.fireFrom ? 0.8 : 0);
 
     // Landing on the wheels. The harder ones also count as a knock.
@@ -127,6 +132,7 @@ export class DriveSounds {
     }
     if (e.type === 'stunt') this.sound.play('stunt', 0.5, 2 ** (Math.min(5, e.stunt.combo - 1) / 6));
     if (e.type === 'end' && e.state === 'crashed') { this.sound.play('smash', 1); this.sound.play('whistle', 0.16); }
+    if (e.type === 'end' && e.state === 'busted') this.sound.play('busted', 0.7);
     if (e.type === 'end' && e.state === 'stopped') this.sound.play('womp', 0.6);
   }
 }

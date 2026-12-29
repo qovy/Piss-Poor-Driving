@@ -8,6 +8,8 @@ const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : 
 export interface CameraTarget {
   x: number; y: number; speedX: number; topSpeed: number;
   groundAt(x: number): number;
+  /** Something behind the car is worth seeing. */
+  chased?: boolean;
 }
 
 /**
@@ -15,11 +17,11 @@ export interface CameraTarget {
  * is about to land on inside the picture, zooming out as far as that needs.
  */
 export class FollowCamera {
-  private y = 0; private lead = 0; private height = 0;
+  private place: number; private y = 0; private lead = 0; private height = 0;
   private ready = false;
   private shaking = 0; private clock = 0;
 
-  constructor(private readonly cam: Phaser.Cameras.Scene2D.Camera, private readonly cfg: Tuning['camera']) {}
+  constructor(private readonly cam: Phaser.Cameras.Scene2D.Camera, private readonly cfg: Tuning['camera']) { this.place = cfg.carScreenX; }
 
   /** How far down the road must stay visible at this speed. */
   static lookDistance(cfg: Tuning['camera'], speedX: number): number {
@@ -39,11 +41,12 @@ export class FollowCamera {
       high = Math.max(high, g + c.roadMargin);
     }
 
+    this.place += ((t.chased ? c.chasedScreenX : c.carScreenX) - this.place) * ease(c.placeSpeed, dt);
     const { width, height } = this.cam;
     const cruise = c.viewHeight + c.zoomOutAtSpeed * Math.min(1.2, Math.abs(t.speedX) / t.topSpeed);
     // Upright phones are capped, or the car would shrink to a dot.
     const shape = Math.min(0.8, height / width);
-    const needed = Math.max((high - low) / (1 - c.dashboard), ((Math.abs(look) + 1) / (1 - c.carScreenX)) * shape);
+    const needed = Math.max((high - low) / (1 - c.dashboard), ((Math.abs(look) + 1) / (1 - this.place)) * shape);
     const wantHeight = Math.max(cruise, needed, (c.minViewWidth * height) / width);
     const wantLead = clamp(t.speedX * c.lookAhead, -c.maxLookAhead / 2, c.maxLookAhead);
     if (!this.ready) { this.height = wantHeight; this.y = t.y; }
@@ -62,7 +65,7 @@ export class FollowCamera {
     const zoom = height / px(this.height);
     this.cam.setZoom(zoom);
     // X follows exactly so the car never judders.
-    const cx = t.x + this.lead + (width / zoom / PPM) * (0.5 - c.carScreenX);
+    const cx = t.x + this.lead + (width / zoom / PPM) * (0.5 - this.place);
     this.shaking *= Math.exp(-this.cfg.shakeSettle * dt);
     this.clock += dt;
     this.cam.centerOn(px(cx + this.shaking * Math.sin(this.clock * 71)), px(-this.y + this.shaking * Math.sin(this.clock * 93)));

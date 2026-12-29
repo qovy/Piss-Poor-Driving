@@ -53,7 +53,8 @@ export interface GarageHooks {
   changeStyle(car: CarId, style: CarStyle): void;
   /** The pedal layout was changed in the save. */
   changePedals(style: PedalStyle): void;
-  drive(): void;
+  /** Off to the road, with or without the police. */
+  drive(chase: boolean): void;
   /** Address of a picture. */
   picture(name: string): string;
 }
@@ -137,6 +138,7 @@ export class Garage {
   private readonly best: HTMLElement;
   private readonly where: HTMLButtonElement;
   private readonly drive: HTMLButtonElement;
+  private readonly chase: HTMLButtonElement;
   private readonly stats: Array<{ name: HTMLElement; bar: HTMLElement; more: HTMLElement }> = [];
   private readonly art: Array<[HTMLImageElement, string]> = [];
   private tabNow: Tab = 'upgrades';
@@ -226,7 +228,10 @@ export class Garage {
     this.where.addEventListener('click', () => this.show('maps'));
     this.drive = el('button', 'big primary', 'Drive', foot);
     this.drive.type = 'button';
-    this.drive.addEventListener('click', () => hooks.drive());
+    this.drive.addEventListener('click', () => hooks.drive(false));
+    this.chase = el('button', 'big chase', 'Police chase', foot);
+    this.chase.type = 'button';
+    this.chase.addEventListener('click', () => hooks.drive(true));
     this.pad = this.buildPad(parent);
     this.show('upgrades');
   }
@@ -705,7 +710,8 @@ export class Garage {
     const best = save.maps[save.map];
     this.where.replaceChildren();
     el('b', '', MAP_INFO[save.map][0], this.where);
-    el('span', '', best ? `Best ${best.toLocaleString('en')} m` : 'Never driven', this.where);
+    const chased = save.chase[save.map];
+    el('span', '', best ? `Best ${best.toLocaleString('en')} m${chased ? `, chased ${chased.toLocaleString('en')} m` : ''}` : 'Never driven', this.where);
     this.where.style.setProperty('--view', `url("${this.hooks.picture(`card-${save.map}`)}")`);
     this.where.setAttribute('aria-label', `Road: ${MAP_INFO[save.map][0]}. Change`);
     const levels = currentUpgrades(save), power = (l: UpgradeLevels) => applyLoadout(DEFAULT_TUNING, l, cloneTuning(), save.car);

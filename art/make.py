@@ -13,6 +13,7 @@ def jobs():
         yield f'ground:{t}-ground'; yield f'ground:{t}-bank'; yield f'ground:{t}-gully'
     yield 'scenery:clouds'
     for n in ('banger', 'trolley', 'bathtub', 'icecream', 'roadster', 'shark', 'evader'): yield f'pedals:{n}'; yield f'cars:{n}'; yield f'cars+:{n}'
+    yield 'cars:cruiser'
     for n in ('torso', 'head', 'panic', 'helmet', 'limbs', 'girl', 'beanie', 'cowboy', 'cone', 'crown', 'duck'): yield f'driver:{n}'; yield f'driver+:{n}'
     for n in props(): yield f'props:{n}'
     for n in ('planks', 'seesaw', 'rollers', 'crates', 'rocks', 'chips', 'signs'): yield f'hazards:{n}'

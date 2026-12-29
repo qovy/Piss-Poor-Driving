@@ -10,6 +10,7 @@ export interface Controls { gas: boolean; brake: boolean; nitro?: boolean }
 
 const CAR_GROUP = -1;
 export const CAR = 'car';
+export const COP = 'cop';
 const polygon = (points: readonly number[][]) => new Polygon(points.map(([a, b]) => new Vec2(a!, b!)));
 
 interface Wheel { tracked: TrackedBody; joint: WheelJoint; share: number; grounded: boolean; bottomed: boolean; compression: number }
@@ -53,8 +54,8 @@ export class Car {
   private readonly droop: number;
   private throttle = 0;
 
-  constructor(private readonly world: World, private readonly t: Tuning, x: number, y: number) {
-    const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: true, userData: CAR });
+  constructor(private readonly world: World, private readonly t: Tuning, x: number, y: number, private readonly tag: string = CAR) {
+    const body = world.createBody({ type: 'dynamic', position: new Vec2(x, y), bullet: tag === CAR, userData: tag });
     body.createFixture({
       shape: polygon(t.chassis.outline),
       density: 1, filterGroupIndex: CAR_GROUP,
@@ -67,6 +68,8 @@ export class Car {
     this.front = this.makeWheel(world, t.wheels.frontX);
     this.applyTuning();
     this.driver = new Driver(world, body, t, CAR_GROUP);
+    // The officer is painted on, and only the player's car needs the finest collision checks.
+    if (tag === COP) this.driver.leave();
     if (t.chassis.open.length) this.roof = true;
   }
 
@@ -77,7 +80,7 @@ export class Car {
     const w = this.t.wheels;
     const chassis = this.chassis.body;
     const pos = chassis.getWorldPoint(new Vec2(x, w.y - this.droop));
-    const body = world.createBody({ type: 'dynamic', position: pos, bullet: true, userData: CAR });
+    const body = world.createBody({ type: 'dynamic', position: pos, bullet: this.tag === CAR, userData: this.tag });
     body.createFixture({
       shape: new Circle(w.radius), density: w.mass / (Math.PI * w.radius ** 2), filterGroupIndex: CAR_GROUP,
     });
@@ -114,6 +117,9 @@ export class Car {
   }
   get airborne(): boolean { return this.airTime > 0; }
 
+  /** Whether a body is the chassis or a wheel of this car. */
+  has(body: Body): boolean { return body === this.chassis.body || this.wheels.some((w) => w.tracked.body === body); }
+
   /** True when a circle overlaps the bodywork, a wheel or the driver. */
   touches(x: number, y: number, r: number): boolean {
     const c = this.position;
@@ -141,6 +147,13 @@ export class Car {
     this.stiffenAtLimit(dt);
     this.driver.step();
     this.suffer(dt);
+  }
+
+  /** Takes the whole car out of the world. Must not be called during a physics step. */
+  destroy(): void {
+    this.forEachBody(({ body }) => this.world.destroyBody(body));
+    for (const p of this.parts.all) if (p.tracked) this.world.destroyBody(p.tracked.body);
+    if (this.lostRoof) this.world.destroyBody(this.lostRoof.body);
   }
 
   /** The run is over: whatever is still attached comes off. */

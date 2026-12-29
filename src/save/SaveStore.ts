@@ -36,6 +36,8 @@ export interface SaveData {
   pedals: PedalStyle;
   sound: boolean;
   jobs: JobsData;
+  /** The best distance in a police chase, per map. */
+  chase: Partial<Record<MapId, number>>;
 }
 
 export const SAVE_KEY = 'piss-poor-driving.save';
@@ -44,7 +46,7 @@ const LIMIT = 1e9;
 export function emptySave(): SaveData {
   return {
     version: 3, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, boosts: { banger: noBoosts() },
-    maps: { country: 0 }, look: defaultLook(), custom: {}, pedals: defaultPedals(), sound: true, jobs: newJobs(),
+    maps: { country: 0 }, look: defaultLook(), custom: {}, pedals: defaultPedals(), sound: true, jobs: newJobs(), chase: {},
   };
 }
 
@@ -85,6 +87,8 @@ export function readSave(text: string | null, maxLevel: number, maxBoost = 10): 
   save.pedals = readPedals(r.pedals);
   save.sound = r.sound !== false;
   save.jobs = readJobs(r.jobs);
+  const chase = record(r.chase);
+  for (const id of MAP_IDS) if (save.maps[id] !== undefined && whole(chase[id], LIMIT)) save.chase[id] = whole(chase[id], LIMIT);
   return save;
 }
 
@@ -102,14 +106,14 @@ export class SaveStore {
 
   addCoins(n: number): void { this.data.coins = Math.min(LIMIT, this.data.coins + Math.max(0, Math.floor(n))); }
 
-  /** Best distance on the chosen map. */
-  get best(): number { return this.data.maps[this.data.map] ?? 0; }
+  /** Best distance on the chosen map, on a quiet day or with the police behind. */
+  best(chase = false): number { return (chase ? this.data.chase : this.data.maps)[this.data.map] ?? 0; }
 
   /** Returns true when this beats the old best. */
-  recordDistance(metres: number): boolean {
+  recordDistance(metres: number, chase = false): boolean {
     const d = Math.floor(metres);
-    if (d <= this.best) return false;
-    this.data.maps[this.data.map] = d;
+    if (d <= this.best(chase)) return false;
+    (chase ? this.data.chase : this.data.maps)[this.data.map] = d;
     return true;
   }
 

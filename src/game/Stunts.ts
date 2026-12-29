@@ -1,6 +1,6 @@
 import type { Tuning } from '../config/tuning';
 
-export type StuntKind = 'flip' | 'air' | 'perfect' | 'wheelie' | 'close';
+export type StuntKind = 'flip' | 'air' | 'perfect' | 'wheelie' | 'close' | 'cop' | 'escape';
 export interface Stunt {
   kind: StuntKind;
   name: string;
@@ -71,6 +71,11 @@ export class Stunts {
       }
     } else if (!up && this.left > 0 && (this.left -= dt) <= 0) this.combo = this.left = 0;
     return earned;
+  }
+
+  /** The police made a mistake, which counts as a trick. */
+  police(kind: 'cop' | 'escape', coins: number): Stunt {
+    return this.pay(kind, kind === 'cop' ? 'Police car written off' : 'Shook them off', coins, 1, this.fill[kind]);
   }
 
   private pay(kind: StuntKind, name: string, coins: number, amount: number, charge: number): Stunt {

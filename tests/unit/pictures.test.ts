@@ -35,6 +35,13 @@ test('everything that falls off a car has a picture of exactly its size', () => 
   }
 });
 
+test('the police car has its pictures, and only a chase loads them', () => {
+  expect(picturesFor('banger', 'country', defaultLook(), true).filter((n) => n.startsWith('cruiser')).length).toBe(6);
+  for (const n of picturesFor('banger', 'country', defaultLook(), true)) expect(() => picture(n)).not.toThrow();
+  expect(picturesFor('banger', 'country', defaultLook()).join()).not.toContain('cruiser');
+  for (const p of PARTS.cruiser!) expect(picture(`cruiser-part-${p.name}`)).toMatchObject({ w: Math.round(p.w * 100), h: Math.round(p.h * 100) });
+});
+
 test('a car with a roof has it as separate pictures, small and large', () => {
   for (const n of ['evader-roof', 'evader-roof-back', 'big-evader-roof', 'big-evader-roof-back']) expect(() => picture(n)).not.toThrow();
   expect(picturesFor('evader', 'country', defaultLook())).toContain('evader-roof');

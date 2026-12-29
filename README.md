@@ -3,12 +3,13 @@
 A goofy hill-driving game for the browser. Bounce over endless hills, try to land on your wheels, and keep the driver off their head.
 
 - Nine kinds of trouble on every road: rope bridges, seesaws, rolling logs, crates, rocks, ditches, ramps, steps and rows of mini hills. Each has a warning sign. Holding the gas down does not end well
-- Twelve cars and eight maps to unlock with coins, each with its own handling. Every car has its own pedals
+- Fourteen cars and eight maps to unlock with coins, each with its own handling. Every car has its own pedals
 - A driver to dress: guy or girl, skin, hair, shirt and hat
 - A Customise tab: paint colours and finishes, built-in decals or your own drawing, wheels, tyres, bumpers and spoilers, plus pedal size, spacing, position and opacity
 - Engine, suspension, tyre and fuel tank upgrades for every car, in the Upgrades tab
 - A Boost kit tab in Upgrades with magnets, nitro, air time bonus, coin bonus and a roll cage. One kit per car
 - Tricks: flips, air time, wheelies, perfect landings and close shaves. Several in a row pay up to five times over, and they top up the nitro
+- Police chase: the same roads with the police on your bumper. Coins pay double, and wrecking or losing them pays extra. Let them sit behind you for too long and you are busted
 - Three jobs at a time that pay coins, and three medals on every map
 - A floppy driver who regrets everything
 - Every car has its own engine note. All sound is made by the game's own code, with no recordings
@@ -25,7 +26,7 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 | Pause | Escape or P | Pause button |
 | Sound on or off | M | Speaker button in the garage or on the pause screen |
 
-Add `?debug` to the address for live physics sliders, or `?play` to skip the garage.
+Add `?debug` to the address for live physics sliders, or `?play` to skip the garage. `?play&chase` starts a police chase.
 
 ## Run it locally
 

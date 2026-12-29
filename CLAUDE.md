@@ -9,7 +9,7 @@
 - `npm run play`: plays the built game in a local headless browser and saves screenshots in `tests/play/shots/`. Look at them
 - `npm run playtest-page -- <file.html>`: one-file build for private playtesting
 
-Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` replays a road, `?play` skips the garage the game opens in.
+Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` replays a road, `?play` skips the garage the game opens in, `?play&chase` starts a police chase.
 
 ## Structure
 
@@ -36,6 +36,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/ui/stage.ts` turns the whole game sideways on an upright phone. In `style.css` use `cqw`/`cqh` and `@container`, never `vw`/`vh` or size `@media`, so the UI follows the game's size and not the phone's
 - Tricks (`Stunts.ts`) are paid only after a landing on the wheels, and multiply when chained. They and coins top up the nitro of cars that have it (`Simulation.topUp`). Nitro must stay optional: the fairness bot never uses it, and holding gas while using it must still fail (`tricks.test.ts`)
 - Jobs (`Jobs.ts`) live in the save and hand out the next kind in order; finished ones are swapped when the next run or the garage opens. Medals (`Medals.ts`) are worked out from the best distance, so nothing extra is saved
+- Police chase (`Police.ts`): real cars on the same road, driven by `autopilot.ts` (which also drives the tests' careful driver). They pass through the player's car and never shove it, so a crash stays the player's fault; bumps only dent. Their tuning is `CRUISER` plus `policeTuning`, everything else is in `chase`. Bests are kept apart (`save.chase`) and a chase wins no medals. The lights must stay under three flashes a second, and steady for people who asked for less motion
 - Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them
 - Never redraw art every frame. Skip hidden pixels in the backdrop
 - The driver's look (`src/config/looks.ts`) is only for show. Driver pictures are pale, with a `-mask` beside each; `driverLook.ts` tints them once per change, `portrait.ts` draws the garage's big picture

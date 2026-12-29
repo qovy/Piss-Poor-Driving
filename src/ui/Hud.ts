@@ -41,6 +41,10 @@ export class Hud {
   private readonly comboBar: HTMLElement;
   private readonly nitro: HTMLButtonElement;
   private readonly nitroFill: HTMLElement;
+  private readonly wanted: HTMLElement;
+  private readonly wantedGap: HTMLElement;
+  private readonly wantedBar: HTMLElement;
+  private readonly beacon: HTMLElement;
   private readonly last: Record<string, string> = {};
   /** Where the car was at the last update, to notice passing a mark. */
   private passed = 0;
@@ -90,6 +94,13 @@ export class Hud {
     this.nitroFill = el('i', '', '', el('span', 'nitro-gauge', '', this.nitro));
     this.nitro.addEventListener('pointerdown', (e) => { e.preventDefault(); this.nitro.classList.add('down'); onNitro(true); });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) this.nitro.addEventListener(type, () => { this.nitro.classList.remove('down'); onNitro(false); });
+    // How near the police are, and how nearly that is the end of it.
+    this.beacon = el('div', 'beacon', '', this.root);
+    this.wanted = el('div', 'wanted', '', this.root);
+    this.wanted.hidden = this.beacon.hidden = true;
+    el('b', '', 'Police', this.wanted);
+    this.wantedGap = el('span', '', '', this.wanted);
+    this.wantedBar = el('i', '', '', el('div', '', '', this.wanted));
   }
 
   private set(key: string, value: string, apply: (v: string) => void): void {
@@ -137,6 +148,16 @@ export class Hud {
     this.set('nr', String(charge >= 0.2), (v) => { this.nitro.classList.toggle('ready', v === 'true'); });
   }
 
+  /** gap: metres to the nearest police car, null when nobody is after the player. grip: 0 to 1, busted. */
+  updatePolice(gap: number | null, grip: number): void {
+    this.set('w', String(gap !== null), (v) => { this.wanted.hidden = this.beacon.hidden = v !== 'true'; });
+    if (gap === null) return;
+    this.set('wg', grip > 0.02 && gap < 4 ? 'Pull over!' : Number.isFinite(gap) ? `${Math.max(1, Math.round(gap))} m` : 'On their way', (v) => { this.wantedGap.textContent = v; });
+    this.set('wb', grip.toFixed(2), (v) => { this.wantedBar.style.transform = `scaleX(${v})`; });
+    this.set('wh', String(grip > 0.5), (v) => { this.wanted.classList.toggle('hot', v === 'true'); });
+    this.set('wa', Math.max(0, Math.min(1, 1.15 - gap / 14)).toFixed(1), (v) => { this.beacon.style.opacity = v; });
+  }
+
   /** Forgets the last run. best is the distance to beat. */
   begin(best: number): void { this.passed = 0; this.last['best0'] = String(best); this.bonuses.replaceChildren(); }
   show(on: boolean): void { this.set('v', String(on), () => { this.root.classList.toggle('faded', !on); }); }
@@ -147,7 +168,6 @@ export class Hud {
 
   /** A job or a medal, with what it paid. */
   reward(words: string, coins: number): void { el('b', '', `+${coins.toLocaleString('en')}`, this.say(words, 'notice reward')); pop(this.coins, 1.2); }
-
 
   private say(words: string, kind = ''): HTMLElement {
     const node = el('div', `bonus ${kind}`, words, this.bonuses);

@@ -23,7 +23,7 @@ describe('save data', () => {
     expect(s.recordDistance(100)).toBe(true);
     expect(s.recordDistance(100.9)).toBe(false);
     expect(s.recordDistance(50)).toBe(false);
-    expect(s.best).toBe(100);
+    expect(s.best()).toBe(100);
   });
 
   it.each([null, '', '{', 'null', '5', '[]', '"hi"', '{"upgrades":7}'])('starts fresh from unusable data: %s', (text) => {

@@ -1,4 +1,4 @@
-export type LineKind = 'crashed' | 'stopped' | 'record';
+export type LineKind = 'crashed' | 'stopped' | 'busted' | 'record';
 
 export const ONE_LINERS: Record<LineKind, readonly string[]> = {
   crashed: [
@@ -32,6 +32,18 @@ export const ONE_LINERS: Record<LineKind, readonly string[]> = {
     'Congratulations on your new garden ornament.',
     'Breakdown cover also declined to comment.',
     'And that, class, is why we read gauges.',
+  ],
+  busted: [
+    'You have the right to remain slow.',
+    'Caught by a man holding a coffee.',
+    'Anything you drive may be used against you.',
+    'The getaway car needs to get away.',
+    'They were not even trying that hard.',
+    'Pulled over by gravity and two officers.',
+    'Your one phone call went to a tow truck.',
+    'Fastest thing here was the paperwork.',
+    'License and registration. And an explanation.',
+    'The siren was a hint.',
   ],
   record: [
     'A new best. The bar was on the floor.',

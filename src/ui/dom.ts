@@ -8,7 +8,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+export const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** A quick bounce, to show that something changed. */
 export function pop(e: Element | undefined, size = 1.12): void {
   if (!e || calm?.matches) return;

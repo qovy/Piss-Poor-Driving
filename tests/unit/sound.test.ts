@@ -7,7 +7,7 @@ import { Simulation } from '../../src/game/Simulation';
 import { applyLoadout } from '../../src/game/Upgrades';
 import { noUpgrades, readSave } from '../../src/save/SaveStore';
 
-const LOOPS = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire', 'spool'];
+const LOOPS = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire', 'spool', 'nitro'];
 const tuned = (car: CarId = 'banger', map: MapId = 'country') => applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), car, map);
 const peak = (s: Float32Array) => s.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const loudness = (s: Float32Array) => Math.sqrt(s.reduce((m, v) => m + v * v, 0) / s.length);

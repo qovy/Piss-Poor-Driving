@@ -6,7 +6,10 @@ import { applyLoadout, currentUpgrades, upgradeCost } from '../game/Upgrades';
 import { noUpgrades, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 import type { SoundSwitch } from './SoundButton';
 import { el, pop } from './dom';
-import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO } from './names';
+import { Jobs } from '../game/Jobs';
+import { medalPay, medalsFor } from '../game/Medals';
+import { jobRow } from './JobNote';
+import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO, MEDALS, MEDAL_NAMES } from './names';
 
 interface Info { id: UpgradeId; name: string; text: string; art: string; helps: string; gain: (t: Tuning) => number }
 
@@ -17,7 +20,7 @@ const INFO: readonly Info[] = [
   { id: 'tank', name: 'Fuel tank', text: 'Get further from help before you need it.', art: 'fuel', helps: 'range', gain: (t) => t.fuel.capacity },
 ];
 
-type Tab = 'upgrades' | 'cars' | 'driver' | 'maps';
+type Tab = 'jobs' | 'upgrades' | 'cars' | 'driver' | 'maps';
 interface Pick { tile: HTMLElement; face: HTMLButtonElement; button: HTMLButtonElement; tab: Tab; id: string; name: string; price: number; owned: () => boolean; chosen: () => boolean; choose: () => boolean }
 
 export interface GarageHooks {
@@ -59,6 +62,8 @@ export class Garage {
   private readonly picks: Pick[] = [];
   private readonly bay: HTMLElement;
   private readonly heading: HTMLElement;
+  private readonly jobList: HTMLElement;
+  private readonly medals = new Map<string, HTMLElement>();
   private readonly blurb: HTMLElement;
   private readonly ride: Portrait;
   private readonly swatches: Array<{ button: HTMLButtonElement; on: () => boolean }> = [];
@@ -107,6 +112,9 @@ export class Garage {
     const cars = this.tab('cars', 'Cars', tabs, card);
     this.wardrobe(this.tab('driver', 'Driver', tabs, card));
     const maps = this.tab('maps', 'Maps', tabs, card);
+    const jobs = this.tab('jobs', 'Jobs', tabs, card);
+    this.jobList = el('ul', '', '', jobs);
+    el('p', '', 'Finish one and the next is harder. That is how jobs work.', jobs);
     for (const id of CAR_IDS) this.pick(cars, { tab: 'cars', id, name: CAR_INFO[id][0], price: CARS[id].price, owned: () => !!save.cars[id], chosen: () => save.car === id, choose: () => hooks.chooseCar(id) });
     for (const id of MAP_IDS) this.pick(maps, { tab: 'maps', id, name: MAP_INFO[id][0], price: MAPS[id].price, owned: () => save.maps[id] !== undefined, chosen: () => save.map === id, choose: () => hooks.chooseMap(id) });
 
@@ -133,7 +141,7 @@ export class Garage {
     button.type = 'button';
     button.dataset.tab = id;
     button.addEventListener('click', () => this.show(id));
-    const page = el('div', id === 'upgrades' ? 'upgrades' : id === 'driver' ? 'looks' : `picks ${id}`, '', card);
+    const page = el('div', id === 'upgrades' ? 'upgrades' : id === 'driver' ? 'looks' : id === 'jobs' ? 'jobs' : `picks ${id}`, '', card);
     this.tabs.set(id, { button, page });
     return page;
   }
@@ -215,6 +223,7 @@ export class Garage {
     face.type = 'button';
     this.image(face, '', `card-${p.id}`);
     el('h3', '', p.name, face);
+    if (p.tab === 'maps') this.medals.set(p.id, el('div', 'medals', '', tile));
     const button = el('button', 'buy price', '', tile);
     button.type = 'button';
     const pick: Pick = { ...p, tile, face, button };
@@ -233,6 +242,14 @@ export class Garage {
     this.refresh();
   }
 
+  /** What the road still has to offer. */
+  private nextMedal(map: MapId): string {
+    const { medals } = DEFAULT_TUNING, next = medalsFor(this.save.maps[map] ?? 0, medals);
+    if (next >= medals.at.length) return 'Every medal won. Nobody is coming to applaud.';
+    const pay = medalPay(next, medals, applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), 'banger', map).coins.value / DEFAULT_TUNING.coins.value);
+    return `${MEDAL_NAMES[next]} at ${medals.at[next]!.toLocaleString('en')} m, worth ${pay.toLocaleString('en')} coins`;
+  }
+
   /** The big picture, name and bars on the left. */
   private present(): void {
     const { save } = this, maps = this.tabNow === 'maps', driver = this.tabNow === 'driver';
@@ -242,7 +259,7 @@ export class Garage {
     this.bay.classList.toggle('close', driver);
     this.bay.classList.toggle('locked', !!this.looking);
     this.heading.textContent = name;
-    this.blurb.textContent = blurb;
+    this.blurb.textContent = maps && !this.looking ? this.nextMedal(id as MapId) : blurb;
     if (maps) {
       const src = this.hooks.picture(`card-${id}`);
       if (this.photo.getAttribute('src') !== src) { this.photo.src = src; pop(this.photo); }
@@ -290,6 +307,14 @@ export class Garage {
       row.buy.classList.toggle('maxed', cost === null);
       row.buy.disabled = cost === null || cost > save.coins;
       row.buy.setAttribute('aria-label', cost === null ? `${id} fully upgraded` : `Buy ${id} upgrade for ${cost} coins`);
+    }
+    this.jobList.replaceChildren();
+    for (const j of new Jobs(save.jobs, DEFAULT_TUNING.jobs).views) jobRow(j, this.jobList);
+    for (const [id, node] of this.medals) {
+      const got = medalsFor(save.maps[id as MapId] ?? 0, DEFAULT_TUNING.medals);
+      node.replaceChildren(...MEDALS.map((m, i) => el('i', i < got ? m : '')));
+      node.setAttribute('role', 'img');
+      node.setAttribute('aria-label', `${got} of ${MEDALS.length} medals`);
     }
     for (const { button, on } of this.swatches) button.setAttribute('aria-pressed', String(on()));
     for (const p of this.picks) {

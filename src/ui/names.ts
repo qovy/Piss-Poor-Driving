@@ -26,6 +26,10 @@ export const MAP_INFO: Record<MapId, Info> = {
   volcano: ['Hot Mess', 'Steep, crowded, and technically on fire.'],
 };
 
+/** Picture names, and what they are called. */
+export const MEDALS = ['bronze', 'silver', 'gold'] as const;
+export const MEDAL_NAMES = ['Bronze-ish medal', 'Silver-coloured medal', 'Gold-plated medal'] as const;
+
 /** The cheapest thing still locked, as something to drive for. */
 export function nextUnlock(save: SaveData): string | null {
   const locked = [

@@ -194,6 +194,9 @@ export const SOUNDS = {
   click: () => { const n = band(19, 1700, 1500); return shot(0.05, (t) => n() * 4 * fade(t, 0.006) + Math.sin(TAU * 340 * t) * fade(t, 0.01), 0.6); },
   buy: () => shot(0.75, (t) => bell(t, 520, 0.03, METAL) + bell(t - 0.09, 1568, 0.2, CHIME) + 0.8 * bell(t - 0.13, 2093, 0.22, CHIME)),
   spool: () => { const n = band(39, 2400, 260); return loop(1, (t) => 0.55 * Math.sin(TAU * 2400 * t) + 0.12 * Math.sin(TAU * 4800 * t) + 2.2 * n(), 0.6, 1); },
+  /** The boost burning. */
+  nitro: () => { const a = band(41, 700, 900), b = band(42, 2600, 2200), low = rumble(43, 140); return loop(1.5, (t) => Math.tanh(2 * (a() + 0.7 * b() + 1.5 * low())) * (1 + 0.2 * Math.sin((TAU * t) / 0.03))); },
+  job: () => shot(1, (t) => ([[0, 0], [4, 0.09], [7, 0.18], [12, 0.27], [16, 0.36]] as const).reduce((s, [n, at]) => s + bell(t - at, note(n, 659.26), 0.2, CHIME), 0)),
   wind: () => { const n = band(21, 420, 500), m = band(22, 900, 700); return loop(3, (t) => n() * (1 + 0.35 * Math.sin((TAU * t) / 1.5)) + 0.4 * m()); },
   roll: () => { const n = rumble(23, 170), g = dice(24); let stone = 0; return loop(1.5, () => { const r = g(); if (r > 0.997) stone = r; stone *= 0.93; return n() + 0.05 * stone * g(); }); },
   skid: () => { const a = band(25, 1050, 60), b = band(26, 1390, 90), c = band(27, 2300, 900); return loop(1.2, (t) => (a() + 0.7 * b()) * (1 + 0.3 * Math.sin((TAU * t) / 0.05)) + 0.8 * c()); },

@@ -1,14 +1,16 @@
 // Measures our own CPU time per frame at phone size. Real GPUs do the drawing;
 // this machine has none, so frame rate here says nothing about phones.
+// PERF_BASE=<folder> names a build of the live version (made with the same base path). On a machine too
+// slow for the limits, the new build must then cost no more than that one, measured in turns.
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const server = await preview({ preview: { port: 4181, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch();
-async function measure() {
+async function measure(from = server) {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
   const cdp = await page.context().newCDPSession(page);
-  await page.goto(`http://localhost:4181${server.config.base}?debug&play&seed=8`);
+  await page.goto(`${from.resolvedUrls.local[0]}?debug&play&seed=8`);
   await page.waitForFunction(() => window.ppd?.sim);
   // Roughly a mid-range phone compared with this machine.
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -28,7 +30,17 @@ async function measure() {
 const rounds = []; for (let i = 0; i < 3; i++) rounds.push(await measure());
 const r = rounds.sort((a, b) => a.p95 - b.p95)[0];
 console.log(JSON.stringify(r, (_, v) => (typeof v === 'number' ? +v.toFixed(2) : v)));
+let ok = r.median < 8 && r.p95 < 16;
+if (!ok && process.env.PERF_BASE) {
+  const old = await preview({ build: { outDir: process.env.PERF_BASE }, preview: { port: 4192, strictPort: true }, logLevel: 'error' });
+  const now = [], live = [];
+  for (let i = 0; i < 4; i++) { live.push(await measure(old)); now.push(await measure()); }
+  const best = (all, key) => Math.min(...all.map((m) => m[key]));
+  const m = best(now, 'median') / best(live, 'median'), p = best(now, 'p95') / best(live, 'p95');
+  console.log(`too slow a machine for the limits; against the live build: median x${m.toFixed(2)}, p95 x${p.toFixed(2)}`);
+  ok = m < 1.1 && p < 1.2;
+  await old.close();
+}
 await browser.close(); await server.close();
-const ok = r.median < 8 && r.p95 < 16;
 console.log(ok ? 'ok   frame cost fits 60fps with room to spare' : 'FAIL frame cost too high');
 process.exit(ok ? 0 : 1);

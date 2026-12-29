@@ -1,7 +1,7 @@
 import type { Stunt } from '../game/Stunts';
 import { el, pop } from './dom';
 
-export interface HudState { distance: number; best: number; coins: number; fuel: number; fuelLow: boolean; speed: number; nextCan: number }
+export interface HudState { distance: number; best: number; coins: number; fuel: number; fuelLow: boolean; speed: number; nextCan: number; combo: number; comboLeft: number }
 
 const DRUMS = 4;
 /** Needle travel in degrees, from one end of a dial to the other. */
@@ -36,6 +36,9 @@ export class Hud {
   private readonly can: HTMLElement;
   private readonly progress: HTMLElement;
   private readonly bonuses: HTMLElement;
+  private readonly combo: HTMLElement;
+  private readonly comboTimes: HTMLElement;
+  private readonly comboBar: HTMLElement;
   private readonly last: Record<string, string> = {};
   /** Where the car was at the last update, to notice passing a mark. */
   private passed = 0;
@@ -70,6 +73,10 @@ export class Hud {
     pause.tabIndex = -1;
     pause.setAttribute('aria-label', 'Pause');
     pause.addEventListener('click', onPause);
+    this.combo = el('div', 'combo', '', this.root);
+    this.comboTimes = el('b', '', '', this.combo);
+    el('span', '', 'chain', this.combo);
+    this.comboBar = el('i', '', '', el('div', '', '', this.combo));
     this.bonuses = el('div', 'bonuses', '', this.root);
   }
 
@@ -95,6 +102,13 @@ export class Hud {
     this.set('k', String(kmh), (v) => { this.kmh.textContent = v; });
     this.set('l', String(s.fuelLow), () => { this.fuel.classList.toggle('low', s.fuelLow); });
     this.set('n', s.fuelLow ? `Can in ${Math.ceil(s.nextCan / 5) * 5} m` : '', (v) => { this.can.textContent = v; });
+    this.set('x', String(s.combo), (v) => {
+      this.combo.classList.toggle('on', s.combo > 1);
+      if (s.combo < 2) return;
+      this.comboTimes.textContent = `×${v}`;
+      pop(this.comboTimes, 1.35);
+    });
+    if (s.combo > 1) this.set('xl', s.comboLeft.toFixed(2), (v) => { this.comboBar.style.transform = `scaleX(${v})`; });
     if (metres !== this.passed) {
       for (const [mark, words] of MARKS) if (this.passed < mark && metres >= mark) this.say(words, 'notice');
       const old = Number(this.last['best0'] ?? 0);
@@ -109,7 +123,13 @@ export class Hud {
 
   /** A coin or can was touched. */
   picked(kind: 'fuel' | 'coin'): void { pop(kind === 'coin' ? this.coins : this.fuel, kind === 'coin' ? 1.14 : 1.1); }
-  bonus(s: Stunt): void { const said = this.say(s.name); if (s.coins) el('b', '', `+${s.coins}`, said); }
+  bonus(s: Stunt): void { const said = this.say(s.name, `trick t${Math.min(4, s.combo)}`); if (s.coins) el('b', '', `+${s.coins}`, said); }
+
+  /** A job or a medal, with what it paid. */
+  reward(words: string, coins: number): void { el('b', '', `+${coins.toLocaleString('en')}`, this.say(words, 'notice reward')); pop(this.coins, 1.2); }
+
+  /** Something to read, once. */
+  tell(words: string): void { this.say(words, 'notice'); }
 
   private say(words: string, kind = ''): HTMLElement {
     const node = el('div', `bonus ${kind}`, words, this.bonuses);

@@ -34,7 +34,7 @@ export class DriveSounds {
     const { sound, sim, t } = this, { car } = sim, v = t.voice, m = t.sound;
     const driving = sim.state === 'driving', running = driving && !sim.fuel.empty;
     sound.fit(v);
-    const gas = running && (controls.gas || (controls.brake && car.forwardSpeed < t.engine.reverseBelowSpeed));
+    const gas = running && (controls.gas || sim.boost.active || (controls.brake && car.forwardSpeed < t.engine.reverseBelowSpeed));
     const speed = Math.abs(car.forwardSpeed), ground = !car.airborne;
 
     if (sim.fuel.started && !this.started) { this.started = true; if (v.jingle) sound.play('jingle', 0.45); }
@@ -64,6 +64,7 @@ export class DriveSounds {
     const moving = Math.min(1, car.velocity.length() / 9);
     const drags = moving > 0.15 && (touchesGround(car.chassis.body) || car.parts.all.some((p) => p.state === 'loose' && touchesGround(p.tracked!.body)));
     sound.set('scrape', drags ? 0.25 + 0.45 * moving : 0, 0.7 + moving * 0.5);
+    sound.set('nitro', sim.boost.active ? 0.75 : 0, 0.85 + 0.35 * quick);
     sound.set('fire', car.parts.engine > t.damage.fireFrom ? 0.8 : 0);
 
     // Landing on the wheels. The harder ones also count as a knock.
@@ -118,7 +119,7 @@ export class DriveSounds {
       this.sinceCoin = 0;
       this.sound.play('coin', 0.45, 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21][this.streak]! / 24));
     }
-    if (e.type === 'stunt') this.sound.play('stunt', 0.5);
+    if (e.type === 'stunt') this.sound.play('stunt', 0.5, 2 ** (Math.min(5, e.stunt.combo - 1) / 6));
     if (e.type === 'end' && e.state === 'crashed') { this.sound.play('smash', 1); this.sound.play('whistle', 0.16); }
     if (e.type === 'end' && e.state === 'stopped') this.sound.play('womp', 0.6);
   }

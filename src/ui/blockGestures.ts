@@ -2,7 +2,7 @@
 export function blockGestures(): void {
   /** Panels that scroll with a finger. */
   const inPanel = (e: Event) => e.target instanceof Element && e.target.closest('.debug, .upgrades, .picks, .looks') !== null;
-  const isControl = (e: Event) => e.target instanceof Element && e.target.closest('button:not(.pedal), input, summary') !== null;
+  const isControl = (e: Event) => e.target instanceof Element && e.target.closest('button:not(.pedal, .boost), input, summary') !== null;
   const stop = (e: Event) => { if (e.cancelable && !inPanel(e)) e.preventDefault(); };
   // Holding a finger down makes iPhones start selecting text, whatever user-select says. Only cancelling the touch itself stops it.
   document.addEventListener('touchstart', (e) => { if (!isControl(e)) stop(e); }, { passive: false });

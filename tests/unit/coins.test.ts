@@ -49,24 +49,27 @@ describe('stunt bonuses', () => {
   const jump = (stunts: Stunts, seconds: number, turns: number): void => {
     for (let i = 0; i < seconds / DT; i++) expect(stunts.step(DT, true, (turns * Math.PI * 2) / seconds)).toEqual([]);
   };
+  /** Back wheel first, so only the trick itself is paid. */
   const land = (stunts: Stunts): Stunt[] => {
     const out: Stunt[] = [];
-    for (let i = 0; i < 1 / DT; i++) out.push(...stunts.step(DT, false, 0));
+    for (let i = 0; i < 1 / DT; i++) out.push(...stunts.step(DT, false, 0, { rear: true, front: i * DT > 0.1, speed: 5, lift: 0, headroom: Infinity }));
     return out;
   };
 
   it('pays for flips in both directions, and more for doubles', () => {
-    const s = new Stunts(t.stunts);
+    let s = new Stunts(t.stunts, t.boost);
     jump(s, 0.9, 1);
-    expect(land(s)).toEqual([{ name: 'Backflip', coins: t.stunts.flipCoins }]);
+    expect(land(s)).toMatchObject([{ kind: 'flip', name: 'Backflip', coins: t.stunts.flipCoins }]);
+    s = new Stunts(t.stunts, t.boost);
     jump(s, 0.9, -1);
-    expect(land(s)).toEqual([{ name: 'Front flip', coins: t.stunts.flipCoins }]);
+    expect(land(s)).toMatchObject([{ name: 'Front flip', coins: t.stunts.flipCoins }]);
+    s = new Stunts(t.stunts, t.boost);
     jump(s, 0.9, 2);
-    expect(land(s)).toEqual([{ name: '2x backflip', coins: t.stunts.flipCoins * 3 }]);
+    expect(land(s)).toMatchObject([{ name: '2x backflip', coins: t.stunts.flipCoins * 3, amount: 2 }]);
   });
 
   it('forgives a slightly short flip but not half of one', () => {
-    const s = new Stunts(t.stunts);
+    const s = new Stunts(t.stunts, t.boost);
     jump(s, 0.9, 0.9);
     expect(land(s)).toHaveLength(1);
     jump(s, 0.9, 0.6);
@@ -74,9 +77,9 @@ describe('stunt bonuses', () => {
   });
 
   it('pays for long air time once, and nothing for small hops', () => {
-    const s = new Stunts(t.stunts);
+    const s = new Stunts(t.stunts, t.boost);
     jump(s, 2, 0);
-    expect(land(s)).toEqual([{ name: '2.0s air', coins: 2 * t.stunts.airCoinsPerSecond }]);
+    expect(land(s)).toMatchObject([{ name: '2.0s air', coins: 2 * t.stunts.airCoinsPerSecond }]);
     expect(land(s)).toEqual([]);
     jump(s, 0.5, 0);
     expect(land(s)).toEqual([]);

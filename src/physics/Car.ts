@@ -6,7 +6,7 @@ import { GROUND, LOOSE } from './TerrainBodies';
 import { Parts, SCRAP } from './Parts';
 import { TrackedBody } from './TrackedBody';
 
-export interface Controls { gas: boolean; brake: boolean }
+export interface Controls { gas: boolean; brake: boolean; boost?: boolean }
 
 const CAR_GROUP = -1;
 export const CAR = 'car';
@@ -133,6 +133,7 @@ export class Car {
   step(dt: number, controls: Controls, enginePower: number): void {
     for (const w of this.wheels) w.grounded = touchesGround(w.tracked.body);
     this.airTime = this.rear.grounded || this.front.grounded ? 0 : this.airTime + dt;
+    if (controls.boost) this.push();
     this.drive(dt, controls, enginePower);
     this.tilt(controls, enginePower);
     this.stiffenAtLimit();
@@ -200,11 +201,18 @@ export class Car {
     this.lostRoof = new TrackedBody(body);
   }
 
-  private drive(dt: number, { gas, brake }: Controls, power: number): void {
+  /** The boost: a shove along the nose, on the road or off it, that fades near its own top speed. */
+  private push(): void {
+    const { boost: b, engine: e, wheels: w, chassis: c } = this.t, body = this.chassis.body;
+    const room = Math.min(1, Math.max(0, 1 - this.forwardSpeed / (e.topSpeed * b.topSpeed)) * 4);
+    body.applyForceToCenter(body.getWorldVector(new Vec2(b.push * room * (c.mass + 2 * w.mass), 0)), true);
+  }
+
+  private drive(dt: number, { gas, brake, boost }: Controls, power: number): void {
     const e = this.t.engine;
     const speed = this.forwardSpeed;
     // Pressing both pedals brakes.
-    const wantGas = gas && !brake && power > 0;
+    const wantGas = (gas || !!boost) && !brake && power > 0;
     const braking = brake && speed > e.reverseBelowSpeed;
     const reversing = brake && !braking && !gas && power > 0;
     this.throttle = wantGas || reversing ? Math.min(1, this.throttle + dt / Math.max(0.01, e.throttleRise)) : 0;
@@ -213,7 +221,7 @@ export class Car {
       let target = 0;
       let torque = e.coastTorque * w.share;
       if (wantGas) {
-        target = -e.topSpeed / this.t.wheels.radius;
+        target = (-e.topSpeed * (boost ? this.t.boost.topSpeed : 1)) / this.t.wheels.radius;
         // Strong pull at low speed, tapering off near the top.
         const fade = 1 - 0.55 * Math.min(1, Math.max(0, speed / e.topSpeed)) ** 2;
         torque = e.torque * w.share * fade * this.throttle;

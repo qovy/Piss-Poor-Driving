@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { PPM } from '../render/units';
 import { TUNING, cloneTuning } from '../config/tuning';
 import { applyLoadout, buyUpgrade, chooseCar, chooseMap, currentUpgrades } from '../game/Upgrades';
+import { Jobs, type JobKind } from '../game/Jobs';
+import { medalPay, medalsFor } from '../game/Medals';
 import { Simulation } from '../game/Simulation';
 import { InputControls } from '../input/Controls';
 import { CarView } from '../render/CarView';
@@ -17,13 +19,14 @@ import { dress } from '../render/driverLook';
 import { dropOtherMaps, loadPictures, pictureUrl, picturesFor } from '../render/pictures';
 import { THEMES } from '../render/themes';
 import type { BackdropScene } from './BackdropScene';
+import type { StuntKind } from '../game/Stunts';
 import { randomSeed } from '../terrain/noise';
 import { DebugPanel } from '../ui/DebugPanel';
 import { GameOver } from '../ui/GameOver';
 import { Garage } from '../ui/Garage';
 import { Hud } from '../ui/Hud';
 import { el } from '../ui/dom';
-import { MAP_INFO, nextUnlock } from '../ui/names';
+import { MAP_INFO, MEDAL_NAMES, nextUnlock } from '../ui/names';
 import { PauseMenu } from '../ui/PauseMenu';
 import { Loading } from '../ui/Loading';
 import { updateReady } from '../pwa/updates';
@@ -44,6 +47,8 @@ function leaveResume(): void { try { sessionStorage.setItem(RESUME, '1'); } catc
 function takeResume(): boolean {
   try { const on = sessionStorage.getItem(RESUME) !== null; sessionStorage.removeItem(RESUME); return on; } catch { return false; }
 }
+
+const STUNT_JOBS: Record<StuntKind, JobKind> = { flip: 'flips', air: 'air', perfect: 'perfect', wheelie: 'wheelie', close: 'close' };
 
 /** Connects input, simulation, drawing and UI for a run. Holds no rules itself. */
 export class DriveScene extends Phaser.Scene {
@@ -73,6 +78,15 @@ export class DriveScene extends Phaser.Scene {
   private sounds!: DriveSounds;
   private garage!: Garage;
   private bestBefore = 0;
+  private readonly jobs = new Jobs(this.save.data.jobs, TUNING.jobs);
+  /** Coins from jobs and medals this run. */
+  private bonuses = 0;
+  private medals = 0;
+  private canCount = 0;
+  private travelled = 0;
+  /** The boost button bobs, once full, until it has been tried. */
+  private boostTried = false;
+  private boostTold = false;
   private over!: GameOver;
   private crashedFor = 0;
   private readonly chassisPose = { x: 0, y: 0, angle: 0 };
@@ -98,7 +112,7 @@ export class DriveScene extends Phaser.Scene {
     // Before the button's own action, so that a purchase can be told from a look around.
     ui.addEventListener('click', (e) => {
       purse = data.coins;
-      if (e.target instanceof Element && e.target.closest('button:not(.pedal)')) this.speaker.play('click', 0.35);
+      if (e.target instanceof Element && e.target.closest('button:not(.pedal, .boost)')) this.speaker.play('click', 0.35);
     }, true);
     this.garage = new Garage(ui, data, TUNING.upgrades, {
       buyUpgrade: (id) => keep(buyUpgrade(data, id, TUNING.upgrades)),
@@ -109,7 +123,7 @@ export class DriveScene extends Phaser.Scene {
       picture: pictureUrl,
       soundSwitch,
     });
-    const visit = () => { this.retire(); this.over.hide(); this.pause.hide(); this.hud.show(false); this.pedals.show(false); this.garage.open(); };
+    const visit = () => { this.retire(); this.over.hide(); this.pause.hide(); this.hud.show(false); this.pedals.show(false); this.jobs.begin(); this.garage.open(); };
     const button = el('button', 'big', 'Garage', this.over.buttons);
     button.type = 'button';
     button.addEventListener('click', visit);
@@ -137,7 +151,7 @@ export class DriveScene extends Phaser.Scene {
 
   private setPaused(on: boolean): void {
     if (!on) this.pause.hide();
-    else if (this.ready && this.sim.state === 'driving' && !this.garage.visible) this.pause.show(`${Math.floor(this.sim.distance).toLocaleString('en')} m and ${this.sim.coins.toLocaleString('en')} coins so far`);
+    else if (this.ready && this.sim.state === 'driving' && !this.garage.visible) this.pause.show(`${Math.floor(this.sim.distance).toLocaleString('en')} m and ${this.sim.coins.toLocaleString('en')} coins so far`, this.jobs.views);
   }
 
   /** Leaving a run early still counts the distance. */
@@ -191,6 +205,9 @@ export class DriveScene extends Phaser.Scene {
     this.follow = new FollowCamera(this.cameras.main, TUNING.camera);
     this.bestBefore = this.save.best;
     this.hud.begin(this.bestBefore);
+    this.jobs.begin();
+    this.bonuses = this.canCount = this.travelled = 0;
+    this.medals = medalsFor(this.bestBefore, TUNING.medals);
     this.crashedFor = 0;
     this.over.hide();
     this.pause.hide();
@@ -235,6 +252,7 @@ export class DriveScene extends Phaser.Scene {
     });
     this.damage.update(dt, alpha);
     this.sounds.update(dt, this.controls);
+    if (sim.boost.active) { this.damage.boost(dt); if (!CALM) this.follow.jolt(TUNING.camera.boostShake); }
     sim.car.shock = 0;
     this.dust.update(dt, sim.state === 'driving' && (this.controls.gas || this.controls.brake));
     const cam = this.cameras.main;
@@ -243,12 +261,14 @@ export class DriveScene extends Phaser.Scene {
     this.backdrop.follow(dt, cam.worldView.centerX / PPM, -cam.worldView.centerY / PPM);
     this.pickupView.update(dt);
     this.pedals.show(sim.state === 'driving', !sim.fuel.started);
+    this.pedals.fill(sim.boost.level, sim.boost.active, this.tuned.boost.least, !this.boostTried && sim.state === 'driving');
     this.react();
+    this.work(dt);
     this.hud.show(sim.state === 'driving');
     this.hud.update({
       distance: sim.distance, best: Math.max(this.bestBefore, Math.floor(sim.distance)),
       coins: this.save.data.coins, fuel: sim.fuel.share, fuelLow: sim.fuel.low,
-      speed: sim.car.forwardSpeed, nextCan: sim.pickups.nextCan(sim.car.position.x),
+      speed: sim.car.forwardSpeed, combo: sim.stunts.combo, comboLeft: sim.stunts.left / this.tuned.stunts.comboTime, nextCan: sim.pickups.nextCan(sim.car.position.x),
     });
 
     if (sim.state !== 'driving') {
@@ -258,18 +278,45 @@ export class DriveScene extends Phaser.Scene {
         if (this.save.best > this.bestBefore && this.bestBefore > 0) this.speaker.play('record', 0.5);
         this.over.show({
           cause: sim.state, culprit: sim.culprit, distance: Math.floor(sim.distance), best: this.save.best,
-          record: this.save.best > this.bestBefore && this.bestBefore > 0, coins: sim.coins, goal: nextUnlock(this.save.data),
+          record: this.save.best > this.bestBefore && this.bestBefore > 0, found: sim.coins - sim.trickCoins, tricks: sim.trickCoins, bonuses: this.bonuses,
+          combo: sim.bestCombo, jobs: this.jobs.views, goal: nextUnlock(this.save.data),
         });
       }
     }
+  }
+
+  /** Jobs and medals that go by distance and time. */
+  private work(dt: number): void {
+    const { sim } = this;
+    if (sim.boost.active) { this.boostTried = true; this.job('boost', dt); }
+    if (sim.state !== 'driving') return;
+    if (sim.boost.level >= 1 && !this.boostTried && !this.boostTold) {
+      this.boostTold = true;
+      this.hud.tell(matchMedia('(pointer: coarse)').matches ? 'Boost is full. Press the flame' : 'Boost is full. Hold Space');
+    }
+    if (sim.distance > this.travelled) { this.job('distance', sim.distance); this.job('total', sim.distance - this.travelled); this.travelled = sim.distance; }
+    if (medalsFor(sim.distance, TUNING.medals) <= this.medals) return;
+    // Kept at once, so that a medal is never paid for twice.
+    this.save.recordDistance(sim.distance);
+    this.reward(MEDAL_NAMES[this.medals]!, medalPay(this.medals++, TUNING.medals, this.tuned.coins.value / TUNING.coins.value));
+  }
+
+  private job(kind: JobKind, amount: number): void { for (const done of this.jobs.note(kind, amount)) this.reward(done.text, done.pay); }
+
+  private reward(words: string, coins: number): void {
+    this.save.addCoins(coins);
+    this.bonuses += coins;
+    this.hud.reward(words, coins);
+    this.speaker.play('job', 0.5);
+    this.save.write();
   }
 
   /** Turns what happened in the simulation into money and pop-ups. */
   private react(): void {
     for (const e of this.sim.takeEvents()) {
       this.sounds.heard(e);
-      if (e.type === 'pickup') { this.save.addCoins(e.pickup.value); this.hud.picked(e.pickup.kind); }
-      if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); }
+      if (e.type === 'pickup') { this.save.addCoins(e.pickup.value); this.hud.picked(e.pickup.kind); if (e.pickup.kind === 'coin') this.job('coins', 1); else this.job('cans', ++this.canCount); }
+      if (e.type === 'stunt') { this.save.addCoins(e.stunt.coins); this.hud.bonus(e.stunt); this.job(STUNT_JOBS[e.stunt.kind], e.stunt.amount); this.job('combo', e.stunt.combo); }
       if (e.type === 'end') { this.save.recordDistance(this.sim.distance); this.save.write(); }
     }
   }

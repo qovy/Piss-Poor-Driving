@@ -53,8 +53,8 @@ class Loop {
   }
 }
 
-export type LoopName = 'engine' | 'wind' | 'roll' | 'skid' | 'gravel' | 'scrape' | 'fire' | 'spool';
-const LOOPS: readonly LoopName[] = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire', 'spool'];
+export type LoopName = 'engine' | 'wind' | 'roll' | 'skid' | 'gravel' | 'scrape' | 'fire' | 'spool' | 'nitro';
+const LOOPS: readonly LoopName[] = ['wind', 'roll', 'skid', 'gravel', 'scrape', 'fire', 'spool', 'nitro'];
 
 /**
  * The game's loudspeaker. Browsers allow no sound before the first tap or key,

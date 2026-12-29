@@ -6,7 +6,10 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 - Seven cars and five maps to unlock with coins, each with its own handling. Every car has its own pedals
 - A driver to dress: guy or girl, skin, hair, shirt and hat
 - Engine, suspension, tyre and fuel tank upgrades for every car
-- Coins for flips and air time, and a floppy driver who regrets everything
+- Tricks: flips, air time, wheelies, perfect landings and close shaves. Several in a row pay up to five times over
+- A boost bottle that tricks and coins fill up
+- Three jobs at a time that pay coins, and three medals on every map
+- A floppy driver who regrets everything
 - Every car has its own engine note. All sound is made by the game's own code, with no recordings
 - Works on phones and computers, turns itself sideways on an upright phone, installs like an app and plays offline
 
@@ -16,6 +19,7 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 |---|---|---|
 | Gas (nose up in the air) | Right arrow or D | Right pedal |
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
+| Boost (hold) | Space, Shift, Up arrow or W | Flame button |
 | New run | R, or Enter after a crash | Go again button |
 | Pause | Escape or P | Pause button |
 | Sound on or off | M | Speaker button in the garage or on the pause screen |

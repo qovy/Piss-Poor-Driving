@@ -4,6 +4,7 @@ import { CAR, COP, Car, type Controls } from '../physics/Car';
 import { GROUND, LOOSE, TerrainBodies } from '../physics/TerrainBodies';
 import { Gadgets, type GadgetNews } from './Gadgets';
 import { Fuel } from './Fuel';
+import { Gizmos, type GizmoLevels } from './Gizmos';
 import { Pickups, type Pickup } from './Pickups';
 import { Police } from './Police';
 import { Hazards, type LoopSide } from '../physics/Hazards';
@@ -16,7 +17,7 @@ import { noBoosts, type BoostLevels } from '../save/SaveStore';
 export type RunState = 'driving' | 'crashed' | 'stopped' | 'busted';
 
 /** Things the drawing and UI code may want to react to. */
-export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'gadget'; gadget: GadgetNews } | { type: 'end'; state: RunState };
+export type GameEvent = { type: 'pickup'; pickup: Pickup } | { type: 'stunt'; stunt: Stunt } | { type: 'gadget'; gadget: GadgetNews } | { type: 'gizmo'; gizmo: 'undo' | 'boing' } | { type: 'egg'; coins: number } | { type: 'end'; state: RunState };
 
 const NO_INPUT: Controls = { gas: false, brake: false };
 const PARKED: Controls = { gas: false, brake: true };
@@ -47,6 +48,7 @@ export class Simulation {
   /** Only there in a chase. */
   readonly police: Police | null;
   readonly gadgets: Gadgets;
+  readonly gizmos: Gizmos;
   private crashTime = 0;
   private progressAt = 0;
   private stillFor = 0;
@@ -56,7 +58,7 @@ export class Simulation {
   private spare = 0;
   private nitroHeld = false;
 
-  constructor(readonly tuning: Tuning, readonly seed: number, readonly boosts: BoostLevels = noBoosts(), cruiser: Tuning | null = null) {
+  constructor(readonly tuning: Tuning, readonly seed: number, readonly boosts: BoostLevels = noBoosts(), cruiser: Tuning | null = null, gizmos: GizmoLevels = {}) {
     this.world = new World({ gravity: new Vec2(0, -tuning.world.gravity) });
     this.terrain = new TerrainGenerator(seed, tuning.terrain, tuning.hazards);
     this.chunks = new ChunkManager(this.terrain, cruiser ? { ...tuning.terrain, chunksBehind: tuning.chase.chunksBehind } : tuning.terrain);
@@ -67,6 +69,7 @@ export class Simulation {
     const w = tuning.wheels;
     this.car = new Car(this.world, tuning, 0, w.radius - w.y + Car.droop(tuning) + 0.02);
     this.gadgets = new Gadgets(this.car, this.terrain, tuning);
+    this.gizmos = new Gizmos(gizmos, this.car, this.terrain, tuning);
     this.police = cruiser && new Police(this.world, this.terrain, this.car, tuning, cruiser);
     this.fuel = new Fuel(tuning.fuel);
     // Air time pays more with the air-time bonus.
@@ -144,7 +147,7 @@ export class Simulation {
     const nitro = this.nitro(driving && !this.fuel.empty, !!controls.nitro);
     this.car.armour = Math.max(0, Math.min(0.85, this.tuning.boosts.armour * this.boosts.armour));
     this.car.step(this.dt, this.state === 'busted' ? PARKED : !driving ? NO_INPUT : parked ? PARKED : controls, driving && !this.fuel.empty ? 1 : 0, nitro);
-    if (driving) this.gadget();
+    if (driving) { this.gadget(); if (this.gizmos.step(this.dt, this.time, controls)) this.events.push({ type: 'gizmo', gizmo: 'boing' }); }
     this.wade(this.car);
     this.chase(driving);
     this.world.step(this.dt, velocityIterations, positionIterations);
@@ -152,6 +155,7 @@ export class Simulation {
     this.headHit ||= this.car.roofHit;
     const going = this.state === 'driving';
     if (going && !this.headHit) this.play();
+    if (going && this.headHit && (this.gizmos.safe || this.gizmos.undos > 0)) this.undo();
     if (going && this.headHit) {
       this.end('crashed');
       this.car.wreck();
@@ -159,6 +163,18 @@ export class Simulation {
       this.crashTime = this.time;
     }
     this.chunks.update(this.focus.x);
+  }
+
+  /** A crash that does not count: the car is back where it was fine a moment ago. */
+  private undo(): void {
+    this.headHit = this.car.roofHit = false;
+    if (this.gizmos.safe) return;
+    this.gizmos.undo(this.time);
+    this.gadgets.loop = null;
+    this.stunts.forget();
+    this.strandedFor = 0;
+    this.progressAt = this.time;
+    this.events.push({ type: 'gizmo', gizmo: 'undo' });
   }
 
   /** The car a body belongs to, the player's or the police's. */
@@ -199,6 +215,7 @@ export class Simulation {
     this.trickCoins += stunt.coins;
     this.bestCombo = Math.max(this.bestCombo, stunt.combo);
     this.topUp(stunt.charge);
+    this.fuel.top(this.gizmos.trick(stunt));
     this.events.push({ type: 'stunt', stunt });
   }
 
@@ -232,7 +249,8 @@ export class Simulation {
     const p = this.car.position, b = this.tuning.boosts;
     if (p.x > this.distance) { this.distance = p.x; this.progressAt = this.time; }
     const magnet = this.boosts.magnet;
-    if (magnet > 0) this.pickups.attract(p.x, p.y, b.magnetRadius * magnet, b.magnetPull * magnet, this.dt);
+    const { reach } = this.gizmos;
+    if (magnet > 0 || reach > 0) this.pickups.attract(p.x, p.y, b.magnetRadius * magnet + reach, b.magnetPull * magnet + (reach > 0 ? this.tuning.gizmos.magnetPull : 0), this.dt);
     const bonus = (1 + b.coinBonus * this.boosts.coinBonus) * (this.police ? this.tuning.chase.coinPay : 1);
     for (const pickup of this.pickups.update(p.x, this.touches)) {
       if (pickup.kind === 'fuel') this.fuel.refill();
@@ -243,6 +261,8 @@ export class Simulation {
       }
       this.events.push({ type: 'pickup', pickup });
     }
+    const eggs = this.gizmos.lay(this.distance) * Math.round(this.tuning.coins.value * bonus);
+    if (eggs > 0) { this.coins += eggs; this.events.push({ type: 'egg', coins: eggs }); }
     for (const stunt of this.stunts.step(this.dt, this.car.airborne, this.car.chassis.body.getAngularVelocity(), this.pose())) this.reward(stunt);
     const { speed, time } = this.tuning.stranded;
     const helpless = Math.cos(this.car.angle) < 0.5 && this.car.velocity.length() < speed;

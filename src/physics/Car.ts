@@ -6,7 +6,7 @@ import { GROUND, LOOSE } from './TerrainBodies';
 import { Parts, SCRAP } from './Parts';
 import { TrackedBody } from './TrackedBody';
 
-export interface Controls { gas: boolean; brake: boolean; nitro?: boolean }
+export interface Controls { gas: boolean; brake: boolean; nitro?: boolean; jump?: boolean }
 
 const CAR_GROUP = -1;
 export const CAR = 'car';
@@ -172,6 +172,21 @@ export class Car {
     const nose = this.chassis.body.getWorldVector(new Vec2(1, 0)), push = rocket * this.headway();
     this.forEachBody(({ body }) => body.applyForceToCenter(new Vec2(nose.x * push * body.getMass(), nose.y * push * body.getMass()), true));
     this.overdrive = Math.max(0, this.forwardSpeed - top);
+  }
+
+  /** Picks the whole car up and puts it down here, standing still. Must not be called during a physics step. */
+  place(x: number, y: number, angle: number): void {
+    const from = this.position.clone(), turn = angle - this.angle, c = Math.cos(turn), s = Math.sin(turn);
+    this.forEachBody((b) => {
+      const { body } = b, p = body.getPosition(), dx = p.x - from.x, dy = p.y - from.y;
+      body.setTransform(new Vec2(x + dx * c - dy * s, y + dx * s + dy * c), body.getAngle() + turn);
+      body.setLinearVelocity(new Vec2()); body.setAngularVelocity(0);
+      b.remember();
+    });
+    this.lastVelocity.setZero();
+    this.knocks.length = 0;
+    this.overdrive = this.airTime = this.shock = 0;
+    this.roofHit = false;
   }
 
   /** Takes the whole car out of the world. Must not be called during a physics step. */

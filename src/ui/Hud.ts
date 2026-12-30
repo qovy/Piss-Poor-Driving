@@ -51,6 +51,9 @@ export class Hud {
   private readonly comboBar: HTMLElement;
   private readonly nitro: HTMLButtonElement;
   private readonly nitroFill: HTMLElement;
+  private readonly jump: HTMLButtonElement;
+  private readonly jumpFill: HTMLElement;
+  private readonly undos: HTMLElement;
   private readonly wanted: HTMLElement;
   private readonly wantedGap: HTMLElement;
   private readonly wantedBar: HTMLElement;
@@ -59,7 +62,7 @@ export class Hud {
   /** Where the car was at the last update, to notice passing a mark. */
   private passed = 0;
 
-  constructor(parent: Element, onPause: () => void, onNitro: (down: boolean) => void = () => {}) {
+  constructor(parent: Element, onPause: () => void, onNitro: (down: boolean) => void = () => {}, onJump: (down: boolean) => void = () => {}) {
     this.root = el('div', 'hud', '', parent);
     const dash = el('div', 'hud-dash', '', this.root);
     this.speed = el('div', 'dial hud-speed', '', dash);
@@ -98,16 +101,22 @@ export class Hud {
     this.comboBar = el('i', '', '', el('div', '', '', this.combo));
     this.bonuses = el('div', 'bonuses', '', this.root);
     // Nitro: tap to boost while the gauge has charge. Hidden until the current car has some.
-    this.nitro = el('button', 'nitro-button', '', this.root);
-    this.nitro.type = 'button';
-    this.nitro.tabIndex = -1;
-    this.nitro.hidden = true;
-    this.nitro.setAttribute('aria-label', 'Nitro');
-    this.nitroFill = el('i', '', '', el('span', 'nitro-gauge', '', this.nitro));
-    this.nitro.insertAdjacentHTML('beforeend', ICONS.nitro);
-    el('span', 'nitro-word', 'Nitro', this.nitro);
-    this.nitro.addEventListener('pointerdown', (e) => { e.preventDefault(); this.nitro.classList.add('down'); onNitro(true); });
-    for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) this.nitro.addEventListener(type, () => { this.nitro.classList.remove('down'); onNitro(false); });
+    const round = (kind: string, name: string, icon: string, press: (down: boolean) => void) => {
+      const b = el('button', kind, '', this.root);
+      b.type = 'button'; b.tabIndex = -1; b.hidden = true;
+      b.setAttribute('aria-label', name);
+      const fill = el('i', '', '', el('span', 'nitro-gauge', '', b));
+      b.insertAdjacentHTML('beforeend', icon);
+      el('span', 'nitro-word', name, b);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('down'); press(true); });
+      for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) b.addEventListener(type, () => { b.classList.remove('down'); press(false); });
+      return [b, fill] as const;
+    };
+    [this.nitro, this.nitroFill] = round('nitro-button', 'Nitro', ICONS.nitro, onNitro);
+    // The boing gadget, above the gas.
+    [this.jump, this.jumpFill] = round('nitro-button jump-button', 'Boing', ICONS.jump, onJump);
+    this.undos = el('div', 'undos', '', right);
+    right.prepend(this.undos);
     // How near the police are, and how nearly that is the end of it.
     this.beacon = el('div', 'beacon', '', this.root);
     this.wanted = el('div', 'wanted', '', this.root);
@@ -178,6 +187,15 @@ export class Hud {
     this.set('nr', String(charge >= 0.2), (v) => { this.nitro.classList.toggle('ready', v === 'true'); });
   }
 
+  /** The boing button: there or not, and how far it has rested, 0 to 1. */
+  updateJump(fitted: boolean, rested: number): void {
+    this.set('bl', String(fitted), (v) => { this.jump.hidden = v !== 'true'; });
+    this.set('bc', rested.toFixed(2), (v) => { this.jumpFill.style.transform = `scaleY(${v})`; });
+    this.set('br', String(rested >= 1), (v) => { this.jump.classList.toggle('ready', v === 'true'); });
+  }
+  /** Crashes that can still be undone. */
+  updateUndo(left: number): void { this.set('u', String(left), () => { this.undos.hidden = !left; this.undos.textContent = left > 1 ? `Undo ×${left}` : 'Undo'; }); }
+
   /** gap: metres to the nearest police car, null when nobody is after the player. grip: 0 to 1, busted. */
   updatePolice(gap: number | null, grip: number): void {
     this.set('w', String(gap !== null), (v) => { this.wanted.hidden = this.beacon.hidden = v !== 'true'; });
@@ -198,6 +216,9 @@ export class Hud {
 
   /** A job or a medal, with what it paid. */
   reward(words: string, coins: number): void { el('b', '', `+${coins.toLocaleString('en')}`, this.say(words, 'notice reward')); pop(this.coins, 1.2); }
+
+  /** Something worth knowing. */
+  tell(words: string): void { this.say(words, 'notice told'); }
 
   private say(words: string, kind = ''): HTMLElement {
     const node = el('div', `bonus ${kind}`, words, this.bonuses);

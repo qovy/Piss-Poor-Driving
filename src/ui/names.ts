@@ -1,5 +1,6 @@
-import { CARS, CAR_IDS, MAPS, MAP_IDS, type CarId, type MapId } from '../config/tuning';
+import { CARS, CAR_IDS, MAPS, MAP_IDS, type CarId, type CrateId, type GizmoId, type MapId, type Rarity } from '../config/tuning';
 import type { Look } from '../config/looks';
+import type { Twist } from '../game/Daily';
 import type { SaveData } from '../save/SaveStore';
 
 type Info = readonly [name: string, blurb: string];
@@ -50,6 +51,38 @@ export const MAP_KIND: Record<MapId, string> = {
   country: 'Hills', desert: 'Dunes', snow: 'Ice and ski jumps', moon: 'Low gravity', volcano: 'Stairs of lava', canyon: 'Mesas and bridges', bog: 'Mud and roots', aurora: 'Frozen bowls',
   rooftops: 'Gaps to jump', seabed: 'Underwater', kitchen: 'Dominoes and springs', funfair: 'Loop-the-loops',
 };
+
+const percent = (v: number) => `${Math.round(v * 100)}%`;
+/** Name, a joke, and what it does at a given strength. */
+export const GIZMO_INFO: Record<GizmoId, readonly [name: string, blurb: string, effect: (v: number) => string]> = {
+  barrel: ['Spare Barrel', 'Contents unknown. Burns fine.', (v) => `${percent(v)} more fuel`],
+  magnet: ['Fridge Magnet', 'The fridge was not consulted.', (v) => `Pulls in coins from ${v.toFixed(1)}\u00a0m`],
+  sink: ['Kitchen Sink', 'They took everything but. You took it.', (v) => `Weight sits ${Math.round(v * 100)} cm lower`],
+  piggy: ['Piggy Bank', 'Better with money than you are.', (v) => `Coins worth ${percent(v)} more`],
+  glider: ['Bedsheet Glider', 'Certified by nobody, sewn by your aunt.', (v) => `Carries ${percent(v)} of a falling car`],
+  mattress: ['Landing Mattress', 'One careful owner. Several careless ones.', (v) => `Lands no harder than ${v.toFixed(1)}\u00a0m/s`],
+  board: ['Ironing Board Wing', 'Flattens shirts. Flattens cars.', (v) => `Pressed down by ${percent(v)} at speed`],
+  compass: ['Moral Compass', 'Knows which way is up. One of you should.', (v) => `Levels the car in the air, strength ${Math.round(v * 10)}`],
+  balloons: ['Party Balloons', 'Still technically a birthday.', (v) => `Lifts ${percent(v)} of the weight`],
+  boing: ['Boing Button', 'Do not press. You will press.', (v) => `Jump button, ${v.toFixed(1)} m/s up`],
+  extinguisher: ['Fire Extinguisher', 'Pointed the wrong way on purpose.', (v) => `Perfect landings push by ${(v * 3.6).toFixed(0)} km/h`],
+  shaker: ['Show-Off Shaker', 'Shaken, not refunded.', (v) => `Every trick refuels ${percent(v)}`],
+  undo: ['Undo Button', 'Works on crashes. Not on life.', (v) => (v < 2 ? 'Undoes one crash per run' : `Undoes ${Math.floor(v)} crashes per run`)],
+  goose: ['Golden Goose', 'Do not ask how it got in.', (v) => `Lays a coin every ${Math.round(v)} m`],
+};
+export const RARITY_NAMES: Record<Rarity, string> = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+export const CRATE_INFO: Record<CrateId, Info> = {
+  lost: ['Lost Property', 'Somebody misses this. Not enough.'],
+  locker: ['Evidence Locker', 'The case is closed. The lid is not.'],
+  auction: ['Repo Auction', 'Their loss. Literally.'],
+};
+export const TWIST_INFO: Record<Twist, Info> = {
+  rich: ['Payday', 'Coins are worth three times as much.'],
+  dark: ['Lights Out', 'Somebody did not pay the street lamps.'],
+  floaty: ['Light Breakfast', 'Less gravity than usual. Plan your landings.'],
+  rocket: ['Free Refills', 'The nitro is on us. So is the blame.'],
+};
+export const PRIZE_NAMES = ['Third prize', 'Second prize', 'First prize'] as const;
 
 /** Picture names, and what they are called. */
 export const MEDALS = ['bronze', 'silver', 'gold'] as const;

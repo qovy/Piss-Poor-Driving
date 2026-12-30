@@ -1,7 +1,9 @@
 import { defaultLook, readLook, type Look } from '../config/looks';
 import { newJobs, readJobs, type JobsData } from '../game/Jobs';
 import { defaultPedals, defaultStyle, readPedals, readStyle, type CarStyle, type PedalStyle } from '../config/customise';
-import { CAR_IDS, MAP_IDS, type CarId, type MapId } from '../config/tuning';
+import { readDare, type DareData } from '../game/Daily';
+import { readTrophies, newTrophies, type TrophyData } from '../game/Trophies';
+import { CAR_IDS, CRATE_IDS, GIZMO_IDS, MAP_IDS, TUNING, type CarId, type CrateId, type GizmoId, type MapId } from '../config/tuning';
 
 export const UPGRADE_IDS = ['engine', 'suspension', 'tyres', 'tank'] as const;
 export type UpgradeId = (typeof UPGRADE_IDS)[number];
@@ -38,15 +40,25 @@ export interface SaveData {
   jobs: JobsData;
   /** The best distance in a police chase, per map. */
   chase: Partial<Record<MapId, number>>;
+  dare: DareData;
+  trophies: TrophyData;
+  /** Copies found of each gadget. More copies make it better. */
+  gizmos: Partial<Record<GizmoId, number>>;
+  /** The gadgets on the car, whichever car it is. */
+  fitted: GizmoId[];
+  /** Crates won and not opened yet. */
+  crates: Partial<Record<CrateId, number>>;
 }
 
 export const SAVE_KEY = 'piss-poor-driving.save';
+export const GHOST_KEY = 'piss-poor-driving.ghost';
 const LIMIT = 1e9;
 
 export function emptySave(): SaveData {
   return {
     version: 3, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, boosts: { banger: noBoosts() },
     maps: { country: 0 }, look: defaultLook(), custom: {}, pedals: defaultPedals(), sound: true, jobs: newJobs(), chase: {},
+    dare: readDare(null), trophies: newTrophies(), gizmos: {}, fitted: [], crates: { lost: 1 }, // The first one is free.
   };
 }
 
@@ -98,6 +110,16 @@ export function readSave(text: string | null, maxLevel: number, maxBoost = 10): 
   save.jobs = readJobs(r.jobs);
   const chase = record(r.chase);
   for (const id of MAP_IDS) if (save.maps[id] !== undefined && whole(chase[id], LIMIT)) save.chase[id] = whole(chase[id], LIMIT);
+  save.dare = readDare(r.dare);
+  save.trophies = readTrophies(r.trophies);
+  const gizmos = record(r.gizmos), fitted: unknown[] = Array.isArray(r.fitted) ? r.fitted : [];
+  for (const id of GIZMO_IDS) if (whole(gizmos[id], 1000)) save.gizmos[id] = whole(gizmos[id], 1000);
+  save.fitted = GIZMO_IDS.filter((id) => save.gizmos[id] && fitted.includes(id)).slice(0, TUNING.gizmos.slots);
+  if (r.crates !== undefined) {
+    const crates = record(r.crates);
+    save.crates = {};
+    for (const id of CRATE_IDS) if (whole(crates[id], 1000)) save.crates[id] = whole(crates[id], 1000);
+  }
   return save;
 }
 
@@ -124,6 +146,18 @@ export class SaveStore {
     if (d <= this.best(chase)) return false;
     (chase ? this.data.chase : this.data.maps)[this.data.map] = d;
     return true;
+  }
+
+  /** The best run at today's dare, for its ghost. Kept apart, as it is long and only good for a day. */
+  ghost(day: number): number[] | null {
+    try {
+      const g = JSON.parse(this.storage?.getItem(GHOST_KEY) ?? 'null') as { day?: unknown; points?: unknown } | null;
+      const p = g?.day === day && Array.isArray(g.points) ? g.points as unknown[] : [];
+      return p.length >= 3 && p.length % 3 === 0 && p.every((n) => typeof n === 'number' && Number.isFinite(n)) ? p as number[] : null;
+    } catch { return null; }
+  }
+  keepGhost(day: number, points: readonly number[]): void {
+    try { this.storage?.setItem(GHOST_KEY, JSON.stringify({ day, points })); } catch { /* full or blocked */ }
   }
 
   write(): void {

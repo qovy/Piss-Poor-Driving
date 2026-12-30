@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
 import type { Look } from '../config/looks';
-import { PARTS, type CarId, type MapId } from '../config/tuning';
+import { PARTS, type CarId, type GizmoId, type MapId } from '../config/tuning';
 import { HAZARD_KINDS, type HazardKind } from '../terrain/hazards';
 import { routes } from '../terrain/routes';
 import { CAR_LOOKS } from './cars';
+import { WORN } from './GizmoView';
 import { picturesOf } from './driverLook';
 import index from './pictures.json';
 import { THEMES } from './themes';
@@ -41,8 +42,8 @@ const ofMap = (id: MapId) => {
 
 const POLICE = ['body', 'rear', 'front', ...PARTS.cruiser!.map((p) => `part-${p.name}`)].map((n) => `cruiser-${n}`);
 
-export function picturesFor(car: CarId, map: MapId, look: Look, chase = false): string[] {
-  return [...new Set([...ALWAYS, ...(chase ? POLICE : []), ...picturesOf(look), ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...(CAR_LOOKS[car].roof ? [`${car}-roof-back`, `${car}-roof`] : []), ...PARTS[car]!.map((p) => `${car}-part-${p.name}`), ...ofMap(map)])];
+export function picturesFor(car: CarId, map: MapId, look: Look, chase = false, gizmos: readonly GizmoId[] = []): string[] {
+  return [...new Set([...ALWAYS, ...(chase ? POLICE : []), ...WORN.filter((g) => gizmos.includes(g)).map((g) => `gizmo-${g}`), ...picturesOf(look), ...['back', 'body', 'rear', 'front'].map((p) => `${car}-${p}`), ...(CAR_LOOKS[car].roof ? [`${car}-roof-back`, `${car}-roof`] : []), ...PARTS[car]!.map((p) => `${car}-part-${p.name}`), ...ofMap(map)])];
 }
 
 /** Loads whatever is missing. Rejects if any picture cannot be fetched. */

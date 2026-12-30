@@ -13,6 +13,11 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 - Nitro is a kick in the back and then a rocket. It pushes the car itself, so it works in the air and round a loop
 - Tricks: flips, air time, wheelies, perfect landings and close shaves. Several in a row pay up to five times over, and they top up the nitro
 - Police chase: the same roads with the police on your bumper. Coins pay double, and wrecking or losing them pays extra. Let them sit behind you for too long and you are busted
+- Fourteen gadgets to bolt on, three at a time: a magnet, a bedsheet glider, balloons, a jump button, an undo button, a goose and more. Copies raise their level
+- Three crates to buy with game coins, with gadgets and sometimes a car inside. The chance of everything is printed on them. There is no way to spend real money, on crates or anything else
+- A daily dare: everybody gets the same car, the same road and the same twist until midnight, with three prizes and extra for days in a row
+- Race the see-through ghost of your best run with Same road
+- Twenty-eight trophies that pay, and a photo of every crash for the report
 - Three jobs at a time that pay coins, and three medals on every map
 - A floppy driver who regrets everything
 - Every car has its own engine note. All sound is made by the game's own code, with no recordings
@@ -25,11 +30,12 @@ A goofy hill-driving game for the browser. Bounce over endless hills, try to lan
 | Gas (nose up in the air) | Right arrow or D | Right pedal |
 | Brake / reverse (nose down in the air) | Left arrow or A | Left pedal |
 | Nitro (once bought) | N, Shift or the Nitro button | Nitro button |
+| Jump (with the Boing Button fitted) | Space, Up, W or the Boing button | Boing button |
 | New run | R, or Enter after a crash | Go again button |
 | Pause | Escape or P | Pause button |
 | Sound on or off | M | Speaker button in the garage or on the pause screen |
 
-Add `?debug` to the address for live physics sliders, or `?play` to skip the garage. `?play&chase` starts a police chase.
+Add `?debug` to the address for live physics sliders, or `?play` to skip the garage. `?play&chase` starts a police chase, `?play&dare` today's dare.
 
 ## Run it locally
 

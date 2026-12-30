@@ -19,6 +19,9 @@ export class Fuel {
     this.level = Math.max(0, this.level - dt * (this.cfg.idleDrain + (gas ? this.cfg.gasDrain : 0)));
   }
 
+  /** Adds a share of a full tank. */
+  top(share: number): void { if (share > 0) this.level = Math.min(this.cfg.capacity, this.level + this.cfg.capacity * share); }
+
   refill(): void {
     this.level = Math.min(this.cfg.capacity, this.level + this.cfg.capacity * this.cfg.canRefill);
   }

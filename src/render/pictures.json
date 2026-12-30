@@ -799,6 +799,30 @@
 "w": 1600,
 "h": 800
 },
+"crate-auction-open": {
+"w": 378,
+"h": 378
+},
+"crate-auction": {
+"w": 378,
+"h": 378
+},
+"crate-locker-open": {
+"w": 378,
+"h": 378
+},
+"crate-locker": {
+"w": 378,
+"h": 378
+},
+"crate-lost-open": {
+"w": 378,
+"h": 378
+},
+"crate-lost": {
+"w": 378,
+"h": 378
+},
 "crate-moon": {
 "w": 78,
 "h": 78
@@ -1182,6 +1206,62 @@
 "girl-torso": {
 "w": 64,
 "h": 80
+},
+"gizmo-balloons": {
+"w": 225,
+"h": 210
+},
+"gizmo-barrel": {
+"w": 225,
+"h": 210
+},
+"gizmo-board": {
+"w": 225,
+"h": 210
+},
+"gizmo-boing": {
+"w": 225,
+"h": 210
+},
+"gizmo-compass": {
+"w": 225,
+"h": 210
+},
+"gizmo-extinguisher": {
+"w": 225,
+"h": 210
+},
+"gizmo-glider": {
+"w": 225,
+"h": 210
+},
+"gizmo-goose": {
+"w": 225,
+"h": 210
+},
+"gizmo-magnet": {
+"w": 225,
+"h": 210
+},
+"gizmo-mattress": {
+"w": 225,
+"h": 210
+},
+"gizmo-piggy": {
+"w": 225,
+"h": 210
+},
+"gizmo-shaker": {
+"w": 225,
+"h": 210
+},
+"gizmo-sink": {
+"w": 225,
+"h": 210
+},
+"gizmo-undo": {
+"w": 225,
+"h": 210
 },
 "golden-back": {
 "w": 460,

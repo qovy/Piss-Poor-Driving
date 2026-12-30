@@ -18,6 +18,7 @@ def jobs():
     yield 'cars:cruiser'; yield 'fleet:mortgage'; yield 'fleet:flightrisk'
     for t in ('rooftops', 'seabed', 'kitchen', 'funfair'):
         for i in ('sky', 1, 2, 3, 4, 'ground', 'bank'): yield f'worlds:{t}_{i}'
+    for n in names('loot'): yield f'loot:{n}'
     for n in names('gadgets'): yield f'gadgets:{n}'
     for n in ('torso', 'head', 'panic', 'helmet', 'limbs', 'girl', 'beanie', 'cowboy', 'cone', 'crown', 'duck'): yield f'driver:{n}'; yield f'driver+:{n}'
     for n in names('props'): yield f'props:{n}'

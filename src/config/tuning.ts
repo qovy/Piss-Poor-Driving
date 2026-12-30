@@ -327,6 +327,56 @@ export const DEFAULT_TUNING = {
   },
   /** Medals for distance, on every map, and what they pay. */
   medals: { at: [500, 1000, 2000], pay: [200, 500, 1200] },
+  /** The daily dare: how far each prize is, third first, what it pays, and how it is set up. */
+  dare: {
+    at: [250, 600, 1200],
+    pay: [500, 1500, 4000],
+    /** More pay for every day in a row, up to this many. */
+    streakPay: 0.1,
+    streakMost: 10,
+    /** Upgrades the borrowed car comes with. */
+    level: 4,
+    nitro: 3,
+    /** What the twists do: worth of coins, share of gravity, and nitro. */
+    richCoins: 3,
+    floatyGravity: 0.78,
+    rocketNitro: 8,
+    /** How dark a night drive is, and how far around the car and ahead of it there is light, in metres. */
+    darkness: 0.84,
+    glow: 7,
+    beam: 24,
+  },
+  /** The see-through car that drives a road the way it was driven before. */
+  ghost: {
+    /** Seconds between remembered places, and how many are kept. */
+    every: 0.1,
+    most: 3000,
+    alpha: 0.58,
+    /** Within this many metres of the player it fades, down to this share. */
+    near: 5,
+    faint: 0.45,
+  },
+  /** Numbers the gadgets share. What each one does, by level, is in GIZMOS. */
+  gizmos: {
+    slots: 3,
+    /** Copies needed for each level. */
+    copies: [1, 2, 4, 7, 11],
+    /** The glider and the ironing board work fully at this speed, in m/s. */
+    fullSpeed: 13,
+    /** The mattress works this close to the road, in metres, and brakes this hard, in m/s per second. */
+    mattressFrom: 2.2,
+    mattressBrake: 70,
+    /** The compass: how it turns towards the road, and how it stops turning. */
+    compassPull: 9,
+    compassCalm: 5,
+    /** Seconds between two boings, and before a boing counts as one. */
+    boingRest: 3.5,
+    /** Undo: puts the car back where it was fine this many seconds ago, and cannot crash again for a moment. */
+    undoBack: 1.2,
+    undoSafe: 1,
+    undoDrop: 0.35,
+    magnetPull: 14,
+  },
   upgrades: {
     maxLevel: 8,
     baseCost: 150,
@@ -510,6 +560,8 @@ export const DEFAULT_TUNING = {
     exhaustY: -0.27,
   },
   camera: {
+    /** Seconds into a crash when the photo for the report is taken. */
+    photoAfter: 0.3,
     /** How much a hard knock shakes the picture, in metres per m/s, and how fast it settles. */
     shake: 0.022,
     maxShake: 0.12,
@@ -908,6 +960,57 @@ export const CRUISER = {
   },
   scale: { engine: { torque: 1.4, reverseTorque: 1.2, brakeTorque: 1.4 }, air: { tiltTorque: 1.7 } },
 } satisfies Omit<Variant, 'price'> & { outline: number[][] };
+
+export const RARITIES = ['common', 'rare', 'epic', 'legendary'] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+/** Gadgets from crates. Each is worth `base`, plus `step` for every level after the first. */
+export const GIZMOS = {
+  /** Share added to the fuel tank. */
+  barrel: { rarity: 'common', base: 0.15, step: 0.08 },
+  /** Metres from which coins come along. */
+  magnet: { rarity: 'common', base: 1.6, step: 0.5 },
+  /** Metres the weight of the car moves down. */
+  sink: { rarity: 'common', base: 0.05, step: 0.03 },
+  /** Share added to every coin. */
+  piggy: { rarity: 'common', base: 0.12, step: 0.09 },
+  /** Share of its weight a falling car is carried by, at full speed. */
+  glider: { rarity: 'rare', base: 0.42, step: 0.08 },
+  /** The hardest landing, in m/s downwards. */
+  mattress: { rarity: 'rare', base: 6.5, step: -0.8 },
+  /** Share of its weight the car is pressed onto the road with, at full speed. */
+  board: { rarity: 'rare', base: 0.25, step: 0.12 },
+  /** How firmly the car levels itself in the air when no pedal is down. */
+  compass: { rarity: 'rare', base: 0.4, step: 0.15 },
+  /** Share of the weight lifted, always. */
+  balloons: { rarity: 'rare', base: 0.07, step: 0.03 },
+  /** Speed of a jump, in m/s. */
+  boing: { rarity: 'epic', base: 5, step: 0.5 },
+  /** Speed gained by a perfect landing, in m/s. */
+  extinguisher: { rarity: 'epic', base: 2.5, step: 0.6 },
+  /** Share of the tank filled by a trick. */
+  shaker: { rarity: 'epic', base: 0.04, step: 0.015 },
+  /** Crashes forgiven per run, rounded down. */
+  undo: { rarity: 'legendary', base: 1, step: 0.5 },
+  /** Metres between golden eggs. */
+  goose: { rarity: 'legendary', base: 25, step: -4 },
+} satisfies Record<string, { rarity: Rarity; base: number; step: number }>;
+export type GizmoId = keyof typeof GIZMOS;
+export const GIZMO_IDS = Object.keys(GIZMOS) as GizmoId[];
+
+/**
+ * What is in the crates. `odds` are the chances of each rarity, common first, `least` is what the best thing inside is at least,
+ * `car` is the chance of a car the player does not own yet, up to a price. Cheap cars turn up more often.
+ */
+export const CRATES = {
+  lost: { price: 750, items: 1, odds: [0.72, 0.22, 0.05, 0.01], least: 'common', car: 0.05, carUpTo: 12000 },
+  locker: { price: 6000, items: 2, odds: [0.4, 0.42, 0.15, 0.03], least: 'rare', car: 0.1, carUpTo: 125000 },
+  auction: { price: 60000, items: 3, odds: [0.1, 0.42, 0.36, 0.12], least: 'epic', car: 0.2, carUpTo: 1000000 },
+} satisfies Record<string, { price: number; items: number; odds: readonly number[]; least: Rarity; car: number; carUpTo: number }>;
+export type CrateId = keyof typeof CRATES;
+export const CRATE_IDS = Object.keys(CRATES) as CrateId[];
+/** Coins for a gadget that cannot get any better, common first. */
+export const SPARE_PAY = [50, 200, 1000, 5000] as const;
 
 export type CarId = keyof typeof CARS;
 export type MapId = keyof typeof MAPS;

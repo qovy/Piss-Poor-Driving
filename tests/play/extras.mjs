@@ -24,14 +24,14 @@ async function phone() {
   const { ctx, page, errors } = await open({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
   await page.evaluate(() => { const s = window.ppd; s.save.data.boosts.banger.nitro = 3; s.sim.fuel.started = true; s.restart(false); });
   await page.waitForFunction(() => window.ppd.ready && window.ppd.sim.nitroLevel === 3);
-  await page.waitForSelector('.nitro-button:not([hidden])');
+  await page.waitForSelector('.nitro-button:not(.jump-button):not([hidden])');
   const cdp = await ctx.newCDPSession(page);
   const mid = async (sel, id) => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, id }; };
-  const gas = await mid('.pedal.gas', 1), nitro = await mid('.nitro-button', 2);
+  const gas = await mid('.pedal.gas', 1), nitro = await mid('.nitro-button:not(.jump-button)', 2);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, nitro] });
   await page.waitForFunction(() => window.ppd.sim.nitroActive && window.ppd.sim.nitroCharge < 0.9, null, { timeout: 20000 });
   await page.screenshot({ path: `${SHOTS}nitro-phone.png` });
-  check('nitro burns with the gas held', await page.locator('.nitro-button.active').count() === 1);
+  check('nitro burns with the gas held', await page.locator('.nitro-button:not(.jump-button).active').count() === 1);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   check('phone console is clean', errors.length === 0, errors.join(' | '));
   await ctx.close();
@@ -101,14 +101,14 @@ async function desktop() {
 /** The nitro button and the chain keep clear of everything else, at any size. */
 async function sizes() {
   const { ctx, page } = await open({ viewport: { width: 844, height: 390 } });
-  await page.evaluate(() => { document.querySelector('.nitro-button').hidden = false; });
+  await page.evaluate(() => { document.querySelector('.nitro-button:not(.jump-button)').hidden = false; });
   const bad = [];
   for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430], [600, 500], [562, 700], [700, 510], [780, 650], [1280, 720], [1920, 1080], [400, 820], [768, 1024]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(250);
     const hits = await page.evaluate(() => {
-      document.querySelector('.nitro-button').hidden = false;
-      const all = ['.nitro-button', '.combo', '.journey', '.pedal.brake', '.pedal.gas', '.hud-speed', '.hud-fuel', '.odometer', '.hud-right'].map((q) => [q, document.querySelector(q).getBoundingClientRect()]);
+      document.querySelector('.nitro-button:not(.jump-button)').hidden = false;
+      const all = ['.nitro-button:not(.jump-button)', '.combo', '.journey', '.pedal.brake', '.pedal.gas', '.hud-speed', '.hud-fuel', '.odometer', '.hud-right'].map((q) => [q, document.querySelector(q).getBoundingClientRect()]);
       return all.slice(0, 3).flatMap(([q, a], i) => all.slice(i + 1).filter(([, o]) => a.left < o.right && o.left < a.right && a.top < o.bottom && o.top < a.bottom).map(([w]) => `${q} on ${w}`));
     });
     if (hits.length) bad.push(`${width}x${height}: ${hits}`);

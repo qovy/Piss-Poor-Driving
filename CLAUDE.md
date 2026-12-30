@@ -19,6 +19,7 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - `src/game/Simulation.ts`: one run, with no Phaser or browser code, so tests can drive it
 - `art/`: Python models rendered with Blender into `public/art/*.webp`. `art/make.py` renders all or some; `QUICK=1` gives fast drafts (never commit those). See the README for setup
 - `art/dream.py` and `art/remade.py`: the newer cars. `art/fleet.py`: the two hypercars, drawn flat and lit as bodywork; the owner chose their shapes, so keep them. `art/worlds.py` and `art/gadgets.py`: the four open maps, their props and gadgets. `art/postcards.mjs` takes their garage pictures from the built game
+- `art/loot.py`: gadgets and crates. The same picture is on the card and on the car
 - `src/terrain/routes.ts`: what each road is made of. `src/game/Gadgets.ts`: loops, springs, boost belts, vents and currents
 - `src/render/`: drawing only, reads the simulation. `pictures.ts` loads the current map's pictures and frees the last map's; `themes.ts` lists what each map uses; `pictures.json` is written by `art/items.py index`. `src/ui/`: HTML overlay. `src/input/`: keyboard and touch
 - `src/audio/`: `synth.ts` works out every sound from sums (no audio files), `Sound.ts` plays them, `DriveSounds.ts` listens to a run and changes nothing in it
@@ -42,6 +43,12 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Each pricier car must beat the one before it, up to 1,000,000 coins (tested). The shop lists cheapest first
 - Jobs (`Jobs.ts`) live in the save and hand out the next kind in order; finished ones are swapped when the next run or the garage opens. Medals (`Medals.ts`) are worked out from the best distance, so nothing extra is saved
 - Police chase (`Police.ts`): real cars on the same road, driven by `autopilot.ts` (which also drives the tests' careful driver). They pass through the player's car and never shove it, so a crash stays the player's fault; bumps only dent. Their tuning is `CRUISER` plus `policeTuning`, everything else is in `chase`. Bests are kept apart (`save.chase`) and a chase wins no medals. The lights must stay under three flashes a second, and steady for people who asked for less motion
+- Gadgets (`GIZMOS` in `tuning.ts`, `Gizmos.ts`) fit any car, three at a time, and must stay optional: with every set of them, holding gas must still fail and the careful driver must still get through (`gizmos.test.ts`). `GizmoView.ts` draws the ones that are worn
+- Crates (`Crates.ts`) cost game coins only, never real money. Show the true odds, worked out from `CRATES`. Spares must never pay back a crate
+- The dare (`Daily.ts`) is worked out from the date alone, so everybody gets the same one. It lends the car, keeps its own best and never touches the player's bests or medals. A new twist needs a check that the careful driver still reaches the third prize
+- `DriveScene.ride` is what is being driven (own or lent). Use it for the run, never `save.car` or `save.map`
+- The ghost (`Trail.ts`, `GhostView.ts`) is the best run on the same seed, car and map. Only the dare's is saved
+- Trophies (`Trophies.ts`) are counted with `tell()` and paid when collected
 - Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them
 - Never redraw art every frame. Skip hidden pixels in the backdrop
 - The garage (`Garage.ts`) has a home view and six pages, opened from the sign down the side (`icons.ts`). Colours mean something: green is the menu, amber is go or buy, red to blue is the police. While something locked is looked at, Unlock takes the place of Drive

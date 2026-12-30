@@ -78,6 +78,9 @@ export class Stunts {
     return this.pay(kind, kind === 'cop' ? 'Police car written off' : 'Shook them off', coins, 1, this.fill[kind]);
   }
 
+  /** Forgets the trick being done, for a car that was picked up and put down. */
+  forget(): void { this.spin = this.air = this.landed = this.wheelie = this.combo = this.left = 0; this.uneven = -1; this.nearest = Infinity; }
+
   loop(): Stunt { return this.pay('loop', 'Round the loop', this.cfg.loopCoins, 1, this.fill.loop); }
 
   private pay(kind: StuntKind, name: string, coins: number, amount: number, charge: number): Stunt {

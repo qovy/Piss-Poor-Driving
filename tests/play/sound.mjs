@@ -2,9 +2,10 @@
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
 import { bot } from './bot.mjs';
+import { openPage } from './menu.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
-const server = await preview({ preview: { port: 4187, strictPort: true }, logLevel: 'error' });
+const server = await preview({ preview: { port: 4188, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch();
 let bad = 0;
 const check = (name, ok, info = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, info); };
@@ -13,7 +14,7 @@ const page = await context.newPage(), errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels')) errors.push(m.text()); });
 await page.addInitScript(bot);
-await page.goto(`http://localhost:4187${server.config.base}?debug&seed=4`);
+await page.goto(`http://localhost:4188${server.config.base}?debug&seed=4`);
 await page.waitForFunction(() => window.ppd?.ready);
 /** Loudest and average level over a while, measured where it leaves the game. */
 const listen = (ms) => page.evaluate((ms) => new Promise((done) => {
@@ -30,14 +31,14 @@ check('makes no sound before the first tap', await page.evaluate(() => window.pp
 await page.evaluate(() => { window.ppd.save.data.coins = 99999; window.ppd.garage.open(); });
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${SHOTS}sound-garage.png` });
-await page.tap('[data-tab=upgrades]');
-check('the switch fits beside the coins', await page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), s = b('.garage .sound-button'), p = b('.garage .purse'), c = b('.garage .card'); return s.width >= 44 && s.left >= p.right && s.right <= c.left; }));
+await openPage(page, 'upgrades');
+check('the switch fits beside the coins', await page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), s = b('.garage .sound-button'), p = b('.garage .purse'), c = b('.garage .card'); return s.width >= 44 && s.left >= p.right && s.right <= innerWidth && s.bottom <= c.top + 1; }));
 await page.waitForFunction(() => window.ppd.speaker.ctx?.state === 'running');
 await page.waitForTimeout(1500);
 await page.locator('.upgrades .buy').first().tap();
 check('buying rings the till', await count('buy') === 1);
-await page.tap('[data-tab=cars]');
-await page.tap('[data-tab=upgrades]');
+await openPage(page, 'cars');
+await openPage(page, 'upgrades');
 check('looking around does not', await count('buy') === 1 && await count('click') > 0);
 await page.waitForTimeout(1200);
 check('the garage is quiet', (await listen(300)).peak < 0.002);

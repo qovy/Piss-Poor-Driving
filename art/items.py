@@ -17,25 +17,6 @@ def coin():
     f = lambda x, y, z: np.maximum(disc((0, 0, 0), r, .045, .012)(x, y, z), -np.maximum(length(x, z) - r * .84, .03 - np.abs(y)))
     reed = lambda x, y, z: f(x, y, z) + .004 * np.cos(np.arctan2(z, x) * 60) * (length(x, z) > r - .02); solid('coin', reed, (-.31, -.07, -.31), (.31, .07, .31), gold, .0035)
     a = .75; sp = cut(join(rod((-.13, -.03, 0), (.13, -.03, 0), .022), disc((.15, -.03, 0), .06, .022, .008), disc((-.15, -.03, 0), .05, .022, .008)), box((.2, -.03, .008), (.055, .1, .024), .004), disc((-.15, -.03, 0), .026, .1, .004)); solid('spanner', turn(sp, a), (-.24, -.07, -.24), (.24, 0, .24), gold, .0035); shoot('coin', .72, .72, samples=128, pitch=.02)
-def garage():
-    """The workshop behind the shop screens: an empty bay on the left for the car."""
-    reset(sun=0, sky=.16, warm=False); w, h = 16.0, 8.0
-    floor = Mat('floor', '#6d6a66', .45); n = floor.noise(.6, 9, .65); stain = floor.ramp(floor.noise(.35, 6, .6), (.5, 0.0), (.62, .75)); floor.set(Base_Color=floor.mix(stain, floor.ramp(n, (.3, '#4b4947'), (.7, '#7d7a75')), '#1d1b1a'), Roughness=floor.math('MULTIPLY_ADD', n, .5, .12)); floor.bump(n, .15, .02)
-    mesh('floor', [(-14, -12, 0), (14, -12, 0), (14, 4, 0), (-14, 4, 0)], [(0, 1, 2, 3)], floor.m)
-    X = np.linspace(-12, 12, 1600); y = 4 + .05 * np.abs(((X * 3.2) % 2) - 1); v = np.concatenate([np.stack([X, y, np.full_like(X, z)], -1) for z in (0, 8.5)]); i = np.arange(len(X) - 1); k = len(X)
-    mesh('wall', v, np.stack([i, i + 1, i + 1 + k, i + k], -1), paint('wall', '#4d5a58', .75, .75, 1.6, .5))
-    solid('peg', box((3.6, 3.86, 3.7), (3.3, .05, 1.35), .02), (.2, 3.7, 2.2), (7, 4, 5.2), wood('#8a6a45') if 'wood' in globals() else plain('peg', '#7d6244', .8, 0, .4), .04)
-    st = steel('#9a9da0'); hang = []
-    for j, x in enumerate(np.arange(.8, 6.6, .52)): L = .95 - .05 * j; hang += [rod((x, 3.74, 4.6), (x, 3.74, 4.6 - L), .035), cut(disc((x, 3.74, 4.65), .12, .03, .01), box((x, 3.74, 4.78), (.045, .1, .1), .004)), ring((x, 3.74, 4.55 - L), .085, .03)]
-    solid('spanners', join(*hang), (.5, 3.6, 2.9), (6.8, 3.85, 4.9), st, .014)
-    solid('bench', join(box((3.6, 3.2, 1.75), (3.5, .75, .07), .02), *[box((x, 2.6, .85), (.07, .07, .86), .01) for x in (.25, 3.6, 6.95)], box((3.6, 3.2, .5), (3.4, .7, .04), .01)), (0, 2.3, 0), (7.3, 4, 1.9), wood_('#6a4a2e'), .025)
-    solid('box', join(box((1.2, 3.1, 2.06), (.55, .3, .24), .04), path([(.95, 3.1, 2.3), (.95, 3.1, 2.42), (1.45, 3.1, 2.42), (1.45, 3.1, 2.3)], .025)), (.5, 2.7, 1.8), (1.9, 3.5, 2.5), paint('red', '#8f1d14', .45, .3, 1.9), .012)
-    solid('cans', join(*[disc((x, 3.2, 1.82 + q), .17, q, .02, axis=2) for x, q in ((2.4, .24), (2.85, .18), (5.6, .27))]), (2, 2.9, 1.8), (6, 3.5, 2.5), paint('can', '#c98b1d', .5, .3, 1.8, .4), .012)
-    t = rubber(); tyres = [ring((x, 3.0, z), .5, .19, axis=2, squash=1.0) for x, z in ((-7.2, .22), (-7.16, .62), (-7.24, 1.02), (-6.05, .22))]; solid('tyres', join(*tyres), (-8, 2.2, 0), (-5.2, 3.8, 1.3), t, .025)
-    solid('lift', join(box((-3.4, 1.4, .07), (3.1, .1, .07), .02), box((-3.4, -1.4, .07), (3.1, .1, .07), .02)), (-6.7, -1.7, 0), (-.1, 1.7, .2), paint('yellow', '#c8921a', .6, .7, .3), .02)
-    def lamp(x, y, z, e, size, c=(1, .82, .6)): l = bpy.data.lights.new('lamp', 'AREA'); l.energy = e; l.size = size; l.color = c; o = bpy.data.objects.new('lamp', l); o.location = (x, y, z); bpy.context.scene.collection.objects.link(o)
-    lamp(-3.4, -.5, 7.4, 1150, 2.4); lamp(3.8, 1.2, 6.8, 520, 1.6); lamp(-9, -5, 6, 160, 4, (.55, .72, 1))
-    shoot('garage', w, h, (0, 0, 2.3), 100, pitch=.2, samples=160, quality=80)
 def wood_(c): return plain('wood', c, .8, 0, .5, 6)
 def logo():
     """The name on a road sign that has had a hard life."""
@@ -137,4 +118,4 @@ def index():
         out[n] = e
     json.dump(out, open(os.path.join(HERE, '..', 'src', 'render', 'pictures.json'), 'w'), indent=0); print('indexed', len(out), 'pictures', sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, 'KB')
 if __name__ == '__main__':
-    for n in sys.argv[1:] or ['fuel', 'coin', 'garage', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres', 'cards', 'postcards', 'bigs', 'icons', 'index']: globals()[n]()
+    for n in sys.argv[1:] or ['fuel', 'coin', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres', 'cards', 'postcards', 'bigs', 'icons', 'index']: globals()[n]()

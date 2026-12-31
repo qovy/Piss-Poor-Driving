@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
+import { openPage } from './menu.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const server = await preview({ preview: { port: 4194, strictPort: true }, logLevel: 'error' });
 const browser = await chromium.launch();
@@ -20,11 +21,11 @@ try {
     // Exactly the price in hand, so buying has to leave nothing.
     const price = await page.evaluate(c => { const cost = Number(document.querySelector(`[data-pick=car-${c}] .buy`).textContent.replaceAll(',', '')); window.ppd.save.data.coins = cost; window.ppd.garage.open(); return cost; }, car);
     assert.ok(price > 0);
-    await page.tap('[data-tab=cars]');
+    await openPage(page, 'cars');
     await page.tap(`[data-pick=car-${car}] .buy`);
     await page.waitForFunction(c => document.querySelector('.ride').dataset.shown?.startsWith(c+' '), car);
     assert.equal(await page.evaluate(() => window.ppd.save.data.coins), 0);
-    await page.tap('[data-tab=customise]');
+    await openPage(page, 'customise');
     for (const [key, choice] of Object.entries({
       wheel: ['alloy','neon','steel','dish','stock'][i%5], tyre: ['chunky','snow','slick','rally','snow'][i%5],
       bumper: ['bull','chrome','plough'][i%3], spoiler: ['big','ducktail','wing'][i%3],

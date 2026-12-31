@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TUNING, cloneTuning } from '../../src/config/tuning';
-import { applyLoadout, buyUpgrade, upgradeCost } from '../../src/game/Upgrades';
+import { CARS, CAR_IDS, DEFAULT_TUNING, cloneTuning, type CarId } from '../../src/config/tuning';
+import { applyLoadout, boostCost, buyUpgrade, upgradeCost } from '../../src/game/Upgrades';
 import { UPGRADE_IDS, emptySave, noUpgrades, type UpgradeLevels } from '../../src/save/SaveStore';
 import { Simulation } from '../../src/game/Simulation';
 import { CAUTIOUS } from './fairness';
@@ -13,7 +13,7 @@ const tuned = (over: Partial<UpgradeLevels>) => applyLoadout(DEFAULT_TUNING, lev
 describe('buying upgrades', () => {
   it('takes the coins and adds a level', () => {
     const s = emptySave();
-    const cost = upgradeCost(cfg, 0)!;
+    const cost = upgradeCost(cfg, 0, 'banger')!;
     s.coins = cost + 7;
     expect(buyUpgrade(s, 'engine', cfg)).toBe(true);
     expect(s.coins).toBe(7);
@@ -22,7 +22,7 @@ describe('buying upgrades', () => {
 
   it('refuses when short of coins or fully upgraded', () => {
     const s = emptySave();
-    s.coins = upgradeCost(cfg, 0)! - 1;
+    s.coins = upgradeCost(cfg, 0, 'banger')! - 1;
     expect(buyUpgrade(s, 'tank', cfg)).toBe(false);
     s.coins = 1e6;
     s.cars.banger!.tank = cfg.maxLevel;
@@ -31,8 +31,25 @@ describe('buying upgrades', () => {
     expect(s).toEqual(before);
   });
 
-  it('costs more every level', () => {
-    for (let l = 1; l < cfg.maxLevel; l++) expect(upgradeCost(cfg, l)!).toBeGreaterThan(upgradeCost(cfg, l - 1)!);
+  it('costs more every level, on every car', () => {
+    for (const car of CAR_IDS) for (let l = 1; l < cfg.maxLevel; l++) expect(upgradeCost(cfg, l, car)!).toBeGreaterThan(upgradeCost(cfg, l - 1, car)!);
+  });
+
+  it('follows the price of the car: a cheap one is cheap to improve and a dear one is not', () => {
+    const cars = [...CAR_IDS].sort((a, b) => CARS[a].price - CARS[b].price), top = cars.at(-1)!;
+    for (let i = 1; i < cars.length; i++) {
+      for (const cost of [upgradeCost(cfg, 3, cars[i]!)! - upgradeCost(cfg, 3, cars[i - 1]!)!, boostCost(DEFAULT_TUNING.boosts, 3, cars[i]!)! - boostCost(DEFAULT_TUNING.boosts, 3, cars[i - 1]!)!]) expect(cost).toBeGreaterThanOrEqual(0);
+    }
+    expect(upgradeCost(cfg, 0, 'banger')!).toBeLessThan(cfg.baseCost);
+    expect(upgradeCost(cfg, 0, top)!).toBeGreaterThan(cfg.baseCost * 8);
+    // Doing up a car to the top still costs less than buying it twice, once it costs anything much.
+    const all = (car: CarId) => 4 * Array.from({ length: cfg.maxLevel }, (_, l) => upgradeCost(cfg, l, car)!).reduce((a, b) => a + b);
+    expect(all(top)).toBeLessThan(CARS[top].price);
+    // And it is the car being driven that sets the price.
+    const s = emptySave();
+    s.cars[top] = noUpgrades(); s.car = top; s.coins = 1e6;
+    expect(buyUpgrade(s, 'engine', cfg)).toBe(true);
+    expect(s.coins).toBe(1e6 - upgradeCost(cfg, 0, top)!);
   });
 });
 

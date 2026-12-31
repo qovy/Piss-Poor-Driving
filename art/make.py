@@ -18,12 +18,13 @@ def jobs():
     yield 'cars:cruiser'; yield 'fleet:mortgage'; yield 'fleet:flightrisk'
     for t in ('rooftops', 'seabed', 'kitchen', 'funfair'):
         for i in ('sky', 1, 2, 3, 4, 'ground', 'bank'): yield f'worlds:{t}_{i}'
+    for n in names('menu'): yield f'menu:{n}'
     for n in names('loot'): yield f'loot:{n}'
     for n in names('gadgets'): yield f'gadgets:{n}'
     for n in ('torso', 'head', 'panic', 'helmet', 'limbs', 'girl', 'beanie', 'cowboy', 'cone', 'crown', 'duck'): yield f'driver:{n}'; yield f'driver+:{n}'
     for n in names('props'): yield f'props:{n}'
     for n in ('planks', 'seesaw', 'rollers', 'crates', 'rocks', 'chips', 'signs'): yield f'hazards:{n}'
-    for n in ('fuel', 'coin', 'garage', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres'): yield f'items:{n}'
+    for n in ('fuel', 'coin', 'logo', 'dial', 'part_engine', 'part_suspension', 'part_tyres'): yield f'items:{n}'
 def run(job):
     script, name = job.split(':'); env = {**os.environ, **({'BIG': '1'} if script.endswith('+') else {})}; r = subprocess.run([sys.executable, script.strip('+') + '.py', name], cwd=HERE, env=env, capture_output=True, text=True); ok = r.returncode == 0 and 'Traceback' not in r.stderr
     print('ok  ' if ok else 'FAIL', job, '' if ok else r.stderr[-600:], flush=True); return ok

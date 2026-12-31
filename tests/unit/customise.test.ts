@@ -6,7 +6,7 @@ import {
 } from '../../src/config/customise';
 import { CAR_INFO, MAP_INFO } from '../../src/ui/names';
 import { SAVE_KEY, SaveStore, boostsOf, emptySave, noBoosts, readSave, styleOf } from '../../src/save/SaveStore';
-import { boostCost, buyBoost, chooseCar, chooseMap } from '../../src/game/Upgrades';
+import { boostCost, buyBoost, chooseCar, chooseMap, priceFactor } from '../../src/game/Upgrades';
 
 const memory = (start: Record<string, string> = {}) => {
   const m = new Map(Object.entries(start));
@@ -143,9 +143,9 @@ describe('the boost kit', () => {
   const cfg = DEFAULT_TUNING.boosts;
 
   it('costs more every level, up to the top', () => {
-    expect(boostCost(cfg, 0)).toBe(cfg.baseCost);
-    expect(boostCost(cfg, cfg.maxLevel)).toBeNull();
-    for (let l = 1; l < cfg.maxLevel; l++) expect(boostCost(cfg, l)!).toBeGreaterThan(boostCost(cfg, l - 1)!);
+    expect(boostCost(cfg, 0, 'banger')).toBe(cfg.baseCost * priceFactor('banger'));
+    expect(boostCost(cfg, cfg.maxLevel, 'banger')).toBeNull();
+    for (let l = 1; l < cfg.maxLevel; l++) expect(boostCost(cfg, l, 'banger')!).toBeGreaterThan(boostCost(cfg, l - 1, 'banger')!);
   });
 
   it('takes coins, adds a level, and belongs to one car at a time', () => {
@@ -153,7 +153,7 @@ describe('the boost kit', () => {
     s.coins = 10_000;
     expect(buyBoost(s, 'nitro', cfg)).toBe(true);
     expect(boostsOf(s, 'banger').nitro).toBe(1);
-    expect(s.coins).toBe(10_000 - boostCost(cfg, 0)!);
+    expect(s.coins).toBe(10_000 - boostCost(cfg, 0, 'banger')!);
     expect(chooseCar(s, 'trolley')).toBe(true);
     expect(boostsOf(s, 'trolley')).toEqual(noBoosts());
     expect(boostsOf(s, 'banger').nitro).toBe(1);
@@ -165,7 +165,7 @@ describe('the boost kit', () => {
 
   it('refuses when short of coins or fully upgraded, changing nothing', () => {
     const s = emptySave();
-    s.coins = boostCost(cfg, 0)! - 1;
+    s.coins = boostCost(cfg, 0, 'banger')! - 1;
     const before = structuredClone(s);
     expect(buyBoost(s, 'magnet', cfg)).toBe(false);
     expect(s).toEqual(before);

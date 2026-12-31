@@ -1,9 +1,9 @@
 import { CARS, CAR_IDS, CRATES, GIZMOS, GIZMO_IDS, RARITIES, SPARE_PAY, TUNING, type CarId, type CrateId, type GizmoId, type Rarity } from '../config/tuning';
-import { noBoosts, noUpgrades, type SaveData } from '../save/SaveStore';
+import { fittedOf, gizmosOf, noBoosts, noUpgrades, type SaveData } from '../save/SaveStore';
 import { levelOf } from './Gizmos';
 
-/** Something that was in a crate. `spare` is what it was sold for if there was no use for it. */
-export type Find = { kind: 'gizmo'; id: GizmoId; rarity: Rarity; fresh: boolean; level: number; better: boolean; spare: number } | { kind: 'car'; id: CarId; rarity: Rarity };
+/** Something that was in a crate. A gadget is for one `car`. `spare` is what it was sold for if there was no use for it. */
+export type Find = { kind: 'gizmo'; id: GizmoId; car: CarId; rarity: Rarity; fresh: boolean; level: number; better: boolean; spare: number } | { kind: 'car'; id: CarId; rarity: Rarity };
 
 export const carRarity = (id: CarId): Rarity => { const { price } = CARS[id]; return price < 5000 ? 'common' : price < 50000 ? 'rare' : price < 375000 ? 'epic' : 'legendary'; };
 
@@ -50,23 +50,27 @@ function car(save: SaveData, from: readonly CarId[], random: () => number): Find
 
 function gizmo(save: SaveData, rarity: Rarity, random: () => number): Find {
   const list = GIZMO_IDS.filter((g) => GIZMOS[g].rarity === rarity), id = list[pick(list.map(() => 1), random)]!;
-  const { copies, slots } = TUNING.gizmos, had = save.gizmos[id] ?? 0, before = levelOf(had);
+  const { copies, slots } = TUNING.gizmos, owned = CAR_IDS.filter((c) => save.cars[c]);
+  // Any of the player's cars, except those that have all they can use of it.
+  const useful = owned.filter((c) => (gizmosOf(save, c)[id] ?? 0) < copies.at(-1)!), from = useful.length ? useful : owned;
+  const car = from[pick(from.map(() => 1), random)]!, had = gizmosOf(save, car)[id] ?? 0, before = levelOf(had);
   if (had >= copies.at(-1)!) {
     const spare = SPARE_PAY[RARITIES.indexOf(rarity)]!;
     save.coins += spare;
-    return { kind: 'gizmo', id, rarity, fresh: false, level: before, better: false, spare };
+    return { kind: 'gizmo', id, car, rarity, fresh: false, level: before, better: false, spare };
   }
-  save.gizmos[id] = had + 1;
-  // A new one goes straight on the car while there is room.
-  if (!had && save.fitted.length < slots) save.fitted.push(id);
-  return { kind: 'gizmo', id, rarity, fresh: !had, level: levelOf(had + 1), better: levelOf(had + 1) > before, spare: 0 };
+  (save.gizmos[car] ??= {})[id] = had + 1;
+  // A new one goes straight on its car while there is room.
+  const on = (save.fitted[car] ??= []);
+  if (!had && on.length < slots) on.push(id);
+  return { kind: 'gizmo', id, car, rarity, fresh: !had, level: levelOf(had + 1), better: levelOf(had + 1) > before, spare: 0 };
 }
 
-/** Puts a gadget on the car or takes it off. False when it is not owned or there is no room. */
+/** Puts a gadget on the car being driven or takes it off. False when it is not this car's or there is no room. */
 export function fit(save: SaveData, id: GizmoId): boolean {
-  const at = save.fitted.indexOf(id);
-  if (at >= 0) { save.fitted.splice(at, 1); return true; }
-  if (!save.gizmos[id] || save.fitted.length >= TUNING.gizmos.slots) return false;
-  save.fitted.push(id);
+  const at = fittedOf(save).indexOf(id);
+  if (at >= 0) { save.fitted[save.car]!.splice(at, 1); return true; }
+  if (!gizmosOf(save)[id] || fittedOf(save).length >= TUNING.gizmos.slots) return false;
+  (save.fitted[save.car] ??= []).push(id);
   return true;
 }

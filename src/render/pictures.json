@@ -1172,8 +1172,8 @@
 "h": 800
 },
 "garage": {
-"w": 1600,
-"h": 800
+"w": 1920,
+"h": 1080
 },
 "garlic": {
 "w": 260,
@@ -1542,6 +1542,54 @@
 "loop-front": {
 "w": 700,
 "h": 700
+},
+"menu-airTime": {
+"w": 210,
+"h": 210
+},
+"menu-armour": {
+"w": 210,
+"h": 210
+},
+"menu-cars": {
+"w": 210,
+"h": 210
+},
+"menu-chase": {
+"w": 210,
+"h": 210
+},
+"menu-coinBonus": {
+"w": 210,
+"h": 210
+},
+"menu-customise": {
+"w": 210,
+"h": 210
+},
+"menu-dare": {
+"w": 210,
+"h": 210
+},
+"menu-driver": {
+"w": 210,
+"h": 210
+},
+"menu-jobs": {
+"w": 210,
+"h": 210
+},
+"menu-maps": {
+"w": 210,
+"h": 210
+},
+"menu-nitro": {
+"w": 210,
+"h": 210
+},
+"menu-upgrades": {
+"w": 210,
+"h": 210
 },
 "milestone": {
 "w": 110,

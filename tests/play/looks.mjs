@@ -1,6 +1,7 @@
 // The driver's wardrobe, damage, every car with its own pedals, and holding a finger down without selecting text.
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
+import { openPage } from './menu.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 const server = await preview({ preview: { port: 4187, strictPort: true }, logLevel: 'error' });
@@ -17,7 +18,7 @@ async function phone() {
   await page.waitForFunction(() => window.ppd?.ready);
   const drawn = (words) => page.waitForFunction((w) => document.querySelector('.ride').dataset.shown === w, words);
   await drawn('banger guy 2 1 0 helmet');
-  await page.tap('[data-tab=driver]');
+  await openPage(page, 'driver');
   await drawn('banger guy 2 1 0 helmet close');
   await page.screenshot({ path: `${SHOTS}looks-guy.png` });
   check('driver page fits the phone', await page.evaluate(() => { const c = document.querySelector('.looks'); return c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth; }));
@@ -74,7 +75,7 @@ async function other(name, viewport, touch) {
   const page = await context.newPage();
   await page.goto(url);
   await page.waitForFunction(() => window.ppd?.ready);
-  await page.click('[data-tab=driver]');
+  await openPage(page, 'driver');
   await page.click('[data-look=body-girl]');
   await page.waitForFunction(() => document.querySelector('.ride').dataset.shown === 'banger girl 2 1 0 helmet close');
   await page.waitForTimeout(300);
@@ -90,7 +91,7 @@ async function roof() {
   await page.waitForFunction(() => window.ppd?.ready);
   await page.evaluate(() => { const s = window.ppd; s.save.data.cars.evader = { engine: 0, suspension: 0, tyres: 0, tank: 0 }; s.save.data.car = 'evader'; s.garage.open(); });
   await page.waitForFunction(() => document.querySelector('.ride').dataset.shown.startsWith('evader '));
-  await page.click('[data-tab=driver]');
+  await openPage(page, 'driver');
   await page.waitForFunction(() => document.querySelector('.ride').dataset.shown.endsWith(' close'));
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}roof-wardrobe.png` });

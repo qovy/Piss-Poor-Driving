@@ -13,6 +13,7 @@ export class Loading {
     this.root.setAttribute('role', 'status');
     this.name = el('h2', '', '', this.root);
     this.text = el('p', '', '', this.root);
+    el('i', 'loading-bar', '', this.root);
     this.again = el('button', 'big primary', 'Try again', this.root);
     this.again.type = 'button';
     this.again.addEventListener('click', () => this.retry());

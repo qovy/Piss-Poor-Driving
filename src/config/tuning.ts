@@ -377,6 +377,12 @@ export const DEFAULT_TUNING = {
     undoDrop: 0.35,
     magnetPull: 14,
   },
+  /** Upgrades and the boost kit follow the price of the car they are for: times (price / ordinary) ^ rise, and never less than `least`. */
+  workshop: {
+    ordinary: 4000,
+    rise: 0.45,
+    least: 0.5,
+  },
   upgrades: {
     maxLevel: 8,
     baseCost: 150,
@@ -1009,6 +1015,19 @@ export const CRATES = {
 } satisfies Record<string, { price: number; items: number; odds: readonly number[]; least: Rarity; car: number; carUpTo: number }>;
 export type CrateId = keyof typeof CRATES;
 export const CRATE_IDS = Object.keys(CRATES) as CrateId[];
+/**
+ * The show when something rare comes out of a crate. Seconds: `pull` drags the shop in, `hold` is the hole at full size,
+ * `crush` shuts it, then comes one bang, and `hero` is how long the prize fills the screen. `size` is the hole as a share of the screen's height.
+ */
+export const SPECTACLE = {
+  /** Most pixels drawn per frame. It halves itself on a slow phone. */
+  pixels: 480000,
+  /** How far down the screen the hole is. */
+  middle: 0.46,
+  rare: { pull: 0.35, hold: 0.7, crush: 0.15, hero: 0, size: 0, bolts: 0.8, jets: 0, shake: 0.008, tone: [0.1, 0.42, 1], hot: [0.72, 0.9, 1], arc: [0.4, 0.72, 1] },
+  epic: { pull: 1, hold: 1.5, crush: 0.3, hero: 1.5, size: 0.12, bolts: 0.9, jets: 0, shake: 0.014, tone: [0.5, 0.14, 1], hot: [1, 0.72, 1], arc: [1, 0.35, 0.85] },
+  legendary: { pull: 1.3, hold: 2.7, crush: 0.45, hero: 2.2, size: 0.165, bolts: 1.7, jets: 1, shake: 0.024, tone: [1, 0.36, 0.05], hot: [1, 0.9, 0.66], arc: [0.35, 0.62, 1] },
+} as const;
 /** Coins for a gadget that cannot get any better, common first. */
 export const SPARE_PAY = [50, 200, 1000, 5000] as const;
 

@@ -128,10 +128,10 @@ export class Sound {
     if (next) this.buffer(next);
   }
 
-  /** A sound comes at most every `gap` seconds, however often it is asked for. */
-  play(name: SoundName, gain = 1, pitch = 1, gap = 0.05): void {
+  /** A sound comes at most every `gap` seconds, however often it is asked for. Gives back a way to cut it short. */
+  play(name: SoundName, gain = 1, pitch = 1, gap = 0.05): (() => void) | undefined {
     const { ctx } = this;
-    if (!ctx || !this.on || ctx.state !== 'running' || ctx.currentTime - (this.last.get(name) ?? -1) < gap) return;
+    if (!ctx || !this.on || ctx.state !== 'running' || ctx.currentTime - (this.last.get(name) ?? -1) < gap) return undefined;
     this.last.set(name, ctx.currentTime);
     this.played[name] = (this.played[name] ?? 0) + 1;
     const source = ctx.createBufferSource(), g = ctx.createGain();
@@ -141,6 +141,7 @@ export class Sound {
     source.connect(g).connect(this.out!);
     source.onended = () => g.disconnect();
     source.start();
+    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); source.stop(ctx.currentTime + 0.12); };
   }
 
   /** Fits the engine of the car being driven. */

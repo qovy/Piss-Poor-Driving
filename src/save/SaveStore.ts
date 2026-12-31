@@ -42,13 +42,17 @@ export interface SaveData {
   chase: Partial<Record<MapId, number>>;
   dare: DareData;
   trophies: TrophyData;
-  /** Copies found of each gadget. More copies make it better. */
-  gizmos: Partial<Record<GizmoId, number>>;
-  /** The gadgets on the car, whichever car it is. */
-  fitted: GizmoId[];
+  /** Copies found of each gadget, for the car they were found for. More copies make it better. */
+  gizmos: Partial<Record<CarId, GizmoCopies>>;
+  /** The gadgets on each car. */
+  fitted: Partial<Record<CarId, GizmoId[]>>;
   /** Crates won and not opened yet. */
   crates: Partial<Record<CrateId, number>>;
 }
+
+export type GizmoCopies = Partial<Record<GizmoId, number>>;
+export const gizmosOf = (save: SaveData, car: CarId = save.car): GizmoCopies => save.gizmos[car] ?? {};
+export const fittedOf = (save: SaveData, car: CarId = save.car): readonly GizmoId[] => save.fitted[car] ?? [];
 
 export const SAVE_KEY = 'piss-poor-driving.save';
 export const GHOST_KEY = 'piss-poor-driving.ghost';
@@ -58,7 +62,7 @@ export function emptySave(): SaveData {
   return {
     version: 3, coins: 0, car: 'banger', map: 'country', cars: { banger: noUpgrades() }, boosts: { banger: noBoosts() },
     maps: { country: 0 }, look: defaultLook(), custom: {}, pedals: defaultPedals(), sound: true, jobs: newJobs(), chase: {},
-    dare: readDare(null), trophies: newTrophies(), gizmos: {}, fitted: [], crates: { lost: 1 }, // The first one is free.
+    dare: readDare(null), trophies: newTrophies(), gizmos: {}, fitted: {}, crates: { lost: 1 }, // The first one is free.
   };
 }
 
@@ -112,9 +116,17 @@ export function readSave(text: string | null, maxLevel: number, maxBoost = 10): 
   for (const id of MAP_IDS) if (save.maps[id] !== undefined && whole(chase[id], LIMIT)) save.chase[id] = whole(chase[id], LIMIT);
   save.dare = readDare(r.dare);
   save.trophies = readTrophies(r.trophies);
-  const gizmos = record(r.gizmos), fitted: unknown[] = Array.isArray(r.fitted) ? r.fitted : [];
-  for (const id of GIZMO_IDS) if (whole(gizmos[id], 1000)) save.gizmos[id] = whole(gizmos[id], 1000);
-  save.fitted = GIZMO_IDS.filter((id) => save.gizmos[id] && fitted.includes(id)).slice(0, TUNING.gizmos.slots);
+  // Gadgets used to fit every car. Those go to the one being driven.
+  const shared = Array.isArray(r.fitted) || GIZMO_IDS.some((id) => id in record(r.gizmos));
+  const gizmos = shared ? { [save.car]: r.gizmos } : perCar(r.gizmos), fitted = shared ? { [save.car]: r.fitted } : perCar(r.fitted);
+  for (const car of CAR_IDS) {
+    if (!save.cars[car]) continue;
+    const from = record(gizmos[car]), on: unknown[] = Array.isArray(fitted[car]) ? fitted[car] : [], copies: GizmoCopies = {};
+    for (const id of GIZMO_IDS) if (whole(from[id], 1000)) copies[id] = whole(from[id], 1000);
+    if (!Object.keys(copies).length) continue;
+    save.gizmos[car] = copies;
+    save.fitted[car] = GIZMO_IDS.filter((id) => copies[id] && on.includes(id)).slice(0, TUNING.gizmos.slots);
+  }
   if (r.crates !== undefined) {
     const crates = record(r.crates);
     save.crates = {};

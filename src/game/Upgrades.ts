@@ -1,16 +1,25 @@
-import { CRUISER, PARTS, CARS, MAPS, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
+import { CRUISER, PARTS, CARS, MAPS, TUNING, type CarId, type MapId, type Tuning, type Variant } from '../config/tuning';
 import { noBoosts, noUpgrades, type BoostId, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 
-/** Price of the next level, or null when fully upgraded. */
-export function upgradeCost(cfg: Tuning['upgrades'], level: number): number | null {
-  if (level >= cfg.maxLevel) return null;
-  return Math.round((cfg.baseCost * cfg.costGrowth ** level) / 5) * 5;
+/** What this car's upgrades cost, compared with an ordinary car's. Cheap cars are cheap to improve. */
+export function priceFactor(car: CarId, cfg: Tuning['workshop'] = TUNING.workshop): number {
+  return Math.max(cfg.least, (CARS[car].price / cfg.ordinary) ** cfg.rise);
 }
 
-/** Price of the next boost level, or null when fully upgraded. */
-export function boostCost(cfg: Tuning['boosts'], level: number): number | null {
-  if (level >= cfg.maxLevel) return null;
-  return Math.round((cfg.baseCost * cfg.costGrowth ** level) / 5) * 5;
+/** A price a shop would put on a label: 75, 1,350 or 48,000. */
+function label(coins: number): number {
+  const step = coins < 1000 ? 5 : coins < 10_000 ? 50 : coins < 100_000 ? 500 : 5000;
+  return Math.round(coins / step) * step;
+}
+
+/** Price of the next level for this car, or null when fully upgraded. */
+export function upgradeCost(cfg: Tuning['upgrades'], level: number, car: CarId): number | null {
+  return level >= cfg.maxLevel ? null : label(cfg.baseCost * cfg.costGrowth ** level * priceFactor(car));
+}
+
+/** Price of the next boost level for this car, or null when fully upgraded. */
+export function boostCost(cfg: Tuning['boosts'], level: number, car: CarId): number | null {
+  return level >= cfg.maxLevel ? null : label(cfg.baseCost * cfg.costGrowth ** level * priceFactor(car));
 }
 
 /** Upgrades belong to the car being driven. */
@@ -27,7 +36,7 @@ function pay(save: SaveData, cost: number): boolean {
 /** Spends coins on one level. Returns false, changing nothing, if not possible. */
 export function buyUpgrade(save: SaveData, id: UpgradeId, cfg: Tuning['upgrades']): boolean {
   const levels = currentUpgrades(save);
-  const cost = upgradeCost(cfg, levels[id]);
+  const cost = upgradeCost(cfg, levels[id], save.car);
   if (cost === null || !pay(save, cost)) return false;
   levels[id]++;
   return true;
@@ -36,7 +45,7 @@ export function buyUpgrade(save: SaveData, id: UpgradeId, cfg: Tuning['upgrades'
 /** Spends coins on one boost level for the current car. False if not possible. */
 export function buyBoost(save: SaveData, id: BoostId, cfg: Tuning['boosts']): boolean {
   const levels = save.boosts[save.car] ?? (save.boosts[save.car] = noBoosts());
-  const cost = boostCost(cfg, levels[id]);
+  const cost = boostCost(cfg, levels[id], save.car);
   if (cost === null || !pay(save, cost)) return false;
   levels[id]++;
   return true;

@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
+import { openPage } from './menu.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
@@ -110,17 +111,17 @@ async function fuel() {
   const s2 = await state(page);
   check('Go again button restarts at once', s2.state === 'driving' && s2.d < 2 && !(await page.locator('.over').isVisible()));
   // Earn-and-buy, with the coins topped up to skip the grind.
-  await page.evaluate(() => { const s = window.ppd; s.save.data.coins = 500; s.sim.fuel.level = 0.01; });
+  await page.evaluate(() => { const s = window.ppd; s.save.data.coins = 260; s.sim.fuel.level = 0.01; });
   await page.keyboard.down('KeyD');
   await page.waitForSelector('.over:not([hidden])', { timeout: 40000 });
   await page.keyboard.up('KeyD');
   await page.click('.over button:text("Garage")');
   await page.screenshot({ path: `${SHOTS}garage-before.png` });
-  await page.click('[data-tab=upgrades]');
+  await openPage(page, 'upgrades');
   await page.click('[data-upgrade=engine] .buy');
   await page.click('[data-upgrade=engine] .buy');
   const bought = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
-  check('buying upgrades spends coins and is saved', bought.cars.banger.engine === 2 && bought.coins < 240, JSON.stringify(bought));
+  check('buying upgrades spends coins and is saved', bought.cars.banger.engine === 2 && bought.coins < 130, JSON.stringify(bought));
   check('cannot buy what you cannot afford', await page.locator('[data-upgrade=engine] .buy').isDisabled());
   await page.screenshot({ path: `${SHOTS}garage.png` });
   await page.click('.garage footer .primary:not(.unlock)');
@@ -159,22 +160,22 @@ async function phone() {
   check('page did not scroll or zoom', await page.evaluate(() => scrollY === 0 && visualViewport.scale === 1));
   await page.evaluate(() => { window.ppd.save.data.coins = 1234; window.ppd.garage.open(); });
   await page.screenshot({ path: `${SHOTS}phone-garage.png` });
-  await page.tap('[data-tab=upgrades]');
+  await openPage(page, 'upgrades');
   await page.tap('[data-upgrade=tank] .buy');
   check('garage works by touch', await page.evaluate(() => window.ppd.save.data.cars.banger.tank === 1));
   check('garage fits the phone', await page.evaluate(() => { const c = document.querySelector('.upgrades:not([hidden]), .picks:not([hidden])'); return c.scrollHeight <= c.clientHeight + 1; }));
   // Unlock a car and a map by touch, then drive them.
-  await page.tap('[data-tab=cars]');
+  await openPage(page, 'cars');
   check('cannot unlock what you cannot afford', await page.locator('[data-pick=car-icecream] .buy').isDisabled());
   await page.tap('[data-pick=car-icecream] .face');
-  check('a locked car can be looked at without buying it', await page.locator('.nameplate h2').innerText() === 'The Meltdown' && await page.evaluate(() => window.ppd.save.data.car === 'banger' && !window.ppd.save.data.cars.icecream));
+  check('a locked car can be looked at without buying it', await page.locator('.nameplate h2').textContent() === 'The Meltdown' && await page.evaluate(() => window.ppd.save.data.car === 'banger' && !window.ppd.save.data.cars.icecream));
   check('and driving off gives way to buying it', await page.locator('.garage .unlock').isDisabled() && !await page.locator('.garage footer .primary:not(.unlock)').isVisible());
   await page.screenshot({ path: `${SHOTS}phone-look.png` });
   await page.evaluate(() => { window.ppd.save.data.coins = 9000; window.ppd.garage.open(); });
   await page.tap('[data-pick=car-bathtub] .buy');
   await page.screenshot({ path: `${SHOTS}phone-cars.png` });
   check('cars page scrolls to the last car', await page.evaluate(() => { const c = document.querySelector('.picks.cars'); c.scrollTop = 1e4; const a = c.lastElementChild.getBoundingClientRect(), b = c.getBoundingClientRect(); return a.bottom <= b.bottom + 1 && c.scrollWidth <= c.clientWidth; }));
-  await page.tap('[data-tab=maps]');
+  await openPage(page, 'maps');
   await page.tap('[data-pick=map-snow] .buy');
   await page.screenshot({ path: `${SHOTS}phone-maps.png` });
   check('maps page scrolls to the last map', await page.evaluate(() => { const c = document.querySelector('.picks.maps'); c.scrollTop = 1e4; const a = c.lastElementChild.getBoundingClientRect(), b = c.getBoundingClientRect(); return a.bottom <= b.bottom + 1 && c.scrollWidth <= c.clientWidth; }));

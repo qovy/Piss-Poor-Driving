@@ -1,9 +1,9 @@
-import { GIZMOS, GIZMO_IDS, RARITIES, TUNING, type GizmoId } from '../config/tuning';
+import { CAR_IDS, GIZMOS, GIZMO_IDS, RARITIES, TUNING, type GizmoId } from '../config/tuning';
 import { gizmoWorth, levelOf } from '../game/Gizmos';
-import type { SaveData } from '../save/SaveStore';
+import { fittedOf, gizmosOf, type SaveData } from '../save/SaveStore';
 import { el, pop } from './dom';
 import { ICONS } from './icons';
-import { GIZMO_INFO, RARITY_NAMES } from './names';
+import { CAR_INFO, GIZMO_INFO, RARITY_NAMES } from './names';
 
 const picture = (parent: Element, src: string): HTMLImageElement => { const i = el('img', '', '', parent); i.alt = ''; i.draggable = false; i.src = src; return i; };
 /** The commonest first, as they turn up. */
@@ -17,22 +17,22 @@ export function pips(level: number, parent: Element): HTMLElement {
   return row;
 }
 
-/** Every gadget there is: tap one to put it on the car or take it off. */
+/** Every gadget there is, as this car has them: tap one to put it on or take it off. */
 export class GizmoShelf {
   constructor(private readonly grid: HTMLElement, private readonly save: SaveData, private readonly url: (name: string) => string, private readonly fit: (id: GizmoId) => boolean, private readonly crates: () => void) {}
 
   refresh(): void {
-    const { save, grid } = this, full = save.fitted.length >= TUNING.gizmos.slots;
+    const { save, grid } = this, full = fittedOf(save).length >= TUNING.gizmos.slots;
     grid.replaceChildren(...ORDER.map((id) => {
-      const copies = save.gizmos[id] ?? 0, level = levelOf(copies), on = save.fitted.includes(id), { rarity } = GIZMOS[id], [name, blurb, effect] = GIZMO_INFO[id];
+      const copies = gizmosOf(save)[id] ?? 0, level = levelOf(copies), on = fittedOf(save).includes(id), { rarity } = GIZMOS[id], [name, blurb, effect] = GIZMO_INFO[id];
       const tile = el('button', `gizmo ${rarity}${on ? ' on' : ''}${level ? '' : ' unknown'}`);
       tile.type = 'button';
       tile.dataset.gizmo = id;
       picture(tile, this.url(`gizmo-${id}`));
-      const words = el('span', 'gizmo-words', '', tile);
+      const words = el('span', 'gizmo-words', '', tile), others = CAR_IDS.filter((c) => c !== save.car && gizmosOf(save, c)[id]);
       el('b', '', name, words);
       el('small', '', effect(gizmoWorth(id, Math.max(1, level))), words);
-      if (level) pips(level, words); else el('em', '', `${RARITY_NAMES[rarity]}. Found in crates.`, words);
+      if (level) pips(level, words); else el('em', '', others.length === 1 ? `Only on ${CAR_INFO[others[0]!][0]}` : others.length ? `On ${others.length} other cars` : `${RARITY_NAMES[rarity]}. Found in crates.`, words);
       const state = el('span', 'gizmo-state', on ? 'Fitted' : !level ? '' : full ? 'No room' : 'Fit', tile);
       if (!level) state.innerHTML = ICONS.lock;
       const more = copiesToGo(copies);
@@ -46,10 +46,11 @@ export class GizmoShelf {
 
 /** The places for gadgets, on the home view of the garage. */
 export function slots(box: HTMLElement, save: SaveData, url: (name: string) => string): void {
+  const on = fittedOf(save);
   box.replaceChildren(...Array.from({ length: TUNING.gizmos.slots }, (_, i) => {
-    const id = save.fitted[i], slot = el('i', id ? GIZMOS[id].rarity : 'empty');
+    const id = on[i], slot = el('i', id ? GIZMOS[id].rarity : 'empty');
     if (id) picture(slot, url(`gizmo-${id}`));
     return slot;
   }));
-  box.setAttribute('aria-label', save.fitted.length ? `Gadgets: ${save.fitted.map((id) => GIZMO_INFO[id][0]).join(', ')}. Change` : 'No gadgets fitted. Choose');
+  box.setAttribute('aria-label', on.length ? `Gadgets: ${on.map((id) => GIZMO_INFO[id][0]).join(', ')}. Change` : 'No gadgets fitted. Choose');
 }

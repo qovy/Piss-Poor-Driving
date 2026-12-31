@@ -41,7 +41,7 @@ async function phone() {
   await page.waitForSelector('.over:not([hidden])', { timeout: 20000 });
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${SHOTS}chase-busted.png` });
-  check('the report says so', /Busted/.test(await page.locator('.stamp').innerText()));
+  check('the report says so', /busted/i.test(await page.locator('.stamp').innerText()));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('piss-poor-driving.save')));
   check('a chase keeps its own best', saved.chase.country >= 1 && saved.maps.country === 0, JSON.stringify([saved.chase, saved.maps]));
   await page.tap('.over .primary');

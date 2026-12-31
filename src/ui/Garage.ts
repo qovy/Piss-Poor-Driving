@@ -8,7 +8,7 @@ import { hatPicture } from '../render/driverLook';
 import { Portrait } from '../render/portrait';
 import { boltPreview, drawDecal, drawStrokes, wheelPreview } from '../render/carArt';
 import { applyLoadout, boostCost, currentUpgrades, upgradeCost } from '../game/Upgrades';
-import { boostsOf, noUpgrades, styleOf, type BoostId, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
+import { boostsOf, gizmosOf, noUpgrades, styleOf, type BoostId, type SaveData, type UpgradeId, type UpgradeLevels } from '../save/SaveStore';
 import type { SoundSwitch } from './SoundButton';
 import { calm, el, pop } from './dom';
 import { Jobs } from '../game/Jobs';
@@ -17,7 +17,7 @@ import { ICONS } from './icons';
 import { jobNote, jobRow } from './JobNote';
 import { CAR_INFO, DRIVER_INFO, HAT_NAMES, MAP_INFO, MEDALS, MEDAL_NAMES, MAP_KIND, nextUnlock } from './names';
 import { fillGoal } from './goal';
-import { CratesPage } from './Crates';
+import { CratesPage, type CrateHooks } from './Crates';
 import { DarePage } from './DarePage';
 import { GizmoShelf, slots } from './GizmoShelf';
 import { TrophyShelf } from './Trophies';
@@ -26,7 +26,7 @@ import { dareBest, dareFor, dayOf, loan, prizesFor } from '../game/Daily';
 import { TROPHIES, waiting } from '../game/Trophies';
 
 interface Info { id: UpgradeId; name: string; text: string; art: string; helps: string; gain: (t: Tuning) => number }
-interface BoostInfo { id: BoostId; name: string; text: string; gain: (t: Tuning['boosts']) => string }
+interface BoostInfo { id: BoostId; name: string; text: string; art: string; gain: (t: Tuning['boosts']) => string }
 
 const INFO: readonly Info[] = [
   { id: 'engine', name: 'Engine', text: 'More pull, more speed, more regret.', art: 'part-engine', helps: 'pull', gain: (t) => t.engine.torque },
@@ -37,17 +37,19 @@ const INFO: readonly Info[] = [
 
 /** The Hill Climb style extras, each with its own levels and price. */
 const BOOST_INFO: readonly BoostInfo[] = [
-  { id: 'magnet', name: 'Coin magnet', text: 'Pulls nearby coins straight into the car.', gain: (t) => `+${t.magnetRadius.toFixed(1)} m reach` },
-  { id: 'nitro', name: 'Nitro', text: 'A kick in the back, then a rocket. Works in the air too. Tap the bolt or press N.', gain: (t) => `+${Math.round((t.nitroKickPerLevel / t.nitroKick) * 100)}% kick, +${t.nitroTime.toFixed(2)} s` },
-  { id: 'airTime', name: 'Air time bonus', text: 'Every second off the ground pays more coins.', gain: (t) => `+${Math.round(t.airTime * 100)}% air coins` },
-  { id: 'coinBonus', name: 'Coin bonus', text: 'Every coin the car touches is worth more.', gain: (t) => `+${Math.round(t.coinBonus * 100)}% coin value` },
-  { id: 'armour', name: 'Roll cage', text: 'Knocks do less damage to the car and its parts.', gain: (t) => `+${Math.round(t.armour * 100)}% protection` },
+  { id: 'magnet', name: 'Coin magnet', text: 'Pulls nearby coins straight into the car.', art: 'gizmo-magnet', gain: (t) => `+${t.magnetRadius.toFixed(1)} m reach` },
+  { id: 'nitro', name: 'Nitro', text: 'A kick in the back, then a rocket. Works in the air too. Tap the bolt or press N.', art: 'menu-nitro', gain: (t) => `+${Math.round((t.nitroKickPerLevel / t.nitroKick) * 100)}% kick, +${t.nitroTime.toFixed(2)} s` },
+  { id: 'airTime', name: 'Air time bonus', text: 'Every second off the ground pays more coins.', art: 'menu-airTime', gain: (t) => `+${Math.round(t.airTime * 100)}% air coins` },
+  { id: 'coinBonus', name: 'Coin bonus', text: 'Every coin the car touches is worth more.', art: 'menu-coinBonus', gain: (t) => `+${Math.round(t.coinBonus * 100)}% coin value` },
+  { id: 'armour', name: 'Roll cage', text: 'Knocks do less damage to the car and its parts.', art: 'menu-armour', gain: (t) => `+${Math.round(t.armour * 100)}% protection` },
 ];
 
 type Tab = 'jobs' | 'upgrades' | 'customise' | 'cars' | 'driver' | 'maps' | 'crates' | 'dare';
 /** What a run is for. */
 export type Mode = 'drive' | 'chase' | 'dare';
 const TAB_NAMES: Record<Tab, string> = { upgrades: 'Upgrades', customise: 'Customise', cars: 'Cars', driver: 'Driver', maps: 'Roads', jobs: 'Jobs', crates: 'Crates', dare: 'Daily dare' };
+/** The picture on each way out of the garage. */
+const TAB_ART: Record<Tab, string> = { upgrades: 'menu-upgrades', customise: 'menu-customise', cars: 'menu-cars', crates: 'crate-locker', driver: 'menu-driver', maps: 'menu-maps', jobs: 'menu-jobs', dare: 'menu-dare' };
 type CustTab = 'paint' | 'decals' | 'wheels' | 'tyres' | 'bumpers' | 'spoilers' | 'pedals';
 type PedalKey = keyof PedalStyle;
 
@@ -71,7 +73,7 @@ export interface GarageHooks {
   fit(id: GizmoId): boolean;
   /** Takes the coins for a trophy. */
   collect(id: string): boolean;
-  play(sound: 'crunch' | 'thud' | 'stunt' | 'job' | 'record'): void;
+  play: CrateHooks['play'];
   /** Off to the road. */
   drive(mode: Mode): void;
   /** Address of a picture. */
@@ -102,41 +104,6 @@ export function conditionsOf(map: MapId): number[] {
   const t = applyLoadout(DEFAULT_TUNING, noUpgrades(), cloneTuning(), 'banger', map), d = DEFAULT_TUNING;
   const steep = (v: Tuning) => v.terrain.maxSlopeStart + v.terrain.maxSlopeEnd;
   return [t.tyres.grip / d.tyres.grip, t.world.gravity / d.world.gravity, steep(t) / steep(d) / 1.15, t.coins.value / d.coins.value / 3].map((v) => Math.min(1, v));
-}
-
-/** A small picture for each boost in the kit. */
-function drawBoostIcon(canvas: HTMLCanvasElement, id: BoostId): void {
-  const p = canvas.getContext('2d')!, w = canvas.width, h = canvas.height, s = Math.min(w, h);
-  p.clearRect(0, 0, w, h);
-  p.save(); p.translate(w / 2, h / 2); p.lineJoin = 'round'; p.lineCap = 'round';
-  const T = Math.PI * 2;
-  if (id === 'magnet') {
-    p.lineWidth = s * 0.17; p.strokeStyle = '#c62f2a';
-    p.beginPath(); p.arc(0, -s * 0.04, s * 0.27, Math.PI, 0, true); p.lineTo(s * 0.27, s * 0.28); p.moveTo(-s * 0.27, -s * 0.04); p.lineTo(-s * 0.27, s * 0.28); p.stroke();
-    p.lineWidth = s * 0.17; p.strokeStyle = '#dfe4e8';
-    p.beginPath(); p.moveTo(-s * 0.27, s * 0.16); p.lineTo(-s * 0.27, s * 0.3); p.moveTo(s * 0.27, s * 0.16); p.lineTo(s * 0.27, s * 0.3); p.stroke();
-    p.strokeStyle = '#c62f2a'; p.lineWidth = s * 0.02;
-  } else if (id === 'nitro') {
-    // A blue bottle with a flame.
-    p.fillStyle = '#2b63b8'; p.beginPath(); p.roundRect(-s * 0.16, -s * 0.14, s * 0.32, s * 0.52, s * 0.08); p.fill();
-    p.fillStyle = '#dfe4e8'; p.beginPath(); p.roundRect(-s * 0.09, -s * 0.3, s * 0.18, s * 0.17, s * 0.03); p.fill();
-    p.fillStyle = '#54c8ff'; p.beginPath(); p.moveTo(0, -s * 0.52); p.quadraticCurveTo(s * 0.2, -s * 0.26, 0, -s * 0.12); p.quadraticCurveTo(-s * 0.2, -s * 0.26, 0, -s * 0.52); p.fill();
-    p.fillStyle = '#fff3b0'; p.beginPath(); p.ellipse(0, -s * 0.25, s * 0.04, s * 0.08, 0, 0, T); p.fill();
-  } else if (id === 'airTime') {
-    p.fillStyle = '#8edba4'; p.beginPath(); p.ellipse(-s * 0.26, 0, s * 0.28, s * 0.11, -0.4, 0, T); p.fill();
-    p.fillStyle = '#f0ece3'; p.beginPath(); p.arc(s * 0.02, 0, s * 0.26, 0, T); p.fill();
-    p.lineWidth = s * 0.06; p.strokeStyle = '#14161a'; p.stroke();
-    p.beginPath(); p.moveTo(0, 0); p.lineTo(s * 0.02, -s * 0.16); p.moveTo(0, 0); p.lineTo(s * 0.13, s * 0.06); p.stroke();
-  } else if (id === 'coinBonus') {
-    p.fillStyle = '#d79a22'; p.beginPath(); p.arc(-s * 0.06, 0, s * 0.3, 0, T); p.fill();
-    p.lineWidth = s * 0.05; p.strokeStyle = '#fff0b0'; p.beginPath(); p.arc(-s * 0.06, 0, s * 0.22, 0, T); p.stroke();
-    p.strokeStyle = '#14573a'; p.lineWidth = s * 0.09; p.beginPath(); p.moveTo(s * 0.3, -s * 0.12); p.lineTo(s * 0.3, s * 0.12); p.moveTo(s * 0.18, 0); p.lineTo(s * 0.42, 0); p.stroke();
-  } else {
-    p.fillStyle = '#6f7f8c'; p.beginPath(); p.moveTo(0, -s * 0.38); p.lineTo(s * 0.3, -s * 0.24); p.lineTo(s * 0.28, s * 0.12); p.quadraticCurveTo(s * 0.2, s * 0.3, 0, s * 0.4); p.quadraticCurveTo(-s * 0.2, s * 0.3, -s * 0.28, s * 0.12); p.lineTo(-s * 0.3, -s * 0.24); p.closePath(); p.fill();
-    p.lineWidth = s * 0.06; p.strokeStyle = '#d7e1ea'; p.stroke();
-    p.strokeStyle = '#8edba4'; p.lineWidth = s * 0.075; p.beginPath(); p.moveTo(-s * 0.12, 0); p.lineTo(-s * 0.02, s * 0.1); p.lineTo(s * 0.16, -s * 0.1); p.stroke();
-  }
-  p.restore();
 }
 
 /** The shop: upgrades and the boost kit for the current car, customising, and cars and maps to try on and unlock. */
@@ -194,6 +161,8 @@ export class Garage {
   private readonly subJob: Partial<Record<'jobs' | 'trophies', HTMLButtonElement>> = {};
   private readonly slots: HTMLButtonElement;
   private readonly today: HTMLButtonElement;
+  private readonly todayMedals: HTMLElement;
+  private readonly shut: HTMLButtonElement;
   private partsList!: HTMLElement;
   private boostList!: HTMLElement;
   private readonly subUpgrade: Partial<Record<'parts' | 'boost' | 'gizmos', HTMLButtonElement>> = {};
@@ -230,8 +199,18 @@ export class Garage {
     this.root = el('div', 'garage', '', parent);
     this.root.hidden = true;
     const top = el('header', '', '', this.root);
+    const back = this.shut = el('button', 'shut', '', top);
+    back.type = 'button';
+    back.innerHTML = ICONS.back;
+    back.setAttribute('aria-label', 'Back to the garage');
+    back.addEventListener('click', () => this.show(null));
     const logo = el('h1', 'logo', 'Piss Poor Driving', top);
     logo.setAttribute('aria-label', 'Piss Poor Driving');
+    this.title = el('h2', 'title', '', top);
+    this.upgradeBar = el('div', 'subtabs', '', top);
+    this.custBar = el('div', 'subtabs cust-tabs', '', top);
+    this.jobBar = el('div', 'subtabs', '', top);
+    this.count = el('span', 'count', '', top);
     this.next = el('button', 'goal saving', '', top);
     this.next.type = 'button';
     this.coins = el('div', 'price purse', '', top);
@@ -247,10 +226,11 @@ export class Garage {
     const plate = el('div', 'nameplate', '', this.bay);
     this.heading = el('h2', '', '', plate);
     this.blurb = el('p', '', '', plate);
-    this.slots = el('button', 'slots', '', plate);
+    const build = el('div', 'build', '', this.bay);
+    const stats = el('dl', 'stats', '', build);
+    this.slots = el('button', 'slots', '', build);
     this.slots.type = 'button';
     this.slots.addEventListener('click', () => { this.upgradeTab = 'gizmos'; this.show('upgrades'); });
-    const stats = el('dl', 'stats', '', this.bay);
     for (let i = 0; i < CAR_STATS.length; i++) {
       const row = el('div', '', '', stats);
       const name = el('dt', '', '', row), dd = el('dd', '', '', row);
@@ -268,17 +248,6 @@ export class Garage {
     }
 
     const card = this.card = el('div', 'card', '', this.root);
-    const head = el('div', 'card-head', '', card);
-    this.title = el('h2', '', '', head);
-    this.upgradeBar = el('div', 'subtabs', '', head);
-    this.custBar = el('div', 'subtabs cust-tabs', '', head);
-    this.jobBar = el('div', 'subtabs', '', head);
-    this.count = el('span', 'count', '', head);
-    const close = el('button', 'shut', '', head);
-    close.type = 'button';
-    close.innerHTML = ICONS.close;
-    close.setAttribute('aria-label', 'Close');
-    close.addEventListener('click', () => this.show(null));
     this.upgradesPage(this.tab('upgrades', rail, card));
     this.customisePage(this.tab('customise', rail, card));
     const cars = this.tab('cars', rail, card), crates = this.tab('crates', rail, card);
@@ -298,26 +267,33 @@ export class Garage {
     for (const id of BY_PRICE.cars) this.pick(cars, { tab: 'cars', id, name: CAR_INFO[id][0], price: CARS[id].price, owned: () => !!save.cars[id], chosen: () => save.car === id, choose: () => hooks.chooseCar(id) });
     for (const id of BY_PRICE.maps) this.pick(maps, { tab: 'maps', id, name: MAP_INFO[id][0], price: MAPS[id].price, owned: () => save.maps[id] !== undefined, chosen: () => save.map === id, choose: () => hooks.chooseMap(id) });
 
-    const foot = el('footer', '', '', this.root);
-    this.pinned = el('div', 'pinned', '', foot);
-    // Opened from the button beside Drive, so it has no place in the menu.
-    this.today = el('button', 'big today', '');
-    this.today.type = 'button';
+    // Where to, and what for: down the right of the home view.
+    const side = el('div', 'side', '', this.root);
+    this.pinned = el('div', 'pinned', '', side);
+    this.where = el('button', 'where', '', side);
+    this.where.type = 'button';
+    this.where.addEventListener('click', () => this.show('maps'));
+    const extra = el('div', 'extra', '', side);
+    const way = (kind: string, art: string, name: string) => {
+      const b = el('button', kind, '', extra);
+      b.type = 'button';
+      this.image(b, '', art);
+      el('span', '', name, b);
+      return b;
+    };
+    this.chase = way('chase', 'menu-chase', 'Police chase');
+    this.chase.addEventListener('click', () => hooks.drive('chase'));
+    // Opened from here, so it has no place in the menu.
+    this.today = way('today', 'menu-dare', 'Daily dare');
+    this.todayMedals = el('i', 'medals', '', this.today);
     this.dare = new DarePage(this.tab('dare', rail, card), save, hooks.picture);
     this.tabs.get('dare')!.button.hidden = true;
     this.today.addEventListener('click', () => this.show('dare'));
-    this.where = el('button', 'where', '', foot);
-    this.where.type = 'button';
-    this.where.addEventListener('click', () => this.show('maps'));
+    const foot = el('footer', '', '', this.root);
     this.drive = el('button', 'big primary', 'Drive', foot);
     this.drive.type = 'button';
     this.drive.addEventListener('click', () => hooks.drive(this.tabNow === 'dare' ? 'dare' : 'drive'));
-    const extra = el('div', 'extra', '', foot);
-    this.chase = el('button', 'big chase', 'Police chase', extra);
-    this.chase.type = 'button';
-    this.chase.addEventListener('click', () => hooks.drive('chase'));
-    extra.append(this.today);
-    // Takes the place of the two above while something locked is being looked at.
+    // Takes the place of Drive while something locked is being looked at.
     this.unlock = el('button', 'big primary unlock price', '', foot);
     this.unlock.type = 'button';
     this.unlock.addEventListener('click', () => this.looking?.button.click());
@@ -335,7 +311,7 @@ export class Garage {
 
   private tab(id: Tab, rail: Element, card: Element): HTMLElement {
     const button = el('button', '', '', rail);
-    button.innerHTML = ICONS[id];
+    this.image(button, '', TAB_ART[id]);
     el('span', '', TAB_NAMES[id], button);
     button.type = 'button';
     button.dataset.tab = id;
@@ -396,9 +372,7 @@ export class Garage {
   private boostRow(info: BoostInfo, grid: Element): void {
     const row = el('section', '', '', grid);
     row.dataset.boost = info.id;
-    const icon = el('canvas', 'part boost-icon', '', row);
-    icon.width = 96; icon.height = 96;
-    drawBoostIcon(icon, info.id);
+    this.image(row, 'part', info.art);
     const words = el('div', 'words', '', row);
     el('h3', '', info.name, words);
     el('p', '', info.text, words);
@@ -720,19 +694,20 @@ export class Garage {
   private show(tab: Tab | null): void {
     const turned = tab !== this.tabNow;
     this.root.classList.toggle('home', !tab);
-    this.card.hidden = !tab;
+    // These two have nothing to show on a car, so they get the whole width.
+    this.root.classList.toggle('wide', tab === 'crates' || tab === 'jobs');
+    this.card.hidden = this.shut.hidden = !tab;
     this.title.textContent = tab ? TAB_NAMES[tab] : '';
-    this.title.hidden = tab === 'customise';
+    this.title.hidden = !tab;
     this.upgradeBar.hidden = tab !== 'upgrades';
     this.custBar.hidden = tab !== 'customise';
     this.jobBar.hidden = tab !== 'jobs';
-    this.title.hidden ||= tab === 'jobs';
     for (const [id, { button, page }] of this.tabs) { page.hidden = id !== tab; button.setAttribute('aria-pressed', String(id === tab)); }
     this.tabNow = tab;
     if (this.custBody) this.custBody.scrollTop = 0;
     this.looking = null;
     this.refresh();
-    if (tab && turned && !calm?.matches) this.card.animate([{ translate: '18px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 170, easing: 'ease-out' });
+    if (tab && turned && !calm?.matches) this.card.animate([{ translate: '28px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 200, easing: 'ease-out' });
   }
 
   /** The next car that is already paid for. */
@@ -863,7 +838,7 @@ export class Garage {
     const levels = currentUpgrades(save), power = (l: UpgradeLevels) => applyLoadout(DEFAULT_TUNING, l, cloneTuning(), save.car);
     const now = power(levels);
     for (const { id, helps, gain } of INFO) {
-      const row = this.rows.get(id)!, level = levels[id], cost = upgradeCost(this.cfg.upgrades, level);
+      const row = this.rows.get(id)!, level = levels[id], cost = upgradeCost(this.cfg.upgrades, level, save.car);
       row.pips.replaceChildren(...Array.from({ length: this.cfg.upgrades.maxLevel }, (_, i) => el('i', i < level ? 'on' : '')));
       row.pips.setAttribute('aria-label', `Level ${level} of ${this.cfg.upgrades.maxLevel}`);
       row.gain.textContent = cost === null ? '' : `+${Math.round((gain(power({ ...levels, [id]: level + 1 })) / gain(now) - 1) * 100)}% ${helps}`;
@@ -874,17 +849,14 @@ export class Garage {
     }
     // The dare, on its own button and page.
     const day = dayOf(new Date()), prizes = prizesFor(dareBest(save.dare, day), DEFAULT_TUNING.dare);
-    this.today.replaceChildren(el('span', '', 'Daily dare'), el('i', 'medals', ''));
-    this.today.lastElementChild!.append(...MEDALS.map((m, i) => el('i', i < prizes ? m : '')));
+    this.todayMedals.replaceChildren(...MEDALS.map((m, i) => el('i', i < prizes ? m : '')));
     this.today.setAttribute('aria-label', `Daily dare, ${prizes} of ${MEDALS.length} prizes won`);
-    this.today.classList.toggle('fresh', prizes === 0);
-    this.today.hidden = this.chase.hidden = this.tabNow === 'dare';
     this.drive.textContent = this.tabNow === 'dare' ? 'Take the dare' : 'Drive';
     if (this.tabNow === 'dare') this.dare.refresh();
     if (this.tabNow === 'crates') this.crates.refresh();
     if (this.tabNow === 'upgrades') this.shelf.refresh();
     slots(this.slots, save, this.hooks.picture);
-    this.slots.hidden = !!this.tabNow;
+    this.slots.hidden = !!this.tabNow && !(this.tabNow === 'upgrades' && this.upgradeTab === 'gizmos');
     const paid = waiting(save).length;
     if (this.tabNow === 'jobs') this.trophies.refresh();
     this.jobList.hidden = this.jobNoteLine.hidden = this.jobTab !== 'jobs';
@@ -901,13 +873,12 @@ export class Garage {
     // Looking at something locked: the way to drive becomes the way to buy.
     const { looking } = this, short = looking ? looking.price - save.coins : 0;
     this.drive.hidden = !!looking;
-    if (looking) this.chase.hidden = this.today.hidden = true;
     this.unlock.hidden = !looking;
     this.unlock.disabled = short > 0;
     this.unlock.textContent = short > 0 ? `${short.toLocaleString('en')} short` : `Unlock for ${looking?.price.toLocaleString('en')}`;
     for (const b of this.swaps) b.hidden = !!this.tabNow || Object.keys(save.cars).length < 2;
     const sold = this.picks.filter((p) => p.tab === this.tabNow);
-    this.count.textContent = sold.length ? `${sold.filter((p) => p.owned()).length} of ${sold.length} yours` : this.tabNow === 'upgrades' && this.upgradeTab === 'gizmos' ? `${Object.keys(save.gizmos).length} of ${GIZMO_IDS.length} found` : this.tabNow === 'jobs' && this.jobTab === 'trophies' ? `${save.trophies.got.length} of ${TROPHIES.length}` : this.tabNow === 'crates' ? 'Bought with game coins only' : '';
+    this.count.textContent = sold.length ? `${sold.filter((p) => p.owned()).length} of ${sold.length} yours` : this.tabNow === 'upgrades' && this.upgradeTab === 'gizmos' ? `${Object.keys(gizmosOf(save)).length} of ${GIZMO_IDS.length} for this car` : this.tabNow === 'jobs' && this.jobTab === 'trophies' ? `${save.trophies.got.length} of ${TROPHIES.length}` : this.tabNow === 'crates' ? 'Bought with game coins only' : '';
     // A dot on the menu: there is something new there for the coins in hand.
     for (const tab of ['cars', 'maps'] as const) this.tabs.get(tab)!.button.classList.toggle('news', this.picks.some((p) => p.tab === tab && !p.owned() && p.price <= save.coins));
     for (const [id, node] of this.medals) {
@@ -919,7 +890,7 @@ export class Garage {
     // Boost kit rows and the two tabs of the upgrades area.
     const boostCfg = this.cfg.boosts, boosts = boostsOf(save, save.car);
     for (const { id, name, gain } of BOOST_INFO) {
-      const row = this.boostRows.get(id)!, level = boosts[id], cost = boostCost(boostCfg, level);
+      const row = this.boostRows.get(id)!, level = boosts[id], cost = boostCost(boostCfg, level, save.car);
       row.pips.replaceChildren(...Array.from({ length: boostCfg.maxLevel }, (_, i) => el('i', i < level ? 'on' : '')));
       row.pips.setAttribute('aria-label', `Level ${level} of ${boostCfg.maxLevel}`);
       row.gain.textContent = cost === null ? '' : gain(boostCfg);

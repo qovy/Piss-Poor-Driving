@@ -216,6 +216,24 @@ export const SOUNDS = {
   buy: () => shot(0.75, (t) => bell(t, 520, 0.03, METAL) + bell(t - 0.09, 1568, 0.2, CHIME) + 0.8 * bell(t - 0.13, 2093, 0.22, CHIME)),
   spool: () => { const n = band(39, 2400, 260); return loop(1, (t) => 0.55 * Math.sin(TAU * 2400 * t) + 0.12 * Math.sin(TAU * 4800 * t) + 2.2 * n(), 0.6, 1); },
   job: () => shot(1, (t) => ([[0, 0], [4, 0.09], [7, 0.18], [12, 0.27], [16, 0.36]] as const).reduce((s, [n, at]) => s + bell(t - at, note(n, 659.26), 0.2, CHIME), 0)),
+  /** Space giving way: a groan and a whistle that climb until something has to break. */
+  rift: () => { const n = band(51, 700, 900), low = rumble(52, 300); let a = 0, b = 0; return shot(3.9, (t) => {
+    const k = t / 3.9; a += (70 + 210 * k ** 2.4) / RATE; b += (240 + 2300 * k ** 3.2) * (1 + 0.02 * Math.sin(TAU * 6 * t)) / RATE;
+    const growl = Math.tanh(3 * (Math.sin(TAU * a) + 0.7 * Math.sin(TAU * a * 2.02) + 0.5 * Math.sin(TAU * a * 5.03)));
+    return (0.5 * growl + 0.28 * k * Math.sin(TAU * b) + (0.5 + 2 * k) * n() + 3 * low()) * (0.12 + 0.88 * k ** 1.3) * (0.8 + 0.2 * Math.sin(TAU * (3 + 9 * k * k) * t));
+  }, 0.75); },
+  /** Lightning close enough to smell. */
+  zap: () => { const n = band(53, 2600, 3000), low = rumble(54, 420), g = dice(55); let k = 1; return shot(0.6, (t, i) => {
+    if (i % 90 === 0) k = g() > 0.1 ? 1 : 0.12;
+    return Math.tanh(4 * (k * n() * 3 * fade(t, 0.09) + low() * 7 * fade(t, 0.16))) + 0.2 * k * Math.sign(Math.sin(TAU * 118 * t)) * fade(t, 0.1);
+  }, 0.7); },
+  /** The bang, and the big chord that comes out of it. */
+  nova: () => { const n = band(56, 1200, 1800), low = rumble(57, 240); let a = 0; return shot(3, (t) => {
+    a += (150 * fade(t, 0.35) + 42) / RATE;
+    const boom = Math.tanh(3 * (Math.sin(TAU * a) * fade(t, 0.5) + low() * 9 * fade(t, 0.5) + n() * 4 * fade(t, 0.16)));
+    const glory = [0, 7, 12, 16, 19, 24].reduce((s, m, i) => { const u = t - 0.12 - i * 0.035, hz = note(m, 220); return u < 0 ? s : s + (Math.sin(TAU * hz * u) + 0.5 * Math.sin(TAU * hz * 2.004 * u) + 0.3 * Math.sin(TAU * hz * 3 * u)) * Math.min(1, u / 0.05) * fade(u, 0.75); }, 0);
+    return boom + 0.24 * glory;
+  }, 0.9); },
   /** Two tones, taking turns. */
   siren: () => { let turn = 0; return loop(1.2, (t) => {
     turn += (t % 1.2 < 0.6 ? 740 : 555) / RATE;

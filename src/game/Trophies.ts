@@ -1,10 +1,13 @@
-import { CAR_IDS, GIZMOS, GIZMO_IDS, MAP_IDS } from '../config/tuning';
+import { CAR_IDS, GIZMOS, GIZMO_IDS, MAP_IDS, type GizmoId } from '../config/tuning';
 import type { SaveData } from '../save/SaveStore';
 
 /** What is counted over a lifetime. The last three keep the best instead. */
 export const TALLIES = ['wrecks', 'stops', 'busts', 'flips', 'perfect', 'close', 'metres', 'coins', 'cans', 'cops', 'escapes', 'loops', 'crates', 'undone', 'air', 'wheelie', 'combo'] as const;
 export type Tally = (typeof TALLIES)[number];
 const BEST: ReadonlySet<Tally> = new Set(['air', 'wheelie', 'combo']);
+
+/** Gadgets found, whichever car they are for. */
+const found = (s: SaveData): GizmoId[] => GIZMO_IDS.filter((g) => CAR_IDS.some((c) => s.gizmos[c]?.[g]));
 
 export interface TrophyData { tally: Partial<Record<Tally, number>>; got: string[] }
 export interface Trophy { id: string; name: string; text: string; goal: number; pay: number; have(save: SaveData): number }
@@ -33,8 +36,8 @@ export const TROPHIES: readonly Trophy[] = [
   told('loops', 'loops', 50, 5000, 'Dizzy', 'Go round 50 loops'),
   told('crates', 'crates', 25, 4000, 'Finders Keepers', 'Open 25 crates'),
   told('undone', 'undone', 10, 4000, 'It Never Happened', 'Undo 10 crashes'),
-  { id: 'gizmos', name: 'Garage Sale', text: 'Find every gadget', goal: GIZMO_IDS.length, pay: 25000, have: (s) => GIZMO_IDS.filter((g) => s.gizmos[g]).length },
-  { id: 'legend', name: 'Suspiciously Lucky', text: 'Find a legendary gadget', goal: 1, pay: 5000, have: (s) => GIZMO_IDS.filter((g) => s.gizmos[g] && GIZMOS[g].rarity === 'legendary').length },
+  { id: 'gizmos', name: 'Garage Sale', text: 'Find every gadget', goal: GIZMO_IDS.length, pay: 25000, have: (s) => found(s).length },
+  { id: 'legend', name: 'Suspiciously Lucky', text: 'Find a legendary gadget', goal: 1, pay: 5000, have: (s) => found(s).filter((g) => GIZMOS[g].rarity === 'legendary').length },
   { id: 'cars10', name: 'Parking Problem', text: 'Own 10 cars', goal: 10, pay: 5000, have: (s) => Object.keys(s.cars).length },
   { id: 'cars', name: 'Full Car Park', text: 'Own every car', goal: CAR_IDS.length, pay: 250000, have: (s) => Object.keys(s.cars).length },
   { id: 'maps', name: 'Seen It All', text: 'Unlock every road', goal: MAP_IDS.length, pay: 25000, have: (s) => Object.keys(s.maps).length },

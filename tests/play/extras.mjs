@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
 import { bot } from './bot.mjs';
+import { openPage } from './menu.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 const server = await preview({ preview: { port: 4191, strictPort: true }, logLevel: 'error' });
@@ -71,9 +72,9 @@ async function desktop() {
   check('a new job takes its place', !(await saved(page)).jobs.active.some((j) => j.kind === 'distance') || (await page.evaluate(() => window.ppd.jobs.views.every((j) => !j.done))));
   check('no second medal for the same distance', await medal() === 0);
   await page.evaluate(() => window.ppd.garage.open());
-  await page.click('[data-tab=maps]');
+  await openPage(page, 'maps');
   check('the map shows its medal', await page.locator('[data-pick=map-country] .medals .bronze').count() === 1);
-  await page.click('[data-tab=jobs]');
+  await openPage(page, 'jobs');
   check('the garage lists three jobs', await page.locator('.jobs .job').count() === 3);
   // Coming in from the report's savings card, buying, and finding the way back out.
   await page.keyboard.press('Escape');

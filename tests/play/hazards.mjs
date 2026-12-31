@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
 import { bot } from './bot.mjs';
+import { openPage } from './menu.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
@@ -52,7 +53,7 @@ async function screens(name, size) {
   check(`${name}: opens in the garage`, await page.locator('.garage').isVisible());
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}home-${name}.png` });
-  for (const tab of ['cars', 'maps']) { await page.click(`[data-tab=${tab}]`); await page.waitForTimeout(200); await page.screenshot({ path: `${SHOTS}home-${name}-${tab}.png` }); }
+  for (const tab of ['cars', 'maps']) { await openPage(page, tab); await page.waitForTimeout(200); await page.screenshot({ path: `${SHOTS}home-${name}-${tab}.png` }); }
   await page.click('.garage footer .primary:not(.unlock)');
   await page.waitForFunction(() => window.ppd.ready && !window.ppd.garage.visible);
   await page.evaluate(() => { const s = window.ppd.sim; for (let n = 0; n < 1500; n++) s.step(ppdBot.botControls(s)); });
@@ -71,7 +72,8 @@ async function screens(name, size) {
   await page.screenshot({ path: `${SHOTS}report-${name}.png` });
   await page.click('.over button:text("Garage")');
   check(`${name}: report leads back to the garage`, await page.locator('.garage').isVisible() && !await page.locator('.over').isVisible());
-  const cut = await page.evaluate(() => [...document.querySelectorAll('.garage *')].filter((n) => { const b = n.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.bottom > innerHeight + 1) && !n.closest('.upgrades, .picks'); }).length);
+  // The car's canvas has empty margins that may reach past the edge.
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.garage *')].filter((n) => { const b = n.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.bottom > innerHeight + 1) && !n.closest('.upgrades, .picks, .ride'); }).length);
   const clash = await page.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), f = b('.hud-fuel'), hit = (o) => f.left < o.right && o.left < f.right && f.top < o.bottom && o.top < f.bottom; return ['.odometer', '.hud-right', '.hud-distance span'].some((q) => hit(b(q))) || ['.pedal.gas', '.pedal.brake'].some((q) => { const d = b('.hud-dash'), o = b(q); return d.left < o.right && o.left < d.right && d.top < o.bottom && o.top < d.bottom; }); });
   check(`${name}: dials do not overlap anything, pedals included`, !clash);
   check(`${name}: nothing hangs off the screen`, cut === 0);

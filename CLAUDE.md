@@ -44,14 +44,17 @@ Address options: `?debug` exposes `window.ppd` to the browser tests, `?seed=3` r
 - Jobs (`Jobs.ts`) live in the save and hand out the next kind in order; finished ones are swapped when the next run or the garage opens. Medals (`Medals.ts`) are worked out from the best distance, so nothing extra is saved
 - Police chase (`Police.ts`): real cars on the same road, driven by `autopilot.ts` (which also drives the tests' careful driver). They pass through the player's car and never shove it, so a crash stays the player's fault; bumps only dent. Their tuning is `CRUISER` plus `policeTuning`, everything else is in `chase`. Bests are kept apart (`save.chase`) and a chase wins no medals. The lights must stay under three flashes a second, and steady for people who asked for less motion
 - Gadgets (`GIZMOS` in `tuning.ts`, `Gizmos.ts`) fit any car, three at a time, and must stay optional: with every set of them, holding gas must still fail and the careful driver must still get through (`gizmos.test.ts`). `GizmoView.ts` draws the ones that are worn
+- Gadgets belong to one car (`gizmosOf` and `fittedOf` in `SaveStore.ts`). A crate gives each to a random car the player owns, passing over cars whose copy is full, and fits it if there is room
+- Upgrade and boost prices follow the car's price (`priceFactor` in `Upgrades.ts`, `workshop` in `tuning.ts`)
 - Crates (`Crates.ts`) cost game coins only, never real money. Show the true odds, worked out from `CRATES`. Spares must never pay back a crate
+- Rare finds put on a show (`Rift.ts`, shader in `riftShader.ts`, times and colours in `SPECTACLE`). It has one flash only, a tap skips it, and it never runs for people who asked for less motion. It draws fewer pixels on slow phones and stops drawing when it is over
 - The dare (`Daily.ts`) is worked out from the date alone, so everybody gets the same one. It lends the car, keeps its own best and never touches the player's bests or medals. A new twist needs a check that the careful driver still reaches the third prize
 - `DriveScene.ride` is what is being driven (own or lent). Use it for the run, never `save.car` or `save.map`
 - The ghost (`Trail.ts`, `GhostView.ts`) is the best run on the same seed, car and map. Only the dare's is saved
 - Trophies (`Trophies.ts`) are counted with `tell()` and paid when collected
 - Coins and cans are collected by touch (`Car.touches`), so place them where a car can reach them
 - Never redraw art every frame. Skip hidden pixels in the backdrop
-- The garage (`Garage.ts`) has a home view and six pages, opened from the sign down the side (`icons.ts`). Colours mean something: green is the menu, amber is go or buy, red to blue is the police. While something locked is looked at, Unlock takes the place of Drive
+- The garage (`Garage.ts`) has a home view and pages that take the whole screen. The menu is a dock along the bottom of the home view only, made of rendered pictures (`art/menu.py`), so browser tests open a page with `openPage` (`tests/play/menu.mjs`). Look: dark plates, one amber accent for go, buy and chosen, leaning buttons, headings in Kanit (`--show`), the rest in Barlow Condensed. The leaning plate is the button's `::before`, or `::after` when it shows a price. While something locked is looked at, Unlock takes the place of Drive
 - The nitro button sits above the brake at any pedal size, for the thumb that is not on the gas
 - The driver's look (`src/config/looks.ts`) is only for show. Driver pictures are pale, with a `-mask` beside each; `driverLook.ts` tints them once per change, `portrait.ts` draws the garage's big picture
 - Pedals are pictures per car (`art/pedals.py`, `<car>-gas` and `<car>-brake`)

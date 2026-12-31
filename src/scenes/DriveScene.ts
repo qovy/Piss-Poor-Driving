@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PPM, px } from '../render/units';
-import { TUNING, cloneTuning, type CarId, type MapId } from '../config/tuning';
+import { TUNING, cloneTuning, type CarId, type GizmoId, type MapId } from '../config/tuning';
 import { defaultStyle, type CarStyle } from '../config/customise';
 import { buyCrate, fit, openCrate } from '../game/Crates';
 import { applyTwist, dareBest, dareFor, dayOf, loan, noteDare, prizesFor, type Dare } from '../game/Daily';
@@ -24,7 +24,7 @@ import { NightView } from '../render/NightView';
 import { PoliceView } from '../render/PoliceView';
 import { PickupView } from '../render/PickupView';
 import { TerrainView } from '../render/TerrainView';
-import { SaveStore, boostsOf, browserStorage, styleOf, type BoostLevels, type UpgradeLevels } from '../save/SaveStore';
+import { SaveStore, boostsOf, browserStorage, fittedOf, gizmosOf, styleOf, type BoostLevels, type UpgradeLevels } from '../save/SaveStore';
 import { preloadPlayCar } from '../render/carArt';
 import { dress } from '../render/driverLook';
 import { dropOtherMaps, loadPictures, pictureUrl, picturesFor } from '../render/pictures';
@@ -161,7 +161,7 @@ export class DriveScene extends Phaser.Scene {
       openCrate: (id) => { const finds = openCrate(data, id); if (finds.length) tell(data.trophies, 'crates', 1); keep(finds.length > 0); return finds; },
       fit: (id) => keep(fit(data, id)),
       collect: (id) => { const paid = collect(data, id) > 0; if (paid) this.speaker.play('job', 0.5); return keep(paid); },
-      play: (sound) => this.speaker.play(sound, 0.5),
+      play: (sound, gain = 1, pitch = 1) => this.speaker.play(sound, 0.5 * gain, pitch),
       drive: (mode) => { this.mode = mode; this.restart(false); },
       picture: pictureUrl,
       soundSwitch,
@@ -245,10 +245,10 @@ export class DriveScene extends Phaser.Scene {
 
   /** The player's own car and road, or today's borrowed ones. */
   private choose(): Ride {
-    const { data } = this.save, gizmos: GizmoLevels = Object.fromEntries(data.fitted.map((id) => [id, levelOf(data.gizmos[id] ?? 0)]));
-    if (this.mode !== 'dare') return { car: data.car, map: data.map, levels: currentUpgrades(data), boosts: boostsOf(data), style: styleOf(data), gizmos, dare: null };
+    const { data } = this.save, gadgets = (car: CarId): GizmoLevels => Object.fromEntries(fittedOf(data, car).map((id) => [id, levelOf(gizmosOf(data, car)[id] ?? 0)]));
+    if (this.mode !== 'dare') return { car: data.car, map: data.map, levels: currentUpgrades(data), boosts: boostsOf(data), style: styleOf(data), gizmos: gadgets(data.car), dare: null };
     const dare = dareFor(dayOf(new Date()));
-    return { car: dare.car, map: dare.map, ...loan(dare, TUNING.dare), style: defaultStyle(), gizmos, dare };
+    return { car: dare.car, map: dare.map, ...loan(dare, TUNING.dare), style: defaultStyle(), gizmos: gadgets(dare.car), dare };
   }
 
   /** Starts at once if the pictures are already here, or as soon as they are. */
@@ -256,7 +256,7 @@ export class DriveScene extends Phaser.Scene {
     this.ride = this.choose();
     const { car, map, style, dare } = this.ride;
     if (dare) seed = dare.seed;
-    const names = picturesFor(car, map, this.save.data.look, this.chasing, this.save.data.fitted);
+    const names = picturesFor(car, map, this.save.data.look, this.chasing, Object.keys(this.ride.gizmos) as GizmoId[]);
     this.ready = false;
     const go = () => {
       if (names.every((n) => this.textures.exists(n))) { this.begin(seed); return; }

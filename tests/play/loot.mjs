@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
+import { openPage } from './menu.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const SHOTS = new URL('./shots/', import.meta.url).pathname, KEY = 'piss-poor-driving.save';
@@ -12,6 +13,7 @@ const browser = await chromium.launch();
 let failed = false;
 const check = (what, ok, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ` ${more}`}`); if (!ok) failed = true; };
 const LEVELS = { engine: 2, suspension: 1, tyres: 2, tank: 1 };
+const CARS = 'banger trolley bathtub roadster icecream shark evader truck van bubble frank skipper mortgage flightrisk hotrod jet monster armoured rocket golden'.split(' ');
 const PHONE = { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true };
 
 async function open(options, query, save, when) {
@@ -26,40 +28,73 @@ async function open(options, query, save, when) {
 }
 const wrecked = (page) => page.waitForSelector('.over:not([hidden])', { timeout: 45000 }).then(() => page.waitForTimeout(700));
 
+/** Something legendary: the hole, the bang and the prize, seen through once and skipped once. Then without any of it. */
+async function show() {
+  const { ctx, page, errors, shot } = await open(PHONE, '?debug&seed=3', { crates: { lost: 9 } });
+  await openPage(page, 'crates');
+  await page.evaluate(() => { Math.random = () => 0.9999; });
+  await page.tap('[data-crate=lost] .buy');
+  await page.waitForSelector('.opening.doom.legendary .rift:not([hidden])', { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  await shot('hole');
+  await page.waitForSelector('.hero.legendary:not([hidden])', { timeout: 40000 });
+  await page.waitForTimeout(900);
+  await shot('hero');
+  await page.waitForSelector('.opening .buttons:not(.later)', { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('.rift').hidden, null, { timeout: 8000 });
+  check('everything swallowed is put back', await page.evaluate(() => document.querySelectorAll('.debris img').length === 0 && document.querySelector('.opening').style.translate === '' && document.querySelector('.crates .crate').getAnimations().length === 0));
+  await page.tap('.opening .primary');
+  await page.waitForSelector('.opening.doom', { timeout: 15000 });
+  const from = Date.now();
+  await page.touchscreen.tap(60, 200);
+  await page.waitForSelector('.hero:not([hidden])', { timeout: 8000 });
+  await page.touchscreen.tap(60, 200);
+  await page.waitForSelector('.opening .buttons:not(.later)', { timeout: 8000 });
+  check('two taps skip all of it', Date.now() - from < 5000, `${Date.now() - from} ms`);
+  await page.tap('.opening .big:not(.primary)');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.tap('[data-crate=lost] .buy');
+  await page.waitForSelector('.opening .buttons:not(.later)', { timeout: 3000 });
+  check('people who want less motion get no black hole', await page.evaluate(() => document.querySelector('.rift').hidden && document.querySelectorAll('.thing.legendary').length === 1));
+  check('the show console is clean', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 /** A new player's free crate, a bought one, fitting what was in it, and a trophy. */
 async function shop() {
   const { ctx, page, errors, shot, saved } = await open(PHONE, '?debug&seed=3');
-  await page.tap('[data-tab=crates]');
+  await openPage(page, 'crates');
   check('a new player has a crate waiting', await page.locator('[data-crate=lost] .buy').innerText() === 'Open it');
   check('dear crates cannot be bought without coins', await page.locator('[data-crate=auction] .buy').isDisabled());
   await shot('crates');
   await page.tap('[data-crate=lost] .buy');
-  await page.waitForSelector('.opening .buttons:not(.later)', { timeout: 10000 });
+  await page.waitForSelector('.opening .buttons:not(.later)', { timeout: 60000 });
   await shot('opened');
   check('one thing comes out', await page.locator('.opening .thing').count() === 1);
+  check('a gadget says which car it is for', await page.locator('.opening .thing').evaluateAll((all) => all.every((t) => !!t.querySelector('.owner') || /car/i.test(t.textContent))));
   check('nothing was charged for it', (await saved()).coins === 0 && !(await saved()).crates.lost);
   check('another cannot be opened without coins', !(await page.locator('.opening .primary').isVisible()));
   await page.tap('.opening .big:not(.primary)');
-  await page.evaluate(() => { const d = window.ppd.save.data; d.coins = 60100; Object.assign(d.gizmos, { magnet: 1, glider: 1, boing: 1, goose: 1 }); d.trophies.tally.wrecks = 1; });
-  await page.tap('[data-tab=jobs]');
-  await page.tap('[data-tab=crates]');
+  await page.evaluate(() => { const d = window.ppd.save.data; d.coins = 60100; d.gizmos = { [d.car]: { magnet: 1, glider: 1, boing: 1, goose: 1 } }; d.trophies.tally.wrecks = 1; });
+  await openPage(page, 'jobs');
+  await openPage(page, 'crates');
   await page.tap('[data-crate=auction] .buy');
-  await page.waitForSelector('.opening .buttons:not(.later)', { timeout: 10000 });
+  await page.waitForSelector('.opening .buttons:not(.later)', { timeout: 60000 });
   await shot('auction');
   check('three things come out of the dear one', await page.locator('.opening .thing').count() === 3);
   const after = await saved();
   check('it cost what it said, less spares', after.coins >= 100 && after.coins < 60100, after.coins);
   await page.tap('.opening .big:not(.primary)');
-  await page.evaluate(() => { window.ppd.save.data.fitted.length = 0; }); // New finds go straight on while there is room.
-  await page.tap('[data-tab=upgrades]');
+  await page.evaluate(() => { window.ppd.save.data.fitted = {}; }); // New finds go straight on while there is room.
+  await openPage(page, 'upgrades');
   await page.tap('[data-subtab=gizmos]');
   for (const g of ['magnet', 'glider', 'boing', 'goose']) await page.tap(`[data-gizmo=${g}]`);
-  check('three gadgets fit and no more', (await saved()).fitted.join() === 'magnet,glider,boing', (await saved()).fitted);
+  check('three gadgets fit and no more', (await saved()).fitted.banger.join() === 'magnet,glider,boing', (await saved()).fitted);
   await page.tap('[data-gizmo=magnet]');
   await page.tap('[data-gizmo=goose]');
-  check('one can be swapped for another', (await saved()).fitted.join() === 'glider,boing,goose');
+  check('one can be swapped for another', (await saved()).fitted.banger.join() === 'glider,boing,goose');
   await shot('gadgets');
-  await page.tap('[data-tab=jobs]');
+  await openPage(page, 'jobs');
   await page.tap('[data-subtab=trophies]');
   await shot('trophies');
   const before = (await saved()).coins;
@@ -103,7 +138,7 @@ async function road() {
 
 /** A dare in the dark: borrowed car, its own best, prizes, and one crash undone. */
 async function dare(when, name, options) {
-  const { ctx, page, errors, shot, saved } = await open(options, '?debug', { gizmos: { undo: 1 }, fitted: ['undo'] }, when);
+  const { ctx, page, errors, shot, saved } = await open(options, '?debug', { cars: Object.fromEntries(CARS.map((c) => [c, LEVELS])), gizmos: Object.fromEntries(CARS.map((c) => [c, { undo: 1 }])), fitted: Object.fromEntries(CARS.map((c) => [c, ['undo']])) }, when);
   await page.click('.today');
   await page.waitForTimeout(300);
   await shot(`${name}-page`);
@@ -133,7 +168,7 @@ async function dare(when, name, options) {
   await ctx.close();
 }
 
-const parts = [shop, road, () => dare(new Date(2027, 0, 19), 'dark', PHONE), () => dare(new Date(2027, 0, 4), 'rocket', { viewport: { width: 1280, height: 720 } })];
+const parts = [shop, show, road, () => dare(new Date(2027, 0, 19), 'dark', PHONE), () => dare(new Date(2027, 0, 4), 'rocket', { viewport: { width: 1280, height: 720 } })];
 await Promise.all(parts.map((p) => p().catch((e) => check('finished', false, String(e)))));
 await browser.close();
 await server.close();
